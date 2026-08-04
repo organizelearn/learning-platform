@@ -1,0 +1,256 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ===========================================================================
+   Study Hub design tokens — direction: "Resume".
+   The app is about unfinished things, so progress is the only thing allowed to
+   be loud. `--progress` (amber) is reserved exclusively for in-progress state
+   and appears nowhere else; everything else stays quiet.
+   =========================================================================== */
+
+@theme inline {
+  /* shadcn contract */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Study Hub additions */
+  --color-progress: var(--progress);
+  --color-progress-text: var(--progress-text);
+  --color-progress-track: var(--progress-track);
+  --color-success: var(--success);
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* Type scale. Vietnamese diacritic stacks need more leading than Latin text,
+     so line-heights run deliberately loose. */
+  --text-utility: 0.75rem;
+  --text-utility--line-height: 1.4;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.5;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.7;
+  --text-read: 1.0625rem;
+  --text-read--line-height: 1.75;
+  --text-card: 1.25rem;
+  --text-card--line-height: 1.4;
+  --text-section: 1.625rem;
+  --text-section--line-height: 1.3;
+  --text-page: 2.125rem;
+  --text-page--line-height: 1.2;
+  --text-greet: 2.75rem;
+  --text-greet--line-height: 1.1;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --background: #f5f6f8; /* paper — cool grey, deliberately not cream */
+  --foreground: #14171c; /* ink — blue-black, never pure black */
+  --card: #ffffff; /* surface */
+  --card-foreground: #14171c;
+  --popover: #ffffff;
+  --popover-foreground: #14171c;
+
+  --primary: #0e6b57; /* pine — 6.44:1 on white */
+  --primary-foreground: #ffffff;
+
+  --secondary: #eaecf0;
+  --secondary-foreground: #14171c;
+  --muted: #eef0f3;
+  --muted-foreground: #5b6472; /* 5.53:1 on paper */
+  --accent: #e6eeec;
+  --accent-foreground: #0b5445;
+
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+
+  --border: #dde1e7; /* line */
+  --input: #d3d8e0;
+  --ring: #0e6b57;
+
+  /* The signature colour. In-progress only. */
+  --progress: #b25e00; /* rail / graphic (non-text, needs 3:1) */
+  --progress-text: #9a5200; /* label text — 5.86:1 on white */
+  --progress-track: #e7e2da;
+  --success: #176b3f;
+
+  --sidebar: #f0f2f5;
+  --sidebar-foreground: #14171c;
+  --sidebar-primary: #0e6b57;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e2e6ec;
+  --sidebar-accent-foreground: #14171c;
+  --sidebar-border: #dbe0e7;
+  --sidebar-ring: #0e6b57;
+}
+
+.dark {
+  --background: #0f1216;
+  --foreground: #e6e9ed;
+  --card: #171b21;
+  --card-foreground: #e6e9ed;
+  --popover: #1b2027;
+  --popover-foreground: #e6e9ed;
+
+  --primary: #4fbfa0; /* 7.65:1 on dark surface */
+  --primary-foreground: #06231c;
+
+  --secondary: #222831;
+  --secondary-foreground: #e6e9ed;
+  --muted: #1e242c;
+  --muted-foreground: #98a2b0; /* 7.27:1 */
+  --accent: #1b2b27;
+  --accent-foreground: #8fd9c4;
+
+  --destructive: #f2685c;
+  --destructive-foreground: #2a0806;
+
+  --border: #262c34;
+  --input: #2f3742;
+  --ring: #4fbfa0;
+
+  --progress: #e9a23b; /* 7.98:1 on dark surface */
+  --progress-text: #e9a23b;
+  --progress-track: #2b2822;
+  --success: #5cc98b;
+
+  --sidebar: #12161b;
+  --sidebar-foreground: #e6e9ed;
+  --sidebar-primary: #4fbfa0;
+  --sidebar-primary-foreground: #06231c;
+  --sidebar-accent: #1e242c;
+  --sidebar-accent-foreground: #e6e9ed;
+  --sidebar-border: #222831;
+  --sidebar-ring: #4fbfa0;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground text-ui;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Focus must always be obvious — rule 9. */
+  :focus-visible {
+    @apply outline-ring outline-2 outline-offset-2;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold tracking-tight;
+  }
+
+  /* Numbers that sit next to each other must not jitter while scrubbing. */
+  .tabular {
+    @apply font-mono;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* ---- Signature: the resume rail -------------------------------------
+     One object, three contexts. A vertical rail on Today rows, a bottom-edge
+     fill on grid cards, and the scrubber on detail pages. Amber here always
+     means "you left this unfinished". */
+  .resume-rail {
+    position: relative;
+  }
+
+  .resume-rail::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 2px;
+    border-radius: 999px;
+    background: var(--progress-track);
+  }
+
+  .resume-rail::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 2px;
+    height: var(--rail-fill, 0%);
+    border-radius: 999px;
+    background: var(--progress);
+    transition: height 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .rail-edge::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    width: var(--rail-fill, 0%);
+    background: var(--progress);
+    transition: width 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Comfortable reading measure for notes. */
+  .prose-note {
+    @apply text-read;
+    max-width: 68ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

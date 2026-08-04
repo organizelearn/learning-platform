@@ -1,0 +1,229 @@
+// Study Hub — single-user study library.
+// No `userId` anywhere on purpose: one account, seeded by script. See scripts/seed-account.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+// No `url` here: Prisma 7 rejects it. The CLI reads DIRECT_URL from prisma.config.ts,
+// and the runtime client gets a driver adapter instead (see lib/db.ts).
+datasource db {
+  provider = "postgresql"
+}
+
+enum ItemType {
+  document
+  video
+  image
+  book
+  note
+  board
+}
+
+enum EnrichStatus {
+  pending
+  done
+  failed
+}
+
+model Item {
+  id           String       @id
+  type         ItemType
+  title        String
+  description  String?
+  url          String?
+  storageKey   String?
+  mime         String?
+  size         Int?
+  thumbnailUrl String?
+  favorite     Boolean      @default(false)
+  archivedAt   DateTime?
+  deletedAt    DateTime?
+  enrichStatus EnrichStatus @default(done)
+  enrichError  String?
+
+  // Progress is promoted out of `meta` into real columns: the progress beacon is the
+  // hottest write path in the app, and the Today feed filters/sorts on it. A JSON
+  // read-modify-write every few seconds would be both slower and racier.
+  // Unit depends on type: pages for document/book, seconds for video.
+  progressCurrent Int?
+  progressTotal   Int?
+  lastOpenedAt    DateTime?
+
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tags        ItemTag[]
+  notes       Note[]
+  collections CollectionItem[]
+  board       Board?
+
+  @@index([type])
+  @@index([updatedAt])
+  @@index([deletedAt])
+  @@index([lastOpenedAt])
+  @@index([type, deletedAt, updatedAt])
+}
+
+model Tag {
+  id        String    @id
+  name      String    @unique
+  color     String
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  items ItemTag[]
+
+  @@index([deletedAt])
+}
+
+model ItemTag {
+  itemId String
+  tagId  String
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, tagId])
+  @@index([tagId])
+}
+
+model Collection {
+  id          String    @id
+  name        String
+  description String?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items CollectionItem[]
+
+  @@index([deletedAt])
+}
+
+model CollectionItem {
+  collectionId String
+  itemId       String
+  order        Int    @default(0)
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  item       Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, itemId])
+  @@index([itemId])
+  @@index([collectionId, order])
+}
+
+model Note {
+  id     String @id
+  itemId String
+
+  // TipTap JSON is the source of truth; contentText is the flattened copy that the
+  // full-text index reads (Postgres cannot strip rich-text markup itself).
+  content     Json
+  contentText String @default("")
+
+  // {page:number} for documents, {seconds:number} for video, null for a plain note.
+  // Text highlights also carry {text, rects} so the viewer can repaint the selection.
+  anchor Json?
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, deletedAt])
+  @@index([deletedAt])
+  @@index([updatedAt])
+}
+
+model Board {
+  id     String @id
+  itemId String @unique
+
+  nodes Json @default("[]")
+  edges Json @default("[]")
+
+  updatedAt DateTime @updatedAt
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth tables. Shapes are dictated by Better Auth — do not rename fields.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions Session[]
+  accounts Account[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  idToken               String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// Rate limiting must be database-backed: Vercel serverless gives every invocation
+// fresh memory, so Better Auth's default in-memory store would never trip.
+model RateLimit {
+  id          String @id
+  key         String
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
