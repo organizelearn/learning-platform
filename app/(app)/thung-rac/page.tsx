@@ -13,13 +13,18 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   // Must use unfiltered client — getDb() hides all deleted rows.
   const db = getDbUnfiltered();
-  const raw = await db.item.findMany({
-    where: { deletedAt: { not: null } },
-    include: itemCardInclude,
-    orderBy: { deletedAt: "desc" },
-  });
+  let items: any[] = [];
 
-  const items = raw.map(toCardData);
+  try {
+    const raw = await db.item.findMany({
+      where: { deletedAt: { not: null } },
+      include: itemCardInclude,
+      orderBy: { deletedAt: "desc" },
+    });
+    items = raw.map(toCardData);
+  } catch {
+    // Fallback when DB is offline
+  }
 
   return (
     <PageShell>

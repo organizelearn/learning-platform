@@ -3,6 +3,7 @@ import { PageHeader, PageShell } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { QuickAdd } from "@/components/items/quick-add";
 import { ImagesMasonry } from "@/components/items/images-masonry";
+import { Button } from "@/components/ui/button";
 import { toCardData } from "@/components/items/to-card-data";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
@@ -12,13 +13,18 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const db = getDb();
-  const raw = await db.item.findMany({
-    where: { type: "image" },
-    include: itemCardInclude,
-    orderBy: { updatedAt: "desc" },
-  });
+  let items: any[] = [];
 
-  const items = raw.map(toCardData);
+  try {
+    const raw = await db.item.findMany({
+      where: { type: "image" },
+      include: itemCardInclude,
+      orderBy: { updatedAt: "desc" },
+    });
+    items = raw.map(toCardData);
+  } catch {
+    // Fallback when DB is offline
+  }
 
   return (
     <PageShell>
@@ -33,7 +39,11 @@ export default async function Page() {
           icon={ImageIcon}
           title="Chưa có hình nào"
           hint="Kéo nhiều ảnh vào cùng lúc cũng được."
-          action={null}
+          action={
+            <Button asChild>
+              <label htmlFor="quick-add-file-btn" className="cursor-pointer">Thêm hình ảnh</label>
+            </Button>
+          }
         />
       ) : (
         <ImagesMasonry items={items} />

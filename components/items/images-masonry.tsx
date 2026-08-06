@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ItemMenu } from "./item-menu";
 import type { ItemCardData } from "./item-card";
+import { useState } from "react";
+import { ListToolbar } from "./list-toolbar";
 
 type Props = {
   items: ItemCardData[];
@@ -14,12 +16,37 @@ type Props = {
  * No JS needed — the browser balances columns automatically.
  */
 export function ImagesMasonry({ items }: Props) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOption, setSortOption] = useState<"default" | "title-asc" | "title-desc">("default");
+
+  const filteredItems = items.filter((item) => {
+    if (!searchQuery.trim()) return true;
+    const lowerQ = searchQuery.toLowerCase();
+    return (
+      item.title.toLowerCase().includes(lowerQ) ||
+      (item.description && item.description.toLowerCase().includes(lowerQ))
+    );
+  });
+
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    if (sortOption === "title-asc") return a.title.localeCompare(b.title);
+    if (sortOption === "title-desc") return b.title.localeCompare(a.title);
+    return 0; // "default" relies on the initial array order which is newest-first from DB
+  });
+
   return (
-    <div
-      className="columns-2 gap-3 sm:columns-3 lg:columns-4"
-      style={{ columnFill: "balance" }}
-    >
-      {items.map((item) => (
+    <div className="space-y-4">
+      <ListToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        sortOption={sortOption}
+        onSortChange={setSortOption}
+      />
+      <div
+        className="columns-2 gap-3 sm:columns-3 lg:columns-4"
+        style={{ columnFill: "balance" }}
+      >
+      {sortedItems.map((item) => (
         <article
           key={item.id}
           className="group relative mb-3 break-inside-avoid overflow-hidden rounded-xl border border-border bg-card"
@@ -56,11 +83,12 @@ export function ImagesMasonry({ items }: Props) {
                   {tag.name}
                 </span>
               ))}
-              <ItemMenu id={item.id} type={item.type} favorite={item.favorite} inTrash={false} />
+              <ItemMenu id={item.id} type={item.type} favorite={item.favorite} inTrash={false} title={item.title} />
             </div>
           </div>
         </article>
       ))}
+      </div>
     </div>
   );
 }

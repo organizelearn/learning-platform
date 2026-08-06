@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Star, StarOff, Trash2, RotateCcw, Flame } from "lucide-react";
+import { MoreHorizontal, Star, StarOff, Trash2, RotateCcw, Flame, Edit2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -19,9 +19,10 @@ type Props = {
   type: ItemType;
   favorite: boolean;
   inTrash: boolean;
+  title?: string;
 };
 
-export function ItemMenu({ id, type, favorite, inTrash }: Props) {
+export function ItemMenu({ id, type, favorite, inTrash, title }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -100,6 +101,20 @@ export function ItemMenu({ id, type, favorite, inTrash }: Props) {
                 </>
               )}
             </DropdownMenuItem>
+            {title !== undefined && (
+              <DropdownMenuItem
+                id={`item-rename-${id}`}
+                onSelect={() => {
+                  const newTitle = prompt("Đổi tên:", title);
+                  if (newTitle !== null && newTitle.trim() !== "" && newTitle !== title) {
+                    act(() => updateItem(id, { title: newTitle.trim() }), "Đã đổi tên");
+                  }
+                }}
+              >
+                <Edit2 className="mr-2 size-4" />
+                Đổi tên
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               id={`item-delete-${id}`}

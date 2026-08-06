@@ -3,7 +3,7 @@
 import { LayoutGrid, List } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type View = "grid" | "list";
+export type View = "grid" | "list";
 
 type Props = {
   view: View;

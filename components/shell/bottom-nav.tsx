@@ -63,7 +63,7 @@ export function BottomNav({ addButton }: { addButton?: React.ReactNode }) {
                 <SheetTitle>Chuyển tới</SheetTitle>
               </SheetHeader>
               <ul className="grid grid-cols-2 gap-2 px-4">
-                {[...overflow, TRASH].map(({ href, label, icon: Icon }) => (
+                {[...overflow, TRASH].map(({ href, label, icon: Icon, color }) => (
                   <li key={href}>
                     <Link
                       href={href}
@@ -75,7 +75,12 @@ export function BottomNav({ addButton }: { addButton?: React.ReactNode }) {
                           : "bg-secondary text-foreground"
                       )}
                     >
-                      <Icon className="size-[18px]" />
+                      <Icon
+                        className={cn(
+                          "size-[18px] transition-colors",
+                          isActive(pathname, href) && color ? color : ""
+                        )}
+                      />
                       {label}
                     </Link>
                   </li>
@@ -105,7 +110,7 @@ function NavCell({
   item: (typeof NAV)[number];
   active: boolean;
 }) {
-  const { href, label, icon: Icon } = item;
+  const { href, label, icon: Icon, color } = item;
   return (
     <li>
       <Link
@@ -116,7 +121,12 @@ function NavCell({
           active ? "text-foreground" : "text-muted-foreground"
         )}
       >
-        <Icon className="size-[22px]" />
+        <Icon
+          className={cn(
+            "size-[22px] transition-colors",
+            active && color ? color : ""
+          )}
+        />
         <span className="max-w-full truncate px-1">{label}</span>
       </Link>
     </li>

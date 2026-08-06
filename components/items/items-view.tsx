@@ -3,9 +3,8 @@
 import { useState, useEffect } from "react";
 import { ItemCard, ItemCardSkeleton, type ItemCardData } from "./item-card";
 import { ItemListRow } from "./item-list-row";
-import { ViewToggle } from "./view-toggle";
-
-type View = "grid" | "list";
+import { ListToolbar } from "./list-toolbar";
+import { type View } from "./view-toggle";
 
 const STORAGE_KEY = "study-hub:view";
 
@@ -35,22 +34,44 @@ type Props = {
 
 export function ItemsView({ items, storageKey, inTrash = false }: Props) {
   const [view, setView] = usePersistedView(storageKey);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOption, setSortOption] = useState<"default" | "title-asc" | "title-desc">("default");
+
+  const filteredItems = items.filter((item) => {
+    if (!searchQuery.trim()) return true;
+    const lowerQ = searchQuery.toLowerCase();
+    return (
+      item.title.toLowerCase().includes(lowerQ) ||
+      (item.description && item.description.toLowerCase().includes(lowerQ))
+    );
+  });
+
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    if (sortOption === "title-asc") return a.title.localeCompare(b.title);
+    if (sortOption === "title-desc") return b.title.localeCompare(a.title);
+    return 0; // "default" relies on the initial array order which is newest-first from DB
+  });
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <ViewToggle view={view} onChange={setView} />
-      </div>
+      <ListToolbar
+        view={view}
+        onViewChange={setView}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        sortOption={sortOption}
+        onSortChange={setSortOption}
+      />
 
       {view === "grid" ? (
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((item) => (
+          {sortedItems.map((item) => (
             <ItemCard key={item.id} item={{ ...item, favorite: inTrash ? false : item.favorite }} />
           ))}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {items.map((item) => (
+          {sortedItems.map((item) => (
             <ItemListRow
               key={item.id}
               {...item}

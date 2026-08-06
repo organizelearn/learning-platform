@@ -2,6 +2,7 @@ import { Sparkles } from "lucide-react";
 import { PageShell } from "@/components/page-header";
 import { QuickAdd } from "@/components/items/quick-add";
 import { ItemListRow } from "@/components/items/item-list-row";
+import { StatsRow } from "@/components/stats-row";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
 import { toCardData } from "@/components/items/to-card-data";
@@ -100,6 +101,8 @@ export default async function TodayPage() {
           {progressItems.length + recentItems.length} mục đang chờ bạn.
         </p>
       </header>
+
+      <StatsRow />
 
       <QuickAdd className="mb-8" />
 

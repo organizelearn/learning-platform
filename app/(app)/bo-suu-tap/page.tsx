@@ -14,17 +14,23 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const db = getDb();
-  const collections = await db.collection.findMany({
-    orderBy: { updatedAt: "desc" },
-    include: {
-      items: {
-        include: { item: { include: itemCardInclude } },
-        orderBy: { order: "asc" },
-        take: 4,
+  let collections: any[] = [];
+
+  try {
+    collections = await db.collection.findMany({
+      orderBy: { updatedAt: "desc" },
+      include: {
+        items: {
+          include: { item: { include: itemCardInclude } },
+          orderBy: { order: "asc" },
+          take: 4,
+        },
+        _count: { select: { items: { where: { item: { deletedAt: null } } } } },
       },
-      _count: { select: { items: { where: { item: { deletedAt: null } } } } },
-    },
-  });
+    });
+  } catch {
+    // Fallback when DB is offline
+  }
 
   return (
     <PageShell>
@@ -41,8 +47,8 @@ export default async function Page() {
         />
       ) : (
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {collections.map((col) => {
-            const previews = col.items.slice(0, 4).map((ci) => ci.item);
+          {collections.map((col: any) => {
+            const previews = col.items.slice(0, 4).map((ci: any) => ci.item);
             return (
               <Link
                 key={col.id}
@@ -52,7 +58,7 @@ export default async function Page() {
                 {/* 2×2 thumbnail grid */}
                 <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-lg">
                   {previews.length > 0
-                    ? previews.map((item) => (
+                    ? previews.map((item: any) => (
                         <div
                           key={item.id}
                           className="aspect-video bg-muted overflow-hidden"

@@ -82,7 +82,7 @@
 :root {
   --radius: 0.625rem;
 
-  --background: #f5f6f8; /* paper — cool grey, deliberately not cream */
+  --background: #f0f4ff; /* paper — soft indigo tint, scholarly feel */
   --foreground: #14171c; /* ink — blue-black, never pure black */
   --card: #ffffff; /* surface */
   --card-foreground: #14171c;
@@ -92,18 +92,18 @@
   --primary: #0e6b57; /* pine — 6.44:1 on white */
   --primary-foreground: #ffffff;
 
-  --secondary: #eaecf0;
+  --secondary: #e8edf8;
   --secondary-foreground: #14171c;
-  --muted: #eef0f3;
+  --muted: #eaeffa;
   --muted-foreground: #5b6472; /* 5.53:1 on paper */
-  --accent: #e6eeec;
-  --accent-foreground: #0b5445;
+  --accent: #dde8ff;
+  --accent-foreground: #1a3a6b;
 
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
 
-  --border: #dde1e7; /* line */
-  --input: #d3d8e0;
+  --border: #d8dff0; /* line */
+  --input: #cdd5e8;
   --ring: #0e6b57;
 
   /* The signature colour. In-progress only. */
@@ -112,13 +112,13 @@
   --progress-track: #e7e2da;
   --success: #176b3f;
 
-  --sidebar: #f0f2f5;
+  --sidebar: #edf3ff;
   --sidebar-foreground: #14171c;
   --sidebar-primary: #0e6b57;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e2e6ec;
+  --sidebar-accent: #dde8ff;
   --sidebar-accent-foreground: #14171c;
-  --sidebar-border: #dbe0e7;
+  --sidebar-border: #d0daf2;
   --sidebar-ring: #0e6b57;
 }
 
@@ -241,6 +241,35 @@
   .prose-note {
     @apply text-read;
     max-width: 68ch;
+  }
+
+  /* ---- 3D Flashcard flip animation ------------------------------------ */
+  .flip-card {
+    perspective: 1200px;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.55s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+    transform-style: preserve-3d;
+  }
+
+  .flip-card-inner.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: inherit;
+  }
+
+  .flip-card-back {
+    transform: rotateY(180deg);
   }
 }
 

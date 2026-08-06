@@ -157,7 +157,7 @@ export function ItemListRow({
       </div>
 
       {/* Menu */}
-      <ItemMenu id={id} type={type} favorite={favorite} inTrash={inTrash} />
+      <ItemMenu id={id} type={type} favorite={favorite} inTrash={inTrash} title={title} />
     </article>
   );
 }

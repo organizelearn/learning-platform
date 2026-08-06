@@ -26,7 +26,7 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
 
       <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
         <ul className="space-y-0.5">
-          {NAV.map(({ href, label, icon: Icon }) => {
+          {NAV.map(({ href, label, icon: Icon, color }) => {
             const active = isActive(pathname, href);
             return (
               <li key={href}>
@@ -34,13 +34,18 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui transition-colors",
+                    "relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui transition-all duration-150",
                     active
-                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground pl-[calc(0.625rem+3px)] border-l-[3px] border-current rounded-l-none"
+                      : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
                   )}
                 >
-                  <Icon className="size-[17px] shrink-0" />
+                  <Icon
+                    className={cn(
+                      "size-[17px] shrink-0 transition-colors",
+                      active ? color : ""
+                    )}
+                  />
                   {label}
                 </Link>
               </li>

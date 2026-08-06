@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useTransition, useEffect } from "react";
+import { useState, useCallback, useTransition, useEffect, useRef } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -13,6 +13,8 @@ import {
   Loader2,
   AlertCircle,
   RotateCw,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateProgress } from "@/app/actions/items";
@@ -42,9 +44,27 @@ export function DocumentDetail({
   const [pageNumber, setPageNumber] = useState<number>(progressCurrent || 1);
   const [zoomIdx, setZoomIdx] = useState(DEFAULT_ZOOM_IDX);
   const [inputPage, setInputPage] = useState(String(progressCurrent || 1));
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [, startTransition] = useTransition();
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const zoom = ZOOM_STEPS[zoomIdx];
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement && containerRef.current) {
+      containerRef.current.requestFullscreen().catch(console.error);
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen().catch(console.error);
+    }
+  };
 
   // Autosave progress whenever page changes
   useEffect(() => {
@@ -93,7 +113,13 @@ export function DocumentDetail({
   }
 
   return (
-    <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden min-h-0">
+    <div 
+      ref={containerRef}
+      className={cn(
+        "flex flex-col gap-0 border-border bg-card overflow-hidden min-h-0",
+        isFullscreen ? "h-screen w-screen border-0 rounded-none z-[100]" : "rounded-xl border"
+      )}
+    >
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-20 flex-wrap">
         {/* Page navigation */}
@@ -192,6 +218,22 @@ export function DocumentDetail({
             title="Đặt lại 100%"
           >
             <RotateCw className="size-3.5" />
+          </button>
+          
+          <div className="w-px h-5 bg-border mx-1" />
+          
+          <button
+            onClick={toggleFullscreen}
+            className={cn(
+              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors text-utility font-medium",
+              isFullscreen 
+                ? "bg-primary/10 text-primary hover:bg-primary/20" 
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            )}
+            title="Chế độ đọc (Toàn màn hình)"
+          >
+            {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+            <span className="hidden sm:inline">Chế độ đọc</span>
           </button>
         </div>
       </div>

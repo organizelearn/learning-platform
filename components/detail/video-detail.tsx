@@ -27,6 +27,7 @@ export function VideoDetail({
   progressTotal,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [, startTransition] = useTransition();
   const [saveTimer, setSaveTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
 
@@ -47,6 +48,37 @@ export function VideoDetail({
     setSaveTimer(t);
   }
 
+  // Track YouTube progress
+  useEffect(() => {
+    if (!embedUrl || !embedUrl.includes("youtube.com")) return;
+    
+    const handleMessage = (e: MessageEvent) => {
+      if (e.origin !== "https://www.youtube.com") return;
+      try {
+        const data = JSON.parse(e.data);
+        if (data.event === "infoDelivery" && data.info && data.info.currentTime !== undefined) {
+          scheduleProgressSave(data.info.currentTime);
+        }
+      } catch {}
+    };
+
+    window.addEventListener("message", handleMessage);
+    
+    const timer = setInterval(() => {
+      if (iframeRef.current?.contentWindow) {
+        iframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: "listening" }),
+          "https://www.youtube.com"
+        );
+      }
+    }, 5000);
+
+    return () => {
+      window.removeEventListener("message", handleMessage);
+      clearInterval(timer);
+    };
+  }, [embedUrl]);
+
   const progressPct =
     progressTotal && progressTotal > 0
       ? Math.round(Math.min(1, progressCurrent / progressTotal) * 100)
@@ -54,11 +86,17 @@ export function VideoDetail({
 
   // ── YouTube / Vimeo embed ──────────────────────────────────────────────────
   if (embedUrl) {
+    // Append enablejsapi=1 for YouTube tracking
+    const finalEmbedUrl = embedUrl.includes("youtube.com") 
+      ? embedUrl + (embedUrl.includes("?") ? "&" : "?") + "enablejsapi=1" 
+      : embedUrl;
+
     return (
       <div className="flex flex-col gap-3">
         <div className="rounded-xl overflow-hidden border border-border bg-black aspect-video w-full shadow-lg">
           <iframe
-            src={embedUrl}
+            ref={iframeRef}
+            src={finalEmbedUrl}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen

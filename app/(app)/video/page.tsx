@@ -5,6 +5,9 @@ import { toCardData } from "@/components/items/to-card-data";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
 import type { ItemCardData } from "@/components/items/item-card";
+import { EmptyState } from "@/components/empty-state";
+import { PlayCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Video · Study Hub" };
 export const dynamic = "force-dynamic";
@@ -49,7 +52,20 @@ export default async function Page() {
         placeholder="Dán liên kết YouTube, Vimeo…"
         className="mb-6"
       />
-      <ItemsView items={items} storageKey="study-hub:view:video" />
+      {items.length === 0 ? (
+        <EmptyState
+          icon={PlayCircle}
+          title="Chưa có video nào"
+          hint="Thêm video đầu tiên để bắt đầu học."
+          action={
+            <Button asChild>
+              <label htmlFor="quick-add-input" className="cursor-pointer">Thêm video</label>
+            </Button>
+          }
+        />
+      ) : (
+        <ItemsView items={items} storageKey="study-hub:view:video" />
+      )}
     </PageShell>
   );
 }

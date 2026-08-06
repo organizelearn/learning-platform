@@ -35,6 +35,26 @@ const TYPE_HREF: Record<ItemType, string> = {
   board: "/canvas",
 };
 
+/** Gradient background for placeholder thumbnails — one per content type. */
+const TYPE_GRADIENT: Record<ItemType, string> = {
+  document: "from-indigo-500/25 via-blue-400/15 to-blue-300/10",
+  video:    "from-red-500/25 via-orange-400/15 to-amber-300/10",
+  book:     "from-amber-500/25 via-yellow-400/15 to-lime-300/10",
+  image:    "from-teal-500/25 via-cyan-400/15 to-sky-300/10",
+  note:     "from-violet-500/25 via-purple-400/15 to-fuchsia-300/10",
+  board:    "from-purple-500/25 via-violet-400/15 to-indigo-300/10",
+};
+
+/** Icon color in placeholder — matches gradient tone. */
+const TYPE_ICON_COLOR: Record<ItemType, string> = {
+  document: "text-indigo-500/60",
+  video:    "text-red-500/60",
+  book:     "text-amber-500/60",
+  image:    "text-teal-500/60",
+  note:     "text-violet-500/60",
+  board:    "text-purple-500/60",
+};
+
 export type ItemCardData = {
   id: string;
   type: ItemType;
@@ -62,7 +82,7 @@ export function ItemCard({ item }: { item: ItemCardData }) {
   const hasProgress = progress !== null && progress > 0;
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-all duration-200 hover:shadow-lg hover:scale-[1.015] hover:-translate-y-0.5">
       {/* Progress edge rail */}
       {hasProgress && (
         <span
@@ -73,7 +93,7 @@ export function ItemCard({ item }: { item: ItemCardData }) {
       )}
 
       {/* Thumbnail / placeholder */}
-      <Link href={href} className="relative block aspect-video w-full overflow-hidden bg-muted">
+      <Link href={href} className="relative block aspect-video w-full overflow-hidden">
         {item.thumbnailUrl ? (
           <Image
             src={item.thumbnailUrl}
@@ -83,20 +103,31 @@ export function ItemCard({ item }: { item: ItemCardData }) {
             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center">
+          <div
+            className={cn(
+              "flex h-full items-center justify-center bg-gradient-to-br",
+              TYPE_GRADIENT[item.type]
+            )}
+          >
             {item.enrichStatus === "pending" ? (
-              <Loader2 className="size-8 animate-spin text-muted-foreground/40" />
+              <Loader2 className="size-8 animate-spin text-muted-foreground/50" />
             ) : item.enrichStatus === "failed" ? (
               <AlertCircle className="size-7 text-destructive/60" />
             ) : (
-              <Icon className="size-8 text-muted-foreground/30" strokeWidth={1.25} />
+              <Icon
+                className={cn(
+                  "size-9 transition-transform duration-300 group-hover:scale-110",
+                  TYPE_ICON_COLOR[item.type]
+                )}
+                strokeWidth={1.25}
+              />
             )}
           </div>
         )}
 
         {/* Favorite star */}
         {item.favorite && (
-          <span className="absolute right-2 top-2 rounded-full bg-card/90 p-1 backdrop-blur-sm">
+          <span className="absolute right-2 top-2 rounded-full bg-card/90 p-1 backdrop-blur-sm shadow-sm">
             <Star className="size-3.5 fill-progress text-progress" />
           </span>
         )}
@@ -160,6 +191,7 @@ export function ItemCard({ item }: { item: ItemCardData }) {
             type={item.type}
             favorite={item.favorite}
             inTrash={false}
+            title={item.title}
           />
         </div>
       </div>

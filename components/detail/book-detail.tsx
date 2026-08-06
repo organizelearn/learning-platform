@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useCallback } from "react";
 import Image from "next/image";
-import { BookOpen, CheckCircle2, Plus, Minus, Edit3 } from "lucide-react";
+import { BookOpen, CheckCircle2, Plus, Minus, Edit3, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { updateProgress, updateProgressTotal } from "@/app/actions/items";
@@ -269,6 +269,22 @@ export function BookDetail({
             >
               <CheckCircle2 className="size-4" />
               Đánh dấu hoàn thành
+            </button>
+          )}
+
+          {/* Reset progress */}
+          {current > 0 && (
+            <button
+              onClick={() => saveCurrent(0)}
+              disabled={isPending}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-ui border border-border transition-colors hover:bg-secondary hover:text-foreground",
+                isComplete || total <= 0 ? "ml-auto" : ""
+              )}
+              title="Đánh dấu chưa đọc"
+            >
+              <RotateCcw className="size-4" />
+              Chưa đọc
             </button>
           )}
         </div>
