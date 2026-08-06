@@ -1,6 +1,6 @@
 "use client";
 
-import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { ThemeProvider as NextThemesProvider } from "@teispace/next-themes";
 
 /** Follows the system by default; an explicit choice is remembered (rule 11). */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

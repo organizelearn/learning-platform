@@ -257,7 +257,8 @@ export async function updateItem(
     data: {
       ...rest,
       ...(meta
-        ? { meta: { ...((existing.meta ?? {}) as Record<string, unknown>), ...meta } }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ? { meta: { ...((existing.meta ?? {}) as Record<string, unknown>), ...meta } as any }
         : {}),
     },
   });
@@ -277,4 +278,72 @@ export async function retryEnrich(id: string): Promise<{ ok: boolean }> {
   after(() => enrichItem(id));
   revalidatePath("/");
   return { ok: true };
+}
+
+/** Updates reading / watching progress. Unit is pages for document/book, seconds for video. */
+export async function updateProgress(
+  id: string,
+  current: number
+): Promise<{ ok: boolean }> {
+  await requireSession();
+  if (!uuid.safeParse(id).success) return { ok: false };
+
+  const db = getDb();
+  const item = await db.item.findUnique({ where: { id }, select: { type: true } });
+  if (!item) return { ok: false };
+
+  await db.item.update({
+    where: { id },
+    data: { progressCurrent: Math.max(0, Math.round(current)), lastOpenedAt: new Date() },
+  });
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/**
+ * Updates the total page/duration count for a book or document.
+ * Called from the book detail page when the user edits the total page count.
+ */
+export async function updateProgressTotal(
+  id: string,
+  total: number
+): Promise<{ ok: boolean }> {
+  await requireSession();
+  if (!uuid.safeParse(id).success) return { ok: false };
+
+  const db = getDb();
+  const item = await db.item.findUnique({ where: { id }, select: { type: true } });
+  if (!item) return { ok: false };
+
+  await db.item.update({
+    where: { id },
+    data: { progressTotal: Math.max(1, Math.round(total)), lastOpenedAt: new Date() },
+  });
+  revalidatePath("/");
+  return { ok: true };
+}
+
+/** Creates a blank canvas board and redirects to its editor. */
+export async function createBoardAction(): Promise<void> {
+  await requireSession();
+  const { redirect } = await import("next/navigation");
+
+  const { newId } = await import("@/lib/ids");
+  const itemId = newId();
+  const boardId = newId();
+
+  const db = getDb();
+  await db.item.create({
+    data: {
+      id: itemId,
+      type: "board",
+      title: "Canvas mới",
+      board: {
+        create: { id: boardId, nodes: [], edges: [] },
+      },
+    },
+  });
+
+  revalidatePath("/canvas");
+  redirect(`/canvas/${itemId}`);
 }

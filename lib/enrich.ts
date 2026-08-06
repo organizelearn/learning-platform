@@ -275,7 +275,8 @@ export async function enrichItem(itemId: string) {
         description: patch.description ?? item.description,
         thumbnailUrl: patch.thumbnailUrl ?? item.thumbnailUrl,
         progressTotal: patch.progressTotal ?? item.progressTotal,
-        meta: { ...meta, ...(patch.meta ?? {}) },
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        meta: { ...meta, ...(patch.meta ?? {}) } as any,
         enrichStatus: "done",
         enrichError: null,
       },
