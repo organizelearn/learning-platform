@@ -47,6 +47,12 @@
   --color-progress-track: var(--progress-track);
   --color-success: var(--success);
 
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
@@ -106,6 +112,13 @@
   --input: #cdd5e8;
   --ring: #0e6b57;
 
+  /* Chart tokens */
+  --chart-1: #0e6b57;
+  --chart-2: #b25e00;
+  --chart-3: #2d68c4;
+  --chart-4: #8a3ffc;
+  --chart-5: #ba4e00;
+
   /* The signature colour. In-progress only. */
   --progress: #b25e00; /* rail / graphic (non-text, needs 3:1) */
   --progress-text: #9a5200; /* label text — 5.86:1 on white */
@@ -147,6 +160,13 @@
   --input: #2f3742;
   --ring: #4fbfa0;
 
+  /* Chart tokens */
+  --chart-1: #4fbfa0;
+  --chart-2: #e9a23b;
+  --chart-3: #5c8ff0;
+  --chart-4: #a87ffb;
+  --chart-5: #fa8f3d;
+
   --progress: #e9a23b; /* 7.98:1 on dark surface */
   --progress-text: #e9a23b;
   --progress-track: #2b2822;
@@ -174,7 +194,6 @@
 
   body {
     @apply bg-background text-foreground text-ui;
-    text-rendering: optimizeLegibility;
   }
 
   /* Focus must always be obvious — rule 9. */
@@ -186,6 +205,7 @@
   h2,
   h3 {
     @apply font-display font-semibold tracking-tight;
+    text-rendering: optimizeLegibility;
   }
 
   /* Numbers that sit next to each other must not jitter while scrubbing. */
@@ -270,6 +290,35 @@
 
   .flip-card-back {
     transform: rotateY(180deg);
+  }
+
+  /* Modern custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--muted-foreground);
+  }
+
+  /* Glassmorphism helpers */
+  .glass-panel {
+    background: color-mix(in srgb, var(--card) 85%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .glass-card {
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 }
 

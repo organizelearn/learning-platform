@@ -2,14 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, Layers } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogFooter,
+  DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +41,7 @@ export function CreateCollectionDialog({ trigger }: Props) {
         toast.error(res.error);
         return;
       }
-      toast.success("Đã tạo bộ sưu tập");
+      toast.success("Đã tạo bộ sưu tập mới");
       setOpen(false);
       setName("");
       setDesc("");
@@ -50,19 +53,25 @@ export function CreateCollectionDialog({ trigger }: Props) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {trigger ?? (
-          <Button size="sm" id="collection-create-btn">
-            <Plus className="mr-1.5 size-4" />
-            Tạo mới
+          <Button size="sm" className="rounded-xl gap-1.5 shadow-xs" id="collection-create-btn">
+            <Plus className="size-4" />
+            Tạo bộ sưu tập
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md rounded-2xl">
         <DialogHeader>
-          <DialogTitle>Tạo bộ sưu tập</DialogTitle>
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary mb-2">
+            <Layers className="size-5" />
+          </div>
+          <DialogTitle>Tạo bộ sưu tập mới</DialogTitle>
+          <DialogDescription>
+            Gom các tài liệu, video và sách liên quan vào cùng một chủ đề.
+          </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="col-name">Tên</Label>
+            <Label htmlFor="col-name">Tên bộ sưu tập <span className="text-destructive">*</span></Label>
             <Input
               id="col-name"
               value={name}
@@ -70,6 +79,7 @@ export function CreateCollectionDialog({ trigger }: Props) {
               placeholder="Vật lý đại cương, Tiếng Nhật N3…"
               autoFocus
               required
+              className="rounded-xl"
             />
           </div>
           <div className="space-y-1.5">
@@ -78,23 +88,31 @@ export function CreateCollectionDialog({ trigger }: Props) {
               id="col-desc"
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
-              placeholder="Mô tả ngắn về bộ sưu tập…"
+              placeholder="Mô tả ngắn về nội dung hoặc mục tiêu của bộ sưu tập…"
               rows={3}
+              className="rounded-xl resize-none"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                className="rounded-xl"
+              >
+                Huỷ
+              </Button>
+            </DialogClose>
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={pending}
+              type="submit"
+              disabled={!name.trim() || pending}
+              className="rounded-xl"
+              id="col-create-submit-btn"
             >
-              Huỷ
+              {pending ? "Đang tạo…" : "Tạo bộ sưu tập"}
             </Button>
-            <Button type="submit" disabled={!name.trim() || pending} id="col-create-submit-btn">
-              Tạo
-            </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

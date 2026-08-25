@@ -1,9 +1,13 @@
 import { notFound } from "next/navigation";
-import { ArrowLeft, PlayCircle } from "lucide-react";
+import { ArrowLeft, PlayCircle, Sparkles, BrainCircuit } from "lucide-react";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader, PageShell } from "@/components/page-header";
 import { AddCardDialog } from "@/components/flashcard/add-card-dialog";
+import { EmptyState } from "@/components/empty-state";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +21,9 @@ export default async function DeckDetailPage({ params }: { params: Promise<{ id:
       where: { id, deletedAt: null },
       include: {
         cards: {
-          orderBy: { createdAt: "desc" }
-        }
-      }
+          orderBy: { createdAt: "desc" },
+        },
+      },
     });
   } catch {
     // Fallback when DB offline
@@ -28,55 +32,66 @@ export default async function DeckDetailPage({ params }: { params: Promise<{ id:
   if (!deck) notFound();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <Link href="/flashcard" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">
-        <ArrowLeft className="size-4" />
-        Quay lại Flashcard
-      </Link>
-
-      <header className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{deck.name}</h1>
-          {deck.description && (
-            <p className="mt-2 text-muted-foreground">{deck.description}</p>
-          )}
-          <p className="mt-4 text-sm font-medium text-muted-foreground">
-            {deck.cards.length} thẻ
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <AddCardDialog deckId={deck.id} />
-          <Button asChild className="gap-2">
+    <PageShell>
+      <PageHeader
+        title={deck.name}
+        description={deck.description || "Bộ flashcard ôn tập kiến thức"}
+        count={deck.cards.length}
+        breadcrumbs={[
+          { label: "Flashcard", href: "/flashcard" },
+          { label: deck.name },
+        ]}
+      >
+        <AddCardDialog deckId={deck.id} />
+        {deck.cards.length > 0 && (
+          <Button asChild className="rounded-xl gap-2 shadow-xs">
             <Link href={`/flashcard/${deck.id}/hoc`}>
               <PlayCircle className="size-4" />
               Bắt đầu học
             </Link>
           </Button>
-        </div>
-      </header>
+        )}
+      </PageHeader>
 
       <div className="space-y-4">
         {deck.cards.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-12 text-center">
-            <p className="text-muted-foreground mb-4">Bộ thẻ này chưa có thẻ nào.</p>
-            <AddCardDialog deckId={deck.id} />
-          </div>
+          <EmptyState
+            icon={BrainCircuit}
+            title="Bộ thẻ này chưa có thẻ nào"
+            hint="Hãy thêm những thẻ đầu tiên để bắt đầu học tập."
+            action={<AddCardDialog deckId={deck.id} />}
+          />
         ) : (
-          deck.cards.map((card) => (
-            <div key={card.id} className="flex flex-col sm:flex-row gap-4 p-4 rounded-xl border border-border bg-card">
-              <div className="flex-1 border-b sm:border-b-0 sm:border-r border-border pb-4 sm:pb-0 sm:pr-4">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Mặt trước</p>
-                <p className="text-foreground">{card.front}</p>
-              </div>
-              <div className="flex-1">
-                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Mặt sau</p>
-                <p className="text-foreground">{card.back}</p>
-              </div>
-            </div>
-          ))
+          <div className="grid gap-3.5">
+            {deck.cards.map((card, idx) => (
+              <Card key={card.id} className="rounded-2xl border-border/80 bg-card overflow-hidden hover:shadow-md transition-shadow">
+                <CardContent className="flex flex-col sm:flex-row gap-4 p-4 sm:p-5">
+                  <div className="flex-1 border-b sm:border-b-0 sm:border-r border-border/60 pb-3 sm:pb-0 sm:pr-5">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant="outline" className="text-[10px] font-mono uppercase tracking-wider">
+                        #{deck.cards.length - idx} Mặt trước
+                      </Badge>
+                    </div>
+                    <p className="text-sm font-medium text-foreground whitespace-pre-wrap leading-relaxed">
+                      {card.front}
+                    </p>
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge variant="secondary" className="text-[10px] font-mono uppercase tracking-wider text-primary">
+                        Mặt sau
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">
+                      {card.back}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         )}
       </div>
-    </div>
+    </PageShell>
   );
 }

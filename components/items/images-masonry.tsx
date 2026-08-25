@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ItemMenu } from "./item-menu";
 import type { ItemCardData } from "./item-card";

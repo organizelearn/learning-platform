@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useCallback, useSyncExternalStore } from "react";
 import { ItemCard, ItemCardSkeleton, type ItemCardData } from "./item-card";
 import { ItemListRow } from "./item-list-row";
 import { ListToolbar } from "./list-toolbar";
@@ -8,20 +8,33 @@ import { type View } from "./view-toggle";
 
 const STORAGE_KEY = "study-hub:view";
 
-function usePersistedView(key = STORAGE_KEY): [View, (v: View) => void] {
-  const [view, setView] = useState<View>("grid");
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
 
-  useEffect(() => {
+function usePersistedView(key = STORAGE_KEY): [View, (v: View) => void] {
+  const getSnapshot = () => {
     try {
       const stored = localStorage.getItem(key);
-      if (stored === "list" || stored === "grid") setView(stored);
+      if (stored === "list" || stored === "grid") return stored;
+    } catch {}
+    return "grid" as View;
+  };
+
+  const getServerSnapshot = () => "grid" as View;
+
+  const persisted = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [currentView, setCurrentView] = useState<View | null>(null);
+
+  const view = currentView ?? persisted;
+
+  const handleChange = useCallback((v: View) => {
+    setCurrentView(v);
+    try {
+      localStorage.setItem(key, v);
     } catch {}
   }, [key]);
-
-  function handleChange(v: View) {
-    setView(v);
-    try { localStorage.setItem(key, v); } catch {}
-  }
 
   return [view, handleChange];
 }

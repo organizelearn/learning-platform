@@ -1,4 +1,3 @@
-import { Sparkles } from "lucide-react";
 import { PageShell } from "@/components/page-header";
 import { QuickAdd } from "@/components/items/quick-add";
 import { ItemListRow } from "@/components/items/item-list-row";

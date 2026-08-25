@@ -4,6 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import type { ItemType } from "@/lib/generated/prisma/enums";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 
 const BACK_HREF: Record<ItemType, string> = {
   document: "/tai-lieu",
@@ -32,29 +41,36 @@ export function DetailBack({ type, title }: Props) {
   const router = useRouter();
 
   return (
-    <div className="flex items-center gap-2 mb-6">
-      <button
-        onClick={() => router.back()}
-        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-meta text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-        aria-label="Quay lại"
-      >
-        <ArrowLeft className="size-4" />
-        <span>{BACK_LABEL[type]}</span>
-      </button>
-      <span className="text-muted-foreground/40 text-meta">/</span>
-      <span className="text-meta text-foreground truncate max-w-[40ch]">{title}</span>
+    <div className="flex items-center gap-3 mb-4">
+      <Breadcrumb>
+        <BreadcrumbList className="text-xs sm:text-sm">
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link href={BACK_HREF[type]} className="flex items-center gap-1.5 font-medium hover:text-primary transition-colors">
+                <ArrowLeft className="size-3.5" />
+                <span>{BACK_LABEL[type]}</span>
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-semibold text-foreground truncate max-w-[280px] sm:max-w-[500px]">
+              {title}
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
     </div>
   );
 }
 
 export function DetailBackLink({ type }: { type: ItemType }) {
   return (
-    <Link
-      href={BACK_HREF[type]}
-      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-meta text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-    >
-      <ArrowLeft className="size-4" />
-      <span>{BACK_LABEL[type]}</span>
-    </Link>
+    <Button variant="ghost" size="sm" asChild className="gap-1.5 text-xs rounded-xl text-muted-foreground hover:text-foreground">
+      <Link href={BACK_HREF[type]}>
+        <ArrowLeft className="size-3.5" />
+        <span>{BACK_LABEL[type]}</span>
+      </Link>
+    </Button>
   );
 }

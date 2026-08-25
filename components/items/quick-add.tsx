@@ -2,13 +2,16 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Send, Paperclip, X, FileText, PlayCircle, BookOpen, Image as ImageIcon } from "lucide-react";
+import { Plus, Send, Paperclip, X, FileText, PlayCircle, BookOpen, Image as ImageIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { v7 as uuidv7 } from "uuid";
 import { cn } from "@/lib/utils";
 import { createFromText, createUploadItems, finalizeUploads } from "@/app/actions/items";
 import type { PreparedUpload } from "@/app/actions/items";
 import type { ItemType } from "@/lib/generated/prisma/enums";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Props = {
   placeholder?: string;
@@ -28,29 +31,31 @@ function detectInputType(text: string): DetectedType | null {
   if (!t) return null;
 
   if (/youtube\.com\/watch|youtu\.be\/|youtube\.com\/shorts/.test(t)) {
-    return { type: "video", label: "YouTube Video", icon: PlayCircle, colorClass: "bg-red-500/10 text-red-600 dark:text-red-400" };
+    return { type: "video", label: "YouTube Video", icon: PlayCircle, colorClass: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20" };
   }
   if (/vimeo\.com/.test(t)) {
-    return { type: "video", label: "Vimeo Video", icon: PlayCircle, colorClass: "bg-red-500/10 text-red-600 dark:text-red-400" };
+    return { type: "video", label: "Vimeo Video", icon: PlayCircle, colorClass: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20" };
   }
   if (/amazon\.com\/(dp|gp\/product)|goodreads\.com\/book|openlibrary\.org/.test(t)) {
-    return { type: "book", label: "Sách", icon: BookOpen, colorClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400" };
+    return { type: "book", label: "Sách", icon: BookOpen, colorClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" };
   }
   if (/^\d{9}[\dX]$|^\d{13}$/.test(t.replace(/[-\s]/g, ""))) {
-    return { type: "book", label: "ISBN", icon: BookOpen, colorClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400" };
+    return { type: "book", label: "Mã ISBN Sách", icon: BookOpen, colorClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" };
   }
   if (/\.pdf($|\?)/i.test(t)) {
-    return { type: "document", label: "PDF", icon: FileText, colorClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" };
+    return { type: "document", label: "Tài liệu PDF", icon: FileText, colorClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" };
   }
   if (/\.(jpg|jpeg|png|gif|webp|avif|svg)($|\?)/i.test(t)) {
-    return { type: "image", label: "Hình ảnh", icon: ImageIcon, colorClass: "bg-teal-500/10 text-teal-600 dark:text-teal-400" };
+    return { type: "image", label: "Hình ảnh", icon: ImageIcon, colorClass: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/20" };
   }
   // Generic URL
   if (/^https?:\/\//i.test(t)) {
-    return { type: "document", label: "Trang web", icon: FileText, colorClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" };
+    return { type: "document", label: "Liên kết Web", icon: FileText, colorClass: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" };
   }
   return null;
 }
+
+const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024; // 2GB
 
 export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi chú…", className }: Props) {
   const [value, setValue] = useState("");
@@ -75,7 +80,7 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
         return;
       }
       setValue("");
-      toast.success("Đã thêm");
+      toast.success("Đã thêm thành công!");
       router.refresh();
     });
   }
@@ -83,6 +88,13 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
   async function handleFiles(files: FileList | File[]) {
     const arr = Array.from(files);
     if (!arr.length) return;
+
+    // Pre-validate file sizes and empty files
+    const invalidFiles = arr.filter((f) => f.size <= 0 || f.size > MAX_FILE_SIZE);
+    if (invalidFiles.length > 0) {
+      toast.error("Một số tệp không hợp lệ (tệp rỗng hoặc vượt quá 2GB).");
+      return;
+    }
 
     startTransition(async () => {
       const specs = arr.map((f) => ({
@@ -134,12 +146,12 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className={cn("space-y-2.5", className)}>
       <form
         onSubmit={handleSubmit}
         className={cn(
-          "relative flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-sm transition-all focus-within:shadow-md focus-within:border-ring",
-          dragging && "border-ring shadow-md scale-[1.01]"
+          "relative flex items-center gap-2 rounded-2xl border border-border/90 bg-card p-1.5 pl-3.5 shadow-xs transition-all duration-200 focus-within:shadow-md focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20",
+          dragging && "border-primary ring-4 ring-primary/20 scale-[1.01] bg-accent/40"
         )}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
@@ -149,7 +161,7 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
           if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
         }}
       >
-        <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Plus className="size-4 shrink-0 text-muted-foreground/80" aria-hidden="true" />
 
         <input
           id="quick-add-input"
@@ -159,43 +171,60 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
           placeholder={placeholder}
           disabled={pending}
           autoComplete="off"
-          className="flex-1 bg-transparent text-ui text-foreground outline-none placeholder:text-muted-foreground/70 disabled:opacity-50"
+          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60 disabled:opacity-50 min-w-0"
           aria-label="Thêm mục mới"
         />
 
         {/* File picker */}
-        <button
-          type="button"
-          id="quick-add-file-btn"
-          aria-label="Tải tệp lên"
-          disabled={pending}
-          onClick={() => fileRef.current?.click()}
-          className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
-        >
-          <Paperclip className="size-4" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              id="quick-add-file-btn"
+              aria-label="Tải tệp lên"
+              disabled={pending}
+              onClick={() => fileRef.current?.click()}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Paperclip className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Tải tệp PDF, ảnh hoặc video lên</TooltipContent>
+        </Tooltip>
 
         {value && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             id="quick-add-clear-btn"
-            aria-label="Xoá"
+            aria-label="Xoá nội dung"
             onClick={() => setValue("")}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
           >
             <X className="size-4" />
-          </button>
+          </Button>
         )}
 
-        <button
+        <Button
           type="submit"
+          size="sm"
           id="quick-add-submit-btn"
-          aria-label="Thêm"
+          aria-label={pending ? "Đang xử lý…" : "Thêm"}
           disabled={!value.trim() || pending}
-          className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground transition-opacity disabled:opacity-30"
+          className="h-8 px-3 rounded-xl gap-1.5 shadow-xs font-medium"
         >
-          <Send className="size-3.5" />
-        </button>
+          {pending ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <>
+              <Send className="size-3.5" />
+              <span className="hidden sm:inline text-xs">Thêm</span>
+            </>
+          )}
+        </Button>
 
         <input
           ref={fileRef}
@@ -214,13 +243,13 @@ export function QuickAdd({ placeholder = "Dán liên kết, ISBN, hoặc gõ ghi
       {detected && DetectedIcon && (
         <div
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all animate-in fade-in slide-in-from-top-1 duration-200",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all animate-in fade-in slide-in-from-top-1 duration-200",
             detected.colorClass
           )}
           aria-live="polite"
         >
-          <DetectedIcon className="size-3" />
-          Sẽ thêm dưới dạng: <strong>{detected.label}</strong>
+          <DetectedIcon className="size-3.5 shrink-0" />
+          <span>Sẽ tạo dạng: <strong>{detected.label}</strong></span>
         </div>
       )}
     </div>

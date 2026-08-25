@@ -34,6 +34,10 @@ export async function updateCollection(
   await requireSession();
   if (!uuid.safeParse(id).success) return { ok: false, error: "ID không hợp lệ." };
 
+  if (patch.name === undefined && patch.description === undefined) {
+    return { ok: true };
+  }
+
   const db = getDb();
   const col = await db.collection.findUnique({ where: { id } });
   if (!col) return { ok: false, error: "Không tìm thấy bộ sưu tập." };
@@ -62,15 +66,23 @@ export async function deleteCollection(id: string): Promise<{ ok: boolean }> {
 export async function addItemToCollection(
   collectionId: string,
   itemId: string
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: boolean; error?: string }> {
   await requireSession();
   if (
     !uuid.safeParse(collectionId).success ||
     !uuid.safeParse(itemId).success
   )
-    return { ok: false };
+    return { ok: false, error: "ID không hợp lệ." };
 
   const db = getDb();
+
+  // Verify item exists and is active (not soft deleted)
+  const item = await db.item.findUnique({
+    where: { id: itemId },
+    select: { id: true },
+  });
+  if (!item) return { ok: false, error: "Mục không tồn tại." };
+
   const maxOrder = await db.collectionItem.aggregate({
     where: { collectionId },
     _max: { order: true },

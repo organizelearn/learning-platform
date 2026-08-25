@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Layers } from "lucide-react";
+import { Layers, ArrowLeft } from "lucide-react";
 import { PageHeader, PageShell } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ItemsView } from "@/components/items/items-view";
@@ -7,7 +7,6 @@ import { toCardData } from "@/components/items/to-card-data";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
@@ -48,35 +47,23 @@ export default async function CollectionDetailPage({ params }: { params: Promise
 
   return (
     <PageShell>
-      <div className="flex items-center gap-2 mb-6">
-        <Link
-          href="/bo-suu-tap"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-meta text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="size-4" />
-          <span>Bộ sưu tập</span>
-        </Link>
-        <span className="text-muted-foreground/40 text-meta">/</span>
-        <span className="text-meta text-foreground truncate max-w-[40ch]">{col.name}</span>
-      </div>
-
-      <header className="mb-6 flex flex-col gap-2">
-        <h1 className="text-page font-display font-bold">{col.name}</h1>
-        {col.description && (
-          <p className="text-ui text-muted-foreground max-w-3xl">{col.description}</p>
-        )}
-        <div className="text-meta text-muted-foreground mt-1 tabular">
-          {items.length} mục
-        </div>
-      </header>
+      <PageHeader
+        title={col.name}
+        description={col.description || undefined}
+        count={items.length}
+        breadcrumbs={[
+          { label: "Bộ sưu tập", href: "/bo-suu-tap" },
+          { label: col.name },
+        ]}
+      />
 
       {items.length === 0 ? (
         <EmptyState
           icon={Layers}
           title="Bộ sưu tập trống"
-          hint="Bạn chưa thêm mục nào vào bộ sưu tập này."
+          hint="Bạn chưa thêm mục nào vào bộ sưu tập này. Hãy duyệt qua tài liệu để thêm vào."
           action={
-            <Button asChild>
+            <Button asChild className="rounded-xl shadow-xs">
               <Link href="/tai-lieu">
                 Duyệt tài liệu
               </Link>

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Plus, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +14,7 @@ import {
   DialogTitle,
   DialogFooter,
   DialogClose,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { createCard } from "@/app/actions/flashcard";
 
@@ -34,7 +37,7 @@ export function AddCardDialog({ deckId }: { deckId: string }) {
     startTransition(async () => {
       const res = await createCard(deckId, formData);
       if (res.ok) {
-        toast.success("Đã thêm thẻ mới!");
+        toast.success("Đã thêm thẻ mới thành công!");
         formRef.current?.reset();
         setOpen(false);
         router.refresh();
@@ -46,59 +49,55 @@ export function AddCardDialog({ deckId }: { deckId: string }) {
 
   return (
     <>
-      <Button variant="outline" className="gap-2" onClick={() => setOpen(true)}>
+      <Button variant="default" size="sm" className="gap-2 rounded-xl" onClick={() => setOpen(true)}>
         <Plus className="size-4" />
         Thêm thẻ mới
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle>Thêm thẻ mới</DialogTitle>
+            <DialogTitle>Thêm thẻ Flashcard mới</DialogTitle>
+            <DialogDescription>
+              Tạo câu hỏi và câu trả lời để ôn tập hiệu quả.
+            </DialogDescription>
           </DialogHeader>
 
           <form ref={formRef} id="add-card-form" onSubmit={handleSubmit} className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <label
-                htmlFor="add-card-front"
-                className="text-sm font-medium text-foreground"
-              >
+              <Label htmlFor="add-card-front">
                 Mặt trước <span className="text-destructive">*</span>
-              </label>
-              <textarea
+              </Label>
+              <Textarea
                 id="add-card-front"
                 name="front"
                 rows={3}
                 required
                 disabled={isPending}
-                placeholder="Từ, câu hỏi, hoặc khái niệm…"
-                className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all disabled:opacity-50"
+                placeholder="Từ vựng, câu hỏi, hoặc khái niệm…"
+                className="rounded-xl resize-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="add-card-back"
-                className="text-sm font-medium text-foreground"
-              >
+              <Label htmlFor="add-card-back">
                 Mặt sau <span className="text-destructive">*</span>
-              </label>
-              <textarea
+              </Label>
+              <Textarea
                 id="add-card-back"
                 name="back"
                 rows={3}
                 required
                 disabled={isPending}
-                placeholder="Định nghĩa, đáp án, hoặc giải thích…"
-                className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all disabled:opacity-50"
+                placeholder="Nghĩa, câu trả lời, hoặc giải thích chi tiết…"
+                className="rounded-xl resize-none"
               />
             </div>
           </form>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 sm:gap-0">
             <DialogClose asChild>
-              <Button variant="ghost" disabled={isPending} className="gap-1.5">
-                <X className="size-3.5" />
+              <Button variant="outline" disabled={isPending} className="rounded-xl">
                 Huỷ
               </Button>
             </DialogClose>
@@ -106,7 +105,7 @@ export function AddCardDialog({ deckId }: { deckId: string }) {
               type="submit"
               form="add-card-form"
               disabled={isPending}
-              className="gap-1.5 min-w-[100px]"
+              className="gap-1.5 min-w-[100px] rounded-xl"
             >
               {isPending ? (
                 <Loader2 className="size-4 animate-spin" />

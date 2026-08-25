@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateProgress } from "@/app/actions/items";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // Use the worker from the cdn — avoids having to copy the worker binary
 pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -79,7 +83,6 @@ export function DocumentDetail({
   const onDocumentLoadSuccess = useCallback(
     ({ numPages }: { numPages: number }) => {
       setNumPages(numPages);
-      // Restore last position (capped to actual page count)
       if (progressCurrent && progressCurrent <= numPages) {
         setPageNumber(progressCurrent);
         setInputPage(String(progressCurrent));
@@ -97,15 +100,18 @@ export function DocumentDetail({
 
   const progress =
     numPages && numPages > 0 ? Math.min(1, pageNumber / numPages) : 0;
+  const pct = Math.round(progress * 100);
 
   if (!fileUrl) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 rounded-xl border border-border bg-card gap-4 text-center">
-        <FileText className="size-12 text-muted-foreground/30" strokeWidth={1} />
+      <div className="flex flex-col items-center justify-center h-96 rounded-3xl border border-dashed border-border/80 bg-card/60 gap-4 text-center p-8">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground/60">
+          <FileText className="size-7" />
+        </div>
         <div>
-          <p className="text-ui font-medium">Không có tệp PDF</p>
-          <p className="text-meta text-muted-foreground mt-1">
-            Tài liệu này không có tệp đính kèm.
+          <p className="text-base font-semibold text-foreground">Không có tệp PDF đính kèm</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Tài liệu này được tạo từ ghi chú hoặc liên kết ngoài.
           </p>
         </div>
       </div>
@@ -116,25 +122,31 @@ export function DocumentDetail({
     <div 
       ref={containerRef}
       className={cn(
-        "flex flex-col gap-0 border-border bg-card overflow-hidden min-h-0",
-        isFullscreen ? "h-screen w-screen border-0 rounded-none z-[100]" : "rounded-xl border"
+        "flex flex-col border-border/80 bg-card overflow-hidden min-h-0 shadow-sm transition-all",
+        isFullscreen ? "h-screen w-screen border-0 rounded-none z-[100]" : "rounded-3xl border"
       )}
     >
       {/* Toolbar */}
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-20 flex-wrap">
+      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-border/80 bg-card/90 backdrop-blur-md sticky top-0 z-20 flex-wrap">
         {/* Page navigation */}
         <div className="flex items-center gap-1">
-          <button
-            onClick={() => goTo(pageNumber - 1)}
-            disabled={pageNumber <= 1}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 transition-colors"
-            aria-label="Trang trước"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => goTo(pageNumber - 1)}
+                disabled={pageNumber <= 1}
+                className="rounded-lg"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Trang trước</TooltipContent>
+          </Tooltip>
 
-          <div className="flex items-center gap-1 text-meta">
-            <input
+          <div className="flex items-center gap-1.5 text-xs">
+            <Input
               value={inputPage}
               onChange={(e) => setInputPage(e.target.value)}
               onBlur={() => {
@@ -149,7 +161,7 @@ export function DocumentDetail({
                   else setInputPage(String(pageNumber));
                 }
               }}
-              className="tabular w-10 rounded border border-border bg-background text-center text-meta outline-none focus:ring-1 focus:ring-ring py-0.5"
+              className="tabular w-12 h-7 rounded-lg text-center text-xs font-medium px-1 bg-background"
               aria-label="Số trang"
             />
             {numPages && (
@@ -157,118 +169,127 @@ export function DocumentDetail({
             )}
           </div>
 
-          <button
-            onClick={() => goTo(pageNumber + 1)}
-            disabled={!numPages || pageNumber >= numPages}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 transition-colors"
-            aria-label="Trang sau"
-          >
-            <ChevronRight className="size-4" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => goTo(pageNumber + 1)}
+                disabled={!numPages || pageNumber >= numPages}
+                className="rounded-lg"
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Trang sau</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Progress bar */}
         {numPages && numPages > 0 && (
-          <div className="flex-1 min-w-[80px]">
-            <div
-              className="h-1.5 rounded-full bg-progress-track overflow-hidden"
-              role="progressbar"
-              aria-valuenow={Math.round(progress * 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="h-full bg-progress rounded-full transition-all duration-300"
-                style={{ width: `${progress * 100}%` }}
-              />
-            </div>
+          <div className="flex items-center gap-2 flex-1 min-w-[120px] max-w-xs">
+            <Progress value={pct} className="h-1.5 rounded-full flex-1" />
+            <span className="tabular text-xs text-progress-text font-bold">
+              {pct}%
+            </span>
           </div>
-        )}
-        {numPages && (
-          <span className="tabular text-utility text-progress-text font-medium">
-            {Math.round(progress * 100)}%
-          </span>
         )}
 
         {/* Zoom controls */}
         <div className="flex items-center gap-1 ml-auto">
-          <button
-            onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
-            disabled={zoomIdx === 0}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 transition-colors"
-            aria-label="Thu nhỏ"
-          >
-            <ZoomOut className="size-4" />
-          </button>
-          <span className="tabular text-utility text-muted-foreground w-10 text-center">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setZoomIdx((i) => Math.max(0, i - 1))}
+                disabled={zoomIdx === 0}
+                className="rounded-lg"
+              >
+                <ZoomOut className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Thu nhỏ</TooltipContent>
+          </Tooltip>
+
+          <span className="tabular text-xs text-muted-foreground w-12 text-center font-mono">
             {Math.round(zoom * 100)}%
           </span>
-          <button
-            onClick={() => setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
-            disabled={zoomIdx === ZOOM_STEPS.length - 1}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40 transition-colors"
-            aria-label="Phóng to"
-          >
-            <ZoomIn className="size-4" />
-          </button>
-          <button
-            onClick={() => setZoomIdx(DEFAULT_ZOOM_IDX)}
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-            aria-label="Đặt lại zoom"
-            title="Đặt lại 100%"
-          >
-            <RotateCw className="size-3.5" />
-          </button>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setZoomIdx((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
+                disabled={zoomIdx === ZOOM_STEPS.length - 1}
+                className="rounded-lg"
+              >
+                <ZoomIn className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Phóng to</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setZoomIdx(DEFAULT_ZOOM_IDX)}
+                className="rounded-lg"
+              >
+                <RotateCw className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Đặt lại 100%</TooltipContent>
+          </Tooltip>
           
-          <div className="w-px h-5 bg-border mx-1" />
+          <div className="w-px h-4 bg-border/80 mx-1" />
           
-          <button
+          <Button
+            variant={isFullscreen ? "secondary" : "outline"}
+            size="xs"
             onClick={toggleFullscreen}
-            className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md transition-colors text-utility font-medium",
-              isFullscreen 
-                ? "bg-primary/10 text-primary hover:bg-primary/20" 
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}
-            title="Chế độ đọc (Toàn màn hình)"
+            className="rounded-xl gap-1.5"
           >
             {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-            <span className="hidden sm:inline">Chế độ đọc</span>
-          </button>
+            <span className="hidden sm:inline text-xs">Chế độ đọc</span>
+          </Button>
         </div>
       </div>
 
-      {/* PDF Canvas */}
-      <div className="overflow-auto flex-1 bg-muted/40 flex justify-center p-4">
+      {/* PDF Canvas Area */}
+      <div className="overflow-auto flex-1 bg-muted/30 flex justify-center p-4 sm:p-6 min-h-[500px]">
         <Document
           file={fileUrl}
           onLoadSuccess={onDocumentLoadSuccess}
           loading={
             <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
-              <Loader2 className="size-8 animate-spin" />
-              <span className="text-meta">Đang tải PDF…</span>
+              <Loader2 className="size-8 animate-spin text-primary" />
+              <span className="text-xs font-medium">Đang tải PDF…</span>
             </div>
           }
           error={
             <div className="flex flex-col items-center justify-center h-64 gap-3">
               <AlertCircle className="size-8 text-destructive/60" />
               <div className="text-center">
-                <p className="text-ui font-medium text-destructive">Không tải được PDF</p>
-                <p className="text-meta text-muted-foreground mt-1">
-                  Kiểm tra tệp hoặc thử lại.
+                <p className="text-sm font-semibold text-destructive">Không thể mở tệp PDF</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Kiểm tra liên kết hoặc định dạng tệp.
                 </p>
               </div>
             </div>
           }
-          className={cn("transition-all duration-200")}
+          className="transition-all duration-200"
         >
           <Page
             pageNumber={pageNumber}
             scale={zoom}
-            className="shadow-lg rounded overflow-hidden"
+            className="shadow-xl rounded-xl overflow-hidden ring-1 ring-border/30 bg-white"
             loading={
               <div
-                className="flex items-center justify-center bg-white rounded shadow-lg"
+                className="flex items-center justify-center bg-white rounded-xl shadow-lg"
                 style={{ width: 600 * zoom, height: 800 * zoom }}
               >
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
@@ -279,7 +300,7 @@ export function DocumentDetail({
       </div>
 
       {/* Title bar at bottom */}
-      <div className="px-4 py-2 border-t border-border bg-card/80 text-meta text-muted-foreground truncate">
+      <div className="px-4 py-2 border-t border-border/80 bg-card/90 text-xs text-muted-foreground truncate font-medium">
         {title}
       </div>
     </div>

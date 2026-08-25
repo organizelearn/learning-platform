@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { PageHeader, PageShell } from "@/components/page-header";
 import { ItemsView } from "@/components/items/items-view";
 import { toCardData } from "@/components/items/to-card-data";
+import type { ItemCardData } from "@/components/items/item-card";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
 import { EmptyState } from "@/components/empty-state";
+import { Badge } from "@/components/ui/badge";
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
@@ -19,7 +21,7 @@ export default async function TagPage({ params }: { params: Promise<{ name: stri
   const { name } = await params;
   const decodedName = decodeURIComponent(name);
 
-  let items: any[] = [];
+  let items: ItemCardData[] = [];
   let tagColor = "#666";
 
   try {
@@ -53,22 +55,21 @@ export default async function TagPage({ params }: { params: Promise<{ name: stri
 
   return (
     <PageShell>
-      <div className="flex items-center gap-3 mb-8">
-        <div 
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-          style={{ backgroundColor: `${tagColor}22`, color: tagColor }}
-        >
-          <TagIcon className="h-5 w-5" />
-        </div>
-        <PageHeader title={decodedName} count={items.length} />
-      </div>
+      <PageHeader
+        title={`#${decodedName}`}
+        description={`Tất cả các tài liệu, sách, video gắn thẻ #${decodedName}`}
+        count={items.length}
+        breadcrumbs={[
+          { label: "Trang chủ", href: "/" },
+          { label: `Thẻ #${decodedName}` },
+        ]}
+      />
 
       {items.length === 0 ? (
         <EmptyState
           icon={TagIcon}
           title="Thẻ này chưa có mục nào"
-          hint="Thêm thẻ này vào tài liệu, video hoặc sách để phân loại."
-          action={null}
+          hint="Thêm thẻ này vào tài liệu, video hoặc sách từ trang chi tiết để phân loại."
         />
       ) : (
         <ItemsView items={items} storageKey={`study-hub:view:tag:${decodedName}`} />

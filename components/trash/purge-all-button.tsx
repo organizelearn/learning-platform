@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Flame } from "lucide-react";
+import { Flame, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { purgeItem } from "@/app/actions/items";
 
@@ -36,9 +36,10 @@ export function PurgeAllButton({ ids }: { ids: string[] }) {
       size="sm"
       disabled={pending}
       onClick={handlePurge}
+      className="rounded-xl gap-1.5 shadow-xs"
     >
-      <Flame className="mr-1.5 size-4" />
-      Xoá tất cả
+      {pending ? <Loader2 className="size-4 animate-spin" /> : <Flame className="size-4" />}
+      {pending ? "Đang dọn…" : "Dọn sạch thùng rác"}
     </Button>
   );
 }

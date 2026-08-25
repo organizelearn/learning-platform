@@ -1,7 +1,15 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, ArrowUpDown } from "lucide-react";
 import { ViewToggle, type View } from "./view-toggle";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type SortOption = "default" | "title-asc" | "title-desc";
 
@@ -23,33 +31,35 @@ export function ListToolbar({
   onSortChange,
 }: Props) {
   return (
-    <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-card border border-border p-2 rounded-xl mb-4">
-      {/* Search */}
-      <div className="relative flex-1 w-full sm:max-w-xs">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <Search className="size-4 text-muted-foreground" />
-        </div>
-        <input
+    <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-card border border-border/80 p-2.5 rounded-2xl mb-5 shadow-xs">
+      {/* Search Input */}
+      <div className="relative flex-1 w-full sm:max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+        <Input
           type="text"
-          placeholder="Tìm kiếm..."
+          placeholder="Tìm kiếm tài liệu, video, sách…"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full bg-background border border-border text-ui placeholder:text-muted-foreground rounded-lg pl-9 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
+          className="pl-9 h-9 rounded-xl bg-background/80 text-sm border-border/80 focus-visible:ring-1 focus-visible:ring-primary/50"
         />
       </div>
 
-      <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-        {/* Sort */}
-        <select
+      <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+        {/* Sort Select */}
+        <Select
           value={sortOption}
-          onChange={(e) => onSortChange(e.target.value as SortOption)}
-          className="bg-background border border-border text-meta rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
-          aria-label="Sắp xếp"
+          onValueChange={(val) => onSortChange(val as SortOption)}
         >
-          <option value="default">Mới nhất</option>
-          <option value="title-asc">Tên A-Z</option>
-          <option value="title-desc">Tên Z-A</option>
-        </select>
+          <SelectTrigger className="w-[140px] h-9 rounded-xl text-xs font-medium bg-background/80 border-border/80">
+            <ArrowUpDown className="size-3.5 mr-1.5 opacity-60" />
+            <SelectValue placeholder="Sắp xếp" />
+          </SelectTrigger>
+          <SelectContent className="rounded-xl">
+            <SelectItem value="default" className="text-xs">Mới nhất</SelectItem>
+            <SelectItem value="title-asc" className="text-xs">Tên A-Z</SelectItem>
+            <SelectItem value="title-desc" className="text-xs">Tên Z-A</SelectItem>
+          </SelectContent>
+        </Select>
 
         {/* View Toggle */}
         {view !== undefined && onViewChange !== undefined && (

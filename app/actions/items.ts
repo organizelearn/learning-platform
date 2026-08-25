@@ -81,7 +81,8 @@ export async function createFromText(raw: {
           : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("createFromText database error:", error);
     return { ok: false, error: "Không lưu được. Thử lại sau vài giây." };
   }
 
@@ -202,6 +203,8 @@ export async function restoreItem(id: string): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
+import type { Prisma } from "@/lib/generated/prisma/client";
+
 /** Permanent, and the one destructive action that does ask first (rule 5). */
 export async function purgeItem(id: string): Promise<{ ok: boolean }> {
   await requireSession();
@@ -214,13 +217,22 @@ export async function purgeItem(id: string): Promise<{ ok: boolean }> {
   });
   if (!item) return { ok: false };
 
-  const store = storage();
   const thumbKey = (item.meta as Record<string, unknown> | null)?.thumbKey;
-  for (const key of [item.storageKey, typeof thumbKey === "string" ? thumbKey : null]) {
-    if (key) await store.delete(key).catch(() => {});
+  const storageKeys = [item.storageKey, typeof thumbKey === "string" ? thumbKey : null].filter(
+    (k): k is string => Boolean(k)
+  );
+
+  // Delete DB record first to prevent orphan/inconsistent DB state if database fails
+  await db.item.delete({ where: { id } });
+
+  // Now clean up storage asynchronously
+  const store = storage();
+  for (const key of storageKeys) {
+    await store.delete(key).catch((err) => {
+      console.error(`Failed to delete storage key ${key}:`, err);
+    });
   }
 
-  await db.item.delete({ where: { id } });
   revalidatePath("/thung-rac");
   revalidateFor(item.type);
   return { ok: true };
@@ -252,14 +264,15 @@ export async function updateItem(
   if (!existing) return { ok: false, error: "Mục này đã bị xoá." };
 
   const { meta, ...rest } = parsed.data;
+  const mergedMeta = meta
+    ? ({ ...((existing.meta ?? {}) as Record<string, unknown>), ...meta } as Prisma.InputJsonValue)
+    : undefined;
+
   await db.item.update({
     where: { id },
     data: {
       ...rest,
-      ...(meta
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ? { meta: { ...((existing.meta ?? {}) as Record<string, unknown>), ...meta } as any }
-        : {}),
+      ...(mergedMeta !== undefined ? { meta: mergedMeta } : {}),
     },
   });
 

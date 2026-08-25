@@ -2,13 +2,17 @@
 
 import { useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { MessageSquare, Plus, Trash2, Tag, Calendar, Star } from "lucide-react";
+import { MessageSquare, Plus, Trash2, Tag, Calendar, Star, Edit2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { createNote, deleteNote } from "@/app/actions/notes";
 import { updateItem } from "@/app/actions/items";
 import { addTagToItem, removeTagFromItem } from "@/app/actions/tags";
 import type { ItemType } from "@/lib/generated/prisma/enums";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 
 type NoteItem = {
   id: string;
@@ -44,7 +48,6 @@ function formatDate(d: Date) {
 
 export function DetailSidebar({
   itemId,
-  type,
   title,
   tags,
   notes: initialNotes,
@@ -87,7 +90,6 @@ export function DetailSidebar({
       const res = await deleteNote(noteId);
       if (!res.ok) {
         toast.error(res.error ?? "Không xoá được ghi chú.");
-        // Restore on failure
         setNotes((prev) => [
           { id: noteId, contentText: content, createdAt: new Date() },
           ...prev,
@@ -97,13 +99,14 @@ export function DetailSidebar({
   }
 
   return (
-    <aside className="flex flex-col gap-6 h-full">
-      <div className="rounded-xl border border-border bg-card p-4 flex flex-col gap-3">
+    <aside className="flex flex-col gap-5 h-full">
+      {/* Metadata Card */}
+      <Card className="rounded-3xl border-border/80 bg-card p-4 sm:p-5 shadow-xs flex flex-col gap-3.5">
         {/* Title editing */}
         <div 
-          className="group relative cursor-pointer rounded-md -mx-2 px-2 py-1 hover:bg-secondary/50 transition-colors"
+          className="group relative cursor-pointer rounded-xl -mx-2 px-2 py-1.5 hover:bg-secondary/60 transition-colors"
           onClick={() => {
-            const newTitle = prompt("Đổi tên:", title);
+            const newTitle = prompt("Đổi tên mục:", title);
             if (newTitle !== null && newTitle.trim() !== "" && newTitle !== title) {
               startTransition(async () => {
                 const res = await updateItem(itemId, { title: newTitle.trim() });
@@ -113,37 +116,39 @@ export function DetailSidebar({
           }}
           title="Nhấn để đổi tên"
         >
-          <h2 className="text-ui font-semibold text-foreground line-clamp-3 leading-snug">{title}</h2>
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 bg-secondary px-1.5 py-0.5 rounded text-utility text-muted-foreground shadow-sm">
-            Sửa
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-display font-bold text-foreground leading-snug">
+              {title}
+            </h2>
+            <Edit2 className="size-3.5 text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-1" />
           </div>
         </div>
 
         {description && (
-          <p className="text-meta text-muted-foreground line-clamp-4 leading-relaxed mt-1">
+          <p className="text-xs text-muted-foreground line-clamp-4 leading-relaxed">
             {description}
           </p>
         )}
 
-        <div className="flex items-center gap-2 text-utility text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Calendar className="size-3.5 shrink-0" />
-          <span>Thêm {formatDate(createdAt)}</span>
+          <span>Thêm ngày {formatDate(createdAt)}</span>
           {favorite && (
             <>
-              <span className="text-muted-foreground/30">·</span>
+              <span>·</span>
               <Star className="size-3.5 shrink-0 fill-progress text-progress" />
             </>
           )}
         </div>
 
         {/* Tags */}
-        <div className="flex flex-wrap gap-1.5 items-center">
-          <Tag className="size-3.5 shrink-0 text-muted-foreground mr-1" />
+        <div className="flex flex-wrap gap-1.5 items-center pt-2 border-t border-border/40">
+          <Tag className="size-3.5 shrink-0 text-muted-foreground mr-0.5" />
           {tags.map((tag) => (
             <span
               key={tag.id}
-              className="group/tag relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-utility font-medium transition-all"
-              style={{ background: `${tag.color}22`, color: tag.color }}
+              className="group/tag relative inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-all"
+              style={{ background: `${tag.color}18`, color: tag.color }}
             >
               <span
                 className="size-1.5 rounded-full"
@@ -152,12 +157,13 @@ export function DetailSidebar({
               />
               {tag.name}
               <button
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   startTransition(async () => {
                     await removeTagFromItem(itemId, tag.id);
                   });
                 }}
-                className="opacity-0 group-hover/tag:opacity-100 hover:bg-black/10 rounded-full p-0.5 transition-all ml-1 -mr-1"
+                className="opacity-0 group-hover/tag:opacity-100 hover:bg-black/10 rounded-full p-0.5 transition-all ml-0.5 -mr-1"
                 aria-label="Xoá thẻ"
               >
                 <Trash2 className="size-2.5" />
@@ -174,26 +180,31 @@ export function DetailSidebar({
                 });
               }
             }}
-            className="inline-flex items-center justify-center rounded-full border border-dashed border-border px-2 py-0.5 text-utility text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors ml-1"
+            className="inline-flex items-center justify-center rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors ml-1"
             title="Thêm thẻ"
           >
-            <Plus className="size-3" />
+            <Plus className="size-3 mr-0.5" />
+            <span>Thẻ</span>
           </button>
         </div>
-      </div>
+      </Card>
 
-      {/* Notes */}
+      {/* Notes Section */}
       <div className="flex flex-col gap-3 flex-1 min-h-0">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="size-4 text-muted-foreground" />
-          <h2 className="text-ui font-semibold">Ghi chú</h2>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold font-display">Ghi chú cá nhân</h2>
+          </div>
           {notes.length > 0 && (
-            <span className="tabular text-utility text-muted-foreground">{notes.length}</span>
+            <Badge variant="secondary" className="font-mono text-xs px-2 py-0">
+              {notes.length}
+            </Badge>
           )}
         </div>
 
-        {/* New note input */}
-        <div className="rounded-xl border border-border bg-card overflow-hidden focus-within:ring-2 focus-within:ring-ring/50 transition-shadow">
+        {/* New Note Card */}
+        <Card className="rounded-2xl border-border/80 bg-card p-3 shadow-xs focus-within:ring-2 focus-within:ring-primary/20">
           <textarea
             ref={textRef}
             value={text}
@@ -204,56 +215,53 @@ export function DetailSidebar({
                 handleAddNote();
               }
             }}
-            placeholder="Thêm ghi chú… (Ctrl+Enter để lưu)"
+            placeholder="Ghi lại ý tưởng hoặc tóm tắt… (Ctrl+Enter để lưu)"
             rows={3}
-            className="w-full resize-none bg-transparent px-3 pt-3 pb-2 text-ui text-foreground placeholder:text-muted-foreground/60 outline-none"
+            className="w-full resize-none bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/60 outline-none leading-relaxed"
           />
-          <div className="flex justify-end px-3 pb-2">
-            <button
+          <div className="flex justify-end pt-2 border-t border-border/40">
+            <Button
+              size="xs"
               onClick={handleAddNote}
               disabled={isPending || !text.trim()}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-utility font-medium transition-colors",
-                text.trim()
-                  ? "bg-primary text-primary-foreground hover:bg-primary/80"
-                  : "bg-muted text-muted-foreground cursor-not-allowed"
-              )}
+              className="rounded-lg gap-1 shadow-xs"
             >
-              <Plus className="size-3.5" />
-              Thêm
-            </button>
+              <Plus className="size-3" />
+              Thêm ghi chú
+            </Button>
           </div>
-        </div>
+        </Card>
 
-        {/* Note list */}
-        <div className="flex flex-col gap-2 overflow-y-auto flex-1 pr-0.5">
-          {notes.length === 0 && (
-            <p className="text-meta text-muted-foreground text-center py-6">
+        {/* Note List */}
+        <div className="flex flex-col gap-2.5 overflow-y-auto flex-1 pr-1">
+          {notes.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-6">
               Chưa có ghi chú nào.
             </p>
+          ) : (
+            notes.map((note) => (
+              <Card
+                key={note.id}
+                className="group relative rounded-2xl border-border/70 bg-card/80 p-3 hover:border-border transition-all shadow-2xs"
+              >
+                <p className="text-xs sm:text-sm text-foreground whitespace-pre-wrap break-words leading-relaxed">
+                  {note.contentText}
+                </p>
+                <div className="mt-2 flex items-center justify-between pt-1.5 border-t border-border/30">
+                  <span className="text-[11px] text-muted-foreground font-mono">
+                    {formatDate(note.createdAt)}
+                  </span>
+                  <button
+                    onClick={() => handleDelete(note.id, note.contentText)}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                    aria-label="Xoá ghi chú"
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                </div>
+              </Card>
+            ))
           )}
-          {notes.map((note) => (
-            <div
-              key={note.id}
-              className="group relative rounded-lg border border-border bg-card px-3 py-2.5 hover:border-border/80"
-            >
-              <p className="text-ui text-foreground whitespace-pre-wrap break-words leading-relaxed">
-                {note.contentText}
-              </p>
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="text-utility text-muted-foreground">
-                  {formatDate(note.createdAt)}
-                </span>
-                <button
-                  onClick={() => handleDelete(note.id, note.contentText)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity rounded p-0.5 text-muted-foreground hover:text-destructive"
-                  aria-label="Xoá ghi chú"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     </aside>

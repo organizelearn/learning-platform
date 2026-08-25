@@ -5,6 +5,7 @@ import { QuickAdd } from "@/components/items/quick-add";
 import { ImagesMasonry } from "@/components/items/images-masonry";
 import { Button } from "@/components/ui/button";
 import { toCardData } from "@/components/items/to-card-data";
+import type { ItemCardData } from "@/components/items/item-card";
 import { getDb } from "@/lib/db";
 import { itemCardInclude } from "@/lib/queries";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const db = getDb();
-  let items: any[] = [];
+  let items: ItemCardData[] = [];
 
   try {
     const raw = await db.item.findMany({

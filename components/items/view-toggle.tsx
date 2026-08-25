@@ -1,7 +1,8 @@
 "use client";
 
 import { LayoutGrid, List } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export type View = "grid" | "list";
 
@@ -12,37 +13,39 @@ type Props = {
 
 export function ViewToggle({ view, onChange }: Props) {
   return (
-    <div className="flex items-center rounded-lg border border-border bg-card p-0.5" role="group" aria-label="Chế độ xem">
-      <button
-        id="view-toggle-grid"
-        type="button"
-        aria-pressed={view === "grid"}
-        aria-label="Dạng lưới"
-        onClick={() => onChange("grid")}
-        className={cn(
-          "grid size-7 place-items-center rounded-md transition-colors",
-          view === "grid"
-            ? "bg-accent text-accent-foreground"
-            : "text-muted-foreground hover:text-foreground"
-        )}
-      >
-        <LayoutGrid className="size-4" />
-      </button>
-      <button
-        id="view-toggle-list"
-        type="button"
-        aria-pressed={view === "list"}
-        aria-label="Dạng danh sách"
-        onClick={() => onChange("list")}
-        className={cn(
-          "grid size-7 place-items-center rounded-md transition-colors",
-          view === "list"
-            ? "bg-accent text-accent-foreground"
-            : "text-muted-foreground hover:text-foreground"
-        )}
-      >
-        <List className="size-4" />
-      </button>
-    </div>
+    <ToggleGroup
+      type="single"
+      value={view}
+      onValueChange={(val) => {
+        if (val) onChange(val as View);
+      }}
+      className="border border-border/80 bg-background/80 p-0.5 rounded-xl shadow-2xs gap-0.5"
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToggleGroupItem
+            value="grid"
+            aria-label="Chế độ lưới"
+            className="size-7 p-0 rounded-lg data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+          >
+            <LayoutGrid className="size-3.5" />
+          </ToggleGroupItem>
+        </TooltipTrigger>
+        <TooltipContent side="top">Xem dạng lưới</TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToggleGroupItem
+            value="list"
+            aria-label="Chế độ danh sách"
+            className="size-7 p-0 rounded-lg data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+          >
+            <List className="size-3.5" />
+          </ToggleGroupItem>
+        </TooltipTrigger>
+        <TooltipContent side="top">Xem dạng danh sách</TooltipContent>
+      </Tooltip>
+    </ToggleGroup>
   );
 }

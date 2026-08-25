@@ -22,7 +22,7 @@ type Props = {
   title?: string;
 };
 
-export function ItemMenu({ id, type, favorite, inTrash, title }: Props) {
+export function ItemMenu({ id, favorite, inTrash, title }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);

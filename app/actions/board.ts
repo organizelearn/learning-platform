@@ -36,6 +36,8 @@ const boardSpec = z.object({
   edges: z.array(edgeSchema).max(2000),
 });
 
+import type { Prisma } from "@/lib/generated/prisma/client";
+
 /**
  * Persists the full canvas state (nodes + edges) for a board item.
  * Autosaved by the canvas editor after a debounce.
@@ -60,10 +62,13 @@ export async function saveBoardData(raw: unknown): Promise<{ ok: boolean; error?
     return { ok: false, error: "Canvas không tồn tại." };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await db.board.update({
     where: { itemId },
-    data: { nodes: nodes as any, edges: edges as any, updatedAt: new Date() },
+    data: {
+      nodes: nodes as unknown as Prisma.InputJsonValue,
+      edges: edges as unknown as Prisma.InputJsonValue,
+      updatedAt: new Date(),
+    },
   });
 
   revalidatePath(`/canvas/${itemId}`);
