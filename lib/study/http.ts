@@ -46,7 +46,14 @@ export async function serve(
   } catch (error) {
     if (error instanceof StudyError)
       return respond({ error: error.message }, error.status);
-    console.error("study", error instanceof Error ? error.name : "unknown");
+    // Names and codes only. A database message can quote what the owner wrote.
+    const { name, code, meta } = Object(error) as {
+      name?: string;
+      code?: string;
+      meta?: { driverAdapterError?: { cause?: { kind?: string; originalCode?: string } } };
+    };
+    const cause = meta?.driverAdapterError?.cause;
+    console.error("study", request.method, name ?? "unknown", code ?? "", cause?.kind ?? "", cause?.originalCode ?? "");
     return respond(
       { error: "Không đọc được kho học. Kiểm tra cấu hình và thử lại." },
       503,
