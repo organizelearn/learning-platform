@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Tài liệu, sách, video, canvas và bộ sưu tập có trang chi tiết riêng. PDF đọc ngay trong ứng dụng và nhớ trang. Thùng rác có xóa hẳn tất cả, phải gõ số mục để xác nhận.
+- Ứng dụng Windows báo trạng thái máy chủ: đang kết nối, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Đã thử lượt học offline còn nguyên sau khi đóng hẳn ứng dụng và không bị trùng khi gửi lại.
+- `npm run desktop:pack` tự tải đúng bản Electron có kiểm mã và luôn tạo ZIP hợp lệ, kể cả khi chạy từ Git Bash.
+- PWA có biểu tượng cho điện thoại. Máy chưa tin cậy không còn tạo kho IndexedDB rỗng.
+- Thêm CI cho web và bản Windows. Chưa chạy trên GitHub. `npm test` chạy được trên bản checkout mới.
+- Mã LearnAndType đã gỡ khỏi `main`, giữ ở tag `archive/learn-and-type-ref`, xem [cách lấy lại](docs/architecture/legacy-desktop.md#lấy-lại-mã-cũ).
+- Duyệt ADR-002 và ADR-003. ADR-001 chờ chọn nhà cung cấp.
+
 - Trang Hôm nay có lịch 7 ngày theo múi giờ tài khoản, số bài đã học và lượt ôn. Thêm lọc theo thời lượng và trạng thái, trở lại vị trí cũ trong kho, điều chỉnh cỡ chữ, chế độ đọc tập trung và tùy chọn giao diện ở Thiết bị.
 
 - Kho bài học đọc bài Markdown trong `content/knowledge/` từ repo kiến thức. Có thể lọc theo lĩnh vực, nhãn và từ khóa, xem bảng, khối mã và nạp lại demo bằng nút trên web hoặc `npm run study:refresh`.

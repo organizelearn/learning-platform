@@ -5,7 +5,7 @@
 
 ## Hiện trạng · Một phần
 
-[AppLayout](../../app/%28app%29/layout.tsx) chạy phía máy chủ, kiểm phiên và đọc tag. React phía trình duyệt giữ điều hướng và form. [Actions](../../app/actions/items.ts) kiểm session rồi dùng PrismaPg. [enrichItem](../../lib/enrich.ts) chạy sau phản hồi theo after, không thấy hàng đợi bền. [presign](../../app/api/upload/presign/route.ts) đọc key từ DB, trả đích PUT tùy driver. Thiếu đường đọc tệp và đầu nhận PUT local. Chưa thấy worker, PWA, app native tích hợp, CI hay bằng chứng cloud đang chạy cho Study Hub. [LearnAndType](legacy-desktop.md) có Electron và Dexie riêng. Chỉ kế thừa logic qua [đặc tả desktop](../product/specs/desktop-practice.md), không kết nối DB cục bộ cũ trực tiếp với PostgreSQL.
+[AppLayout](../../app/%28app%29/layout.tsx) chạy phía máy chủ, kiểm phiên và đọc tag. React phía trình duyệt giữ điều hướng và form. [Actions](../../app/actions/items.ts) kiểm session rồi dùng PrismaPg. [enrichItem](../../lib/enrich.ts) chạy sau phản hồi theo after, không thấy hàng đợi bền. [presign](../../app/api/upload/presign/route.ts) đọc key từ DB, trả đích PUT tùy driver. Thiếu đường đọc tệp và đầu nhận PUT local. Khảo sát này có trước PWA, bản Windows và CI, xem [kết quả đã chạy](../engineering/first-release.md). Chưa có bằng chứng cloud đang chạy cho Study Hub. [LearnAndType](legacy-desktop.md) có Electron và Dexie riêng. Chỉ kế thừa logic qua [đặc tả desktop](../product/specs/desktop-practice.md), không kết nối DB cục bộ cũ trực tiếp với PostgreSQL.
 
 ## Đề xuất · Ngữ cảnh
 
@@ -41,7 +41,7 @@ flowchart TB
     PG[("PostgreSQL")]
     Next --> Auth --> DAL --> PG
   end
-  subgraph Pipeline["CI dự kiến"]
+  subgraph Pipeline["CI"]
     Check["Lint, typecheck, fixture, test DB tạm"]
     Build["Build theo commit"]
     Check --> Build

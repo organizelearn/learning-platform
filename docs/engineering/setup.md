@@ -5,7 +5,7 @@
 
 ## Web hiện tại · Một phần
 
-Từ gốc learning-platform. Đọc [AGENTS](../../AGENTS.md) trước khi lập trình. Lockfile ghi Prisma 7.9.1 chấp nhận Node ^20.19, ^22.12 hoặc ≥24, đề xuất Node 24 và npm. Chuẩn bị PostgreSQL riêng có quyền tạo unaccent, pg_trgm và shadow DB dùng cho migrate dev. Không có cấu hình tạo container trong repo.
+Từ gốc learning-platform. Đọc [AGENTS](../../AGENTS.md) trước khi lập trình. Lockfile ghi Prisma 7.9.1 chấp nhận Node ^20.19, ^22.12 hoặc ≥24, đề xuất Node 24 và npm. Chuẩn bị PostgreSQL riêng có quyền tạo unaccent, pg_trgm và shadow DB dùng cho migrate dev. Repo [learning-infrastructure](https://github.com/organizelearn/learning-infrastructure#chạy-trên-một-máy) có Docker Compose cho PostgreSQL 17 với hai tài khoản tách quyền.
 
 | Tên biến từ mẫu | Dùng cho |
 | --- | --- |
@@ -18,9 +18,9 @@ Từ gốc learning-platform. Đọc [AGENTS](../../AGENTS.md) trước khi lậ
 | STORAGE_DRIVER | Dùng local với đĩa lưu bền hoặc r2 với bucket riêng đã cấu hình CORS cho PUT |
 | R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET | Chỉ khi driver R2 được duyệt. Không cần cho học Markdown |
 
-1. Tạo cấu hình local riêng ngoài Git dựa trên tên biến. Không in giá trị. Nếu có sẵn container studyhub-pg, `npm run db:up` chỉ khởi động nó. Nếu chưa có, cần cấp DB phát triển tách biệt trước.
+1. Tạo cấu hình local riêng ngoài Git dựa trên tên biến. Không in giá trị. Nếu có sẵn container studyhub-pg, `npm run db:up` chỉ khởi động nó. Nếu chưa có, đặt learning-infrastructure cạnh repo này, điền `docker/.env` rồi chạy `docker compose -f ../learning-infrastructure/docker/docker-compose.yml up -d db`. `DIRECT_URL` dùng tài khoản `migrator`, `DATABASE_URL` dùng `runtime`. Tài khoản `migrator` không tạo được shadow DB, nên dùng `npx prisma migrate deploy` thay cho `db:migrate`.
 2. `npm ci` là bước dự kiến theo lockfile, có postinstall prisma generate vào lib/generated/prisma. Cần cấu hình CLI trước. Kiểm lệnh sinh client thành công.
-3. Chỉ trên DB thử trống, kiểm đích rồi `npm run db:migrate` theo script dev. Kiểm SQL init và ba index tìm kiếm. Nếu có yêu cầu reset hoặc drift, dừng và so lại lịch sử.
+3. Chỉ trên DB thử trống, kiểm đích rồi `npx prisma migrate deploy`. `npm run db:migrate` chỉ dành cho lúc viết migration, với tài khoản có quyền tạo DB. Kiểm SQL init và ba index tìm kiếm. Nếu có yêu cầu reset hoặc drift, dừng và so lại lịch sử.
 4. `npm run seed:account` có thể tạo user hoặc đổi mật khẩu theo email. Chỉ dùng fixture thử. `npm run dev` rồi mở `/dang-nhap` trên origin local, thử sai và đúng, kiểm Hôm nay rỗng, chuyển theme và đăng xuất.
 5. `npm run lint`, `npm run typecheck`, `npm run build` rồi `npm run start` sau build thành công và dừng dev cùng cổng. `npm run verify:soft-delete` tạo và xóa dữ liệu, chỉ chạy DB thử có thể bỏ. Kỳ vọng các assertion đạt.
 

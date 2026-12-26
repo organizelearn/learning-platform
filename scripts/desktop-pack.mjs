@@ -18,5 +18,6 @@ for (const name of ["main.mjs", "helper.mjs", "preload.cjs", "page.js", "page.cs
   await copyFile(join("desktop", name), join(target, name));
 await copyFile("public/study-192.png", join(target, "study-192.png"));
 await copyFile("desktop/README.md", join(dir, "README.md"));
-execFileSync("tar.exe", ["-a", "-cf", dir + ".zip", "-C", dir, "."]);
+// The tar that comes with Windows writes ZIP. The one in Git Bash would write a tar under that name.
+execFileSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-a", "-cf", dir + ".zip", "-C", dir, "."]);
 console.log(dir + ".zip");

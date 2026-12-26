@@ -36,7 +36,7 @@ Chạy trên Windows 11, Node 24, trình duyệt Edge. Dữ liệu là bộ mẫ
 | US-02 | Kiểm chủ ở mọi đường đọc ghi, thu hồi phiên, máy lạ không lưu gì, múi giờ | TC-02 trên bản build với DB nhúng | Tài khoản và HTTPS thật |
 | US-03 | `export`, `restore`, bản sao phần học tải trong app | TC-03 với DB nhúng | Sao lưu DB và kho tệp thật, quy trình mã hóa nơi cất |
 | US-04 | Đo dung lượng DB và tệp, 80% dừng việc phụ, 95% khóa, chỉ chủ mở lại | TC-04 với bộ đo giả và trên bản build | Khai hạn mức sau khi chọn dịch vụ. Băng thông và giờ máy của nhà cung cấp phải tự xem, app không đo được |
-| US-05 | Xem trước theo mã lỗi hợp đồng, công bố nguyên lô, chọn một mốc | TC-05 với DB nhúng | Duyệt nội dung. Cả 581 hồ sơ ngoại ngữ đang là draft nên chưa có gì để công bố |
+| US-05 | Xem trước theo mã lỗi hợp đồng, công bố nguyên lô, chọn một mốc | TC-05 với DB nhúng | Duyệt nội dung. 27 hồ sơ HSK 1 và 2 bài kiến thức chờ chủ duyệt ở nhánh `content/mvp-1` của kowledge-base. Các hồ sơ ngoại ngữ khác vẫn là draft |
 | US-06 đến US-09 | Kho, tìm không dấu, tiên quyết, quiz, lịch sử, ôn thẻ | TC-06, TC-07, TC-09 | TC-08 cần điện thoại dùng mạng riêng và bản cài Windows thật |
 | US-10, US-11 | Lộ trình có phiên bản, Hôm nay có lý do và hoàn tác | TC-10, TC-11 | Dùng thử hằng ngày |
 | US-12 | Gói mã hóa, hàng chờ, ghép hai bản | TC-12 trên bản build | Hai máy tin cậy thật |
@@ -46,5 +46,23 @@ Chạy trên Windows 11, Node 24, trình duyệt Edge. Dữ liệu là bộ mẫ
 | US-20 | Phiên gõ Anh, Trung với bộ gõ | TC-20 dùng sự kiện IME mô phỏng | Bộ gõ Pinyin thật trên Windows và điện thoại |
 | US-22, US-23 | Chọn Nhớ/Quên, Leitner, FSRS có xem trước. Từ và ghi chú riêng | TC-22, TC-23 | Đối chiếu lịch với hồ sơ cũ thật |
 | US-24 | Tra từ bằng tay, nhắc học, trò chơi ghép cặp. [Tiện ích Windows](../../desktop/main.mjs) riêng cho phím gọi, khay và mở cùng Windows. Tất cả tắt mặc định | TC-24 trong Edge và trên Electron thật, clipboard, trình duyệt và danh sách khởi động được thay bằng bản giả | Chủ thử phím gọi, thông báo và mở cùng Windows trên máy mình. Bản ZIP portable chưa ký số |
+
+## Lần chạy bổ sung · 26/12/2026
+
+Chạy trên bản clone sạch của ba repo, Windows 11, Node 24.21, Edge. Dữ liệu giả.
+
+| Việc | Kết quả |
+| --- | --- |
+| `npm ci --legacy-peer-deps`, lint, kiểm kiểu, build | Đạt |
+| `npm test` | 71 trên 71 |
+| `npm run test:e2e` | 22 trên 22 |
+| `npm run test:account` với `STUDY_PACKAGED` | 11 trên 11, có hai ca Electron |
+| `npm run test:helper` trên EXE giải nén từ ZIP | 3 trên 3 |
+| [Diễn tập khôi phục](https://github.com/organizelearn/learning-infrastructure/tree/main/evaluations/rehearsals) trên PostgreSQL 17.12 | 16 bước đạt, 11 bảng giống nhau, RTO 11,6 giây với bộ mẫu nhỏ |
+| Bản build standalone với tài khoản `runtime` | Đăng nhập, thư viện và `/hoc` chạy. Không phiên thì bị chuyển về đăng nhập |
+
+Ca Electron mới: học một bài khi mất máy chủ, đóng hẳn ứng dụng, mở lại vẫn thấy một lượt chờ, có mạng thì gửi và máy chủ chỉ có một lượt. Ca PWA mới: trình duyệt xác nhận đủ điều kiện cài, đăng xuất ở thư viện rồi bấm Back không thấy dữ liệu, máy chưa tin cậy không có cache, service worker hay IndexedDB.
+
+**Chưa chạy.** Workflow trên GitHub, image Docker (máy không có WSL), dịch vụ cloud, R2, điện thoại thật, bộ gõ thật, tiến độ video YouTube với mạng thật. Trình đọc PDF trên R2 cần CORS cho GET và Range, nếu thiếu thì dùng nút **Mở tệp**. PDF chữ Hán không nhúng phông có thể hiện thiếu chữ.
 
 Lệnh kiểm ở [setup](setup.md). NFR-03 mới đo trên máy phát triển: 20 lần tìm ở màn 360 px trên hơn 100 bài, p95 là 95 ms. Tìm chạy ngay trong trình duyệt sau khi danh sách bài đã tải, nên số này chưa gồm thời gian tải từ dịch vụ thật. Khôi phục bộ mẫu nhỏ mất dưới 1 giây, con số này không đại diện cho RTO thật.

@@ -1,6 +1,6 @@
 # Sổ tay vận hành
 
-> Đề xuất · Rà soát 26/12/2026 · Quy trình do chủ tài khoản thực hiện. TC-17 đã chạy với DB nhúng, chưa diễn tập với DB thật
+> Đề xuất · Rà soát 26/12/2026 · Quy trình do chủ tài khoản thực hiện. TC-17 đã chạy với DB nhúng và PostgreSQL 17 tạm, chưa diễn tập với dữ liệu thật
 > Căn cứ từ [rủi ro](../delivery/risks.md), [mô hình](../architecture/data-model.md) và [môi trường](https://github.com/organizelearn/learning-infrastructure/blob/main/docs/environments.md). Cập nhật khi đổi công cụ sao lưu, dịch vụ, sự cố hoặc sau diễn tập.
 
 ## Bảo toàn trước khi chuyển
@@ -16,7 +16,7 @@
 - Xuất di động theo [F-03](../product/specs/backup.md) với snapshot nhất quán. Kiểm số lượt chưa ACK ở từng máy. Lưu tệp gốc và manifest, ID chủ tham chiếu, commit bài và version schema. Xuất nháp chưa gửi riêng nếu cần. Không gộp credential vào gói học.
 - Bản sao phục hồi dịch vụ tách riêng, dùng công cụ sao lưu PostgreSQL tương thích sau khi chọn hạ tầng, lưu trạng thái schema, quyền và blob cùng mốc. Bảo vệ bằng mã hóa, khóa tách nơi lưu, quyền tối thiểu và hai bản độc lập. Nếu chứa bảng auth, coi là dữ liệu nhạy cảm, vô hiệu phiên cũ khi phục hồi. Không đưa vào Git.
 - Đề xuất giữ 7 bản ngày và 4 bản tuần nếu đủ dung lượng, không xoay bỏ bản tốt cuối. Xác minh checksum và số tệp trước khi đánh dấu hoàn tất. Dùng `npm run export` và `npm run restore` theo [setup](../engineering/setup.md). Đã thử trên DB nhúng với dữ liệu giả, chưa có bản sao của DB thật.
-- Diễn tập trước chuyển, sau thay schema và định kỳ mỗi tháng. Dựng đích biệt lập, xác minh manifest, phục hồi schema, extension, dữ liệu cha rồi con và tệp. Với export di động, tạo lại liên kết đúng chủ qua quy trình xác minh riêng. Đối chiếu FK, từng bảng, số ID duy nhất, lịch sử ẩn, điểm, hạn ôn và đọc thử tệp.
+- Diễn tập trước chuyển, sau thay schema và định kỳ mỗi tháng bằng [script trong learning-infrastructure](https://github.com/organizelearn/learning-infrastructure#diễn-tập). Script chỉ dùng dữ liệu giả trên máy chủ tạm và lưu biên bản có RTO. Dựng đích biệt lập, xác minh manifest, phục hồi schema, extension, dữ liệu cha rồi con và tệp. Với export di động, tạo lại liên kết đúng chủ qua quy trình xác minh riêng. Đối chiếu FK, từng bảng, số ID duy nhất, lịch sử ẩn, điểm, hạn ôn và đọc thử tệp.
 - Kiểm từ chối phiên cũ, sai chủ và thao tác lặp. Ghi thời gian, mốc dữ liệu cuối, sai lệch và khoảng thiếu. Sai bất kỳ mục nào thì giữ đích cách ly, thử bản tốt trước. Chỉ sau khi chủ duyệt mới đóng ghi, nhập delta có kiểm trùng và chuyển kết nối. Giữ đích cũ cho tới khi xác nhận.
 
 ## Xử lý sự cố

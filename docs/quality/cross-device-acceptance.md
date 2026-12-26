@@ -24,4 +24,29 @@ Kiểm TC-09 đến TC-13 và TC-20. Giảm lịch 90 xuống 30 phút, giữ kh
 | Đối soát DB cloud, quyền, quota và khôi phục | Chưa xác minh |
 | Đồng bộ offline trên hai máy tin cậy | Chưa xác minh |
 
+## Biên bản cho chủ dự án
+
+Phần này chỉ người dùng thật làm được. Điền **Đạt**, **Lỗi** kèm mô tả, hoặc để trống nếu chưa thử. Dùng dữ liệu giả cho tới khi mọi dòng đạt.
+
+**Chuẩn bị.** Giải nén ZIP Windows, mở `StudyHub.exe`, đặt địa chỉ máy chủ. Điện thoại cần máy chủ HTTPS, thử trước bằng `tailscale serve` hoặc dịch vụ đã chọn. Bước 2 và 3 cần máy chủ không nằm trên laptop.
+
+| Bước | Kết quả đúng | Kết quả |
+| --- | --- | --- |
+| 1. Windows: mở ứng dụng khi máy chủ tắt, rồi bật máy chủ và bấm **Kiểm tra lại** | Báo không kết nối được, sau đó báo sẵn sàng | |
+| 2. Tắt laptop. Điện thoại dùng 4G: mở bài HSK 1, xác nhận đã học, làm quiz | Lưu được, có kết quả | |
+| 3. Bật laptop, mở ứng dụng Windows | Thấy đúng một lượt mỗi loại, cùng điểm và giờ | |
+| 4. Windows, mục Thiết bị: tin cậy máy, tải gói HSK 1, tắt Wi-Fi, học một bài, đóng hẳn ứng dụng, mở lại, mở khóa | Còn đúng một lượt chờ gửi | |
+| 5. Bật Wi-Fi, bấm **Gửi ngay**, xem trên điện thoại | Một lượt, không trùng | |
+| 6. Gõ 你好 bằng bộ gõ Pinyin trên Windows và trên điện thoại | Enter đầu chỉ chọn chữ, Enter sau mới nộp | |
+| 7. Điện thoại: thêm vào màn hình chính, mở từ biểu tượng | Mở thẳng trang học, biểu tượng không bị viền trắng | |
+| 8. Trình duyệt lạ: đăng nhập, xem thư viện, đăng xuất, bấm Back | Chỉ thấy trang đăng nhập | |
+| 9. Windows: bật từng mục phím gọi, khay, nhắc, mở cùng Windows rồi tắt lại | Mỗi mục chỉ chạy khi đang bật | |
+
+| Mục | Giá trị |
+| --- | --- |
+| Ngày, máy, phiên bản hệ điều hành | |
+| Commit, SHA-256 của ZIP | |
+| Địa chỉ và loại máy chủ | |
+| Người xác nhận | |
+
 Thử bằng hai profile trên một máy chỉ chứng minh một phần. Khi thiếu cloud, lưu riêng kết quả thử local và không đánh dấu đạt TC-08. Kết quả thử bằng nhiều profile ở [biên bản](../engineering/first-release.md).

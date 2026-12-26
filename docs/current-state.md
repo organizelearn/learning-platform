@@ -3,7 +3,7 @@
 > Một phần · Rà soát 26/12/2026 · Mốc nền trên main, mã bổ sung và [bản chạy local](engineering/first-release.md)
 > Căn cứ từ Git HEAD, danh sách tệp theo dõi và các symbol bên dưới. Cập nhật khi đổi HEAD có ảnh hưởng, nhận thêm app cũ hoặc có kết quả chạy.
 
-Ba gốc Git sạch ở lần khảo sát ban đầu. Lần cập nhật này có thêm nội dung chưa commit ở cả repo ứng dụng và repo bài, cùng thay đổi tài liệu trước đó. Các HEAD trong bảng là mốc nền, không bao gồm dữ liệu vừa bổ sung. Đường dẫn tính từ workspace. Tên thực là `kowledge-base`. README cũ chỉ có tiêu đề. Không thấy workflow CI/CD, Firebase rules, manifest desktop, workspace monorepo hay bộ test E2E trong ba cây được theo dõi.
+Ba gốc Git sạch ở lần khảo sát ban đầu. Lần cập nhật này có thêm nội dung chưa commit ở cả repo ứng dụng và repo bài, cùng thay đổi tài liệu trước đó. Các HEAD trong bảng là mốc nền, không bao gồm dữ liệu vừa bổ sung. Đường dẫn tính từ workspace. Tên thực là `kowledge-base`. README cũ chỉ có tiêu đề. Ở lần khảo sát đó không thấy workflow CI/CD, Firebase rules, manifest desktop, workspace monorepo hay bộ test E2E trong ba cây được theo dõi. CI, bản desktop và test E2E được thêm sau, xem [kết quả đã chạy](engineering/first-release.md).
 
 | Gốc và commit | Vai trò, module và công nghệ | Chạy và phụ thuộc | Lưu trữ, mức hoàn thiện và bằng chứng |
 | --- | --- | --- | --- |

@@ -7,6 +7,15 @@
 
 Đây là thứ tự giao phần mềm. [Learning path](https://github.com/organizelearn/kowledge-base/blob/main/docs/learning-paths.md) là thứ tự người học làm bài. P = learning-platform, K = kowledge-base, I = learning-infrastructure. M0–M2 là MVP. M3 là Next. M4 là Later. Chưa có bằng chứng bất kỳ mốc nào đã nghiệm thu.
 
+**Tiến độ ngày 26/12/2026.** Mọi mốc vẫn mở vì thiếu nghiệm thu của chủ dự án.
+
+| Mốc | Đã chạy trên máy phát triển | Còn thiếu để đóng |
+| --- | --- | --- |
+| M0 | TC-01 đến TC-04 với dữ liệu giả. Khôi phục trên PostgreSQL 17 tạm, tài khoản DB tách quyền | Bản xuất LearnAndType thật, chọn nhà cung cấp và bằng chứng khóa chi phí |
+| M1 | Nhập, học, quiz, một lượt duy nhất qua web và Electron. CI đã viết | Duyệt bài ở nhánh `content/mvp-1`, TC-08 bằng điện thoại khi laptop tắt |
+| M2 | TC-09 đến TC-13, TC-20 với IME mô phỏng, hàng đợi offline còn sau khi đóng ứng dụng Windows | Bộ gõ Pinyin thật, hai máy tin cậy thật |
+| M3, M4 | Phần tự động ở [biên bản](../engineering/first-release.md) | Nghiệm thu và đề cương thật |
+
 | Mốc, giá trị và ưu tiên | Bắt đầu và phụ thuộc | Đầu ra và Definition of Done | Rủi ro và phần có thể hoãn |
 | --- | --- | --- | --- |
 | M0 · P0 · Bảo toàn | Có cây Git, tiếp nhận bản xuất cũ nếu có. P kiểm auth và dữ liệu, I xét quyền, quota và restore, K xác định phạm vi bài | Có kiểm kê, đường quay lại, chốt đúng chủ, bản sao đã phục hồi và khóa chi phí. TC-01–04 đạt trước chuyển thật | Chưa có bản xuất cá nhân thì chỉ đi tiếp bằng dữ liệu giả cách ly. Hoãn dashboard quản trị, không bỏ bảo vệ |
