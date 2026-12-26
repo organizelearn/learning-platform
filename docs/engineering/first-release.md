@@ -63,6 +63,8 @@ Chạy trên bản clone sạch của ba repo, Windows 11, Node 24.21, Edge. D�
 
 Ca Electron mới: học một bài khi mất máy chủ, đóng hẳn ứng dụng, mở lại vẫn thấy một lượt chờ, có mạng thì gửi và máy chủ chỉ có một lượt. Ca PWA mới: trình duyệt xác nhận đủ điều kiện cài, đăng xuất ở thư viện rồi bấm Back không thấy dữ liệu, máy chưa tin cậy không có cache, service worker hay IndexedDB.
 
-**Chưa chạy.** Workflow trên GitHub, image Docker (máy không có WSL), dịch vụ cloud, R2, điện thoại thật, bộ gõ thật, tiến độ video YouTube với mạng thật. Trình đọc PDF trên R2 cần CORS cho GET và Range, nếu thiếu thì dùng nút **Mở tệp**. PDF chữ Hán không nhúng phông có thể hiện thiếu chữ.
+**GitHub Actions.** Ngày 26/12/2026, workflow Windows đạt ở commit `088aa2d`. Workflow ứng dụng đạt ở `fed7b0f`, còn lần chạy trước đó lỗi ở TC-12: máy chủ thử trả lỗi cơ sở dữ liệu khi đọc dữ liệu học. Chạy lặp TC-12 trên máy phát triển lúc CPU bận thì 3 trong 12 lần lỗi, mã `08P01` từ một truy vấn trực tiếp. Chưa rõ nguyên nhân và chưa sửa, nên CI có thể lỗi ngẫu nhiên ở ca này.
+
+**Chưa chạy.** Image Docker của ứng dụng (gác lại), dịch vụ cloud, R2, điện thoại thật, bộ gõ thật, tiến độ video YouTube với mạng thật. Trình đọc PDF trên R2 cần CORS cho GET và Range, nếu thiếu thì dùng nút **Mở tệp**. PDF chữ Hán không nhúng phông có thể hiện thiếu chữ.
 
 Lệnh kiểm ở [setup](setup.md). NFR-03 mới đo trên máy phát triển: 20 lần tìm ở màn 360 px trên hơn 100 bài, p95 là 95 ms. Tìm chạy ngay trong trình duyệt sau khi danh sách bài đã tải, nên số này chưa gồm thời gian tải từ dịch vụ thật. Khôi phục bộ mẫu nhỏ mất dưới 1 giây, con số này không đại diện cho RTO thật.
