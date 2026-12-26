@@ -37,7 +37,7 @@ Dùng DB trống tách biệt, kho blob giả, bộ [5 ví dụ](https://github.
 ## Ca biên bắt buộc
 
 - TC-01. [BackupFile v1](../architecture/legacy-desktop.md) thiếu bốn mảng tùy chọn vẫn giữ dữ liệu đích. Giả lập wordId dựng sẵn, pack vắng và sessionId trùng số với attemptId. Phải cách ly tham chiếu thiếu, giữ snapshot đúng hạn và không chạy khôi phục đè nguồn.
-- TC-05. Kiểm riêng từng lô Anh–Trung. HSK 1 có 27 hồ sơ gồm 12 topic, 12 thẻ, 1 path, 1 quiz và 1 lab. Tất cả draft nên số bản công bố bằng 0. Trên bản sao thử đã duyệt, kiểm nhập lại và thay đổi tài liệu kèm theo. Không coi mốc khác là bị xóa.
+- TC-05. Kiểm riêng từng lô Anh–Trung. HSK 1 có 27 hồ sơ gồm 12 topic, 12 thẻ, 1 path, 1 quiz và 1 lab. Trên bản sao đặt lại thành draft, số bản công bố bằng 0. Trên bản sao thử đã duyệt, kiểm nhập lại và thay đổi tài liệu kèm theo. Không coi mốc khác là bị xóa.
 - TC-20–24. Thử [các nhánh gõ](../product/specs/desktop-practice.md) gồm IME, không có giọng, ba lần xếp lại, gõ sửa sau khi sai, tắt AI, đổi phiên offline, hủy chuyển lịch và app đã thoát. Đối chiếu test cũ trên dữ liệu giả trước khi cho sử dụng.
 
 - TC-01 đến TC-03. Khi có bản cài cũ để đối chiếu, ghi lại hành vi mở bộ từ, lật thẻ, ôn đúng/sai, lịch đến hạn, tiến độ, nhập và xuất nếu hỗ trợ. Dùng cùng tập ẩn danh trước/sau, so theo ID, ngữ cảnh, timezone, phiên bản thuật toán. Đánh dấu bị chặn nếu thiếu nguồn, không ghi đạt thay thế bằng fixture. Thử restore thiếu note, blob, sai phiên bản và sai checksum. Đối chiếu thùng rác, ghi chú lồng, truy vấn thô và tag theo [probe hiện có](../../scripts/verify-soft-delete.ts).

@@ -36,7 +36,7 @@ Chạy trên Windows 11, Node 24, trình duyệt Edge. Dữ liệu là bộ mẫ
 | US-02 | Kiểm chủ ở mọi đường đọc ghi, thu hồi phiên, máy lạ không lưu gì, múi giờ | TC-02 trên bản build với DB nhúng | Tài khoản và HTTPS thật |
 | US-03 | `export`, `restore`, bản sao phần học tải trong app | TC-03 với DB nhúng | Sao lưu DB và kho tệp thật, quy trình mã hóa nơi cất |
 | US-04 | Đo dung lượng DB và tệp, 80% dừng việc phụ, 95% khóa, chỉ chủ mở lại | TC-04 với bộ đo giả và trên bản build | Khai hạn mức sau khi chọn dịch vụ. Băng thông và giờ máy của nhà cung cấp phải tự xem, app không đo được |
-| US-05 | Xem trước theo mã lỗi hợp đồng, công bố nguyên lô, chọn một mốc | TC-05 với DB nhúng | Duyệt nội dung. 27 hồ sơ HSK 1 và 2 bài kiến thức chờ chủ duyệt ở nhánh `content/mvp-1` của kowledge-base. Các hồ sơ ngoại ngữ khác vẫn là draft |
+| US-05 | Xem trước theo mã lỗi hợp đồng, công bố nguyên lô, chọn một mốc | TC-05 với DB nhúng | Chủ dự án đã duyệt 27 hồ sơ HSK 1 và 2 bài kiến thức ngày 26/12/2026. Chưa nhập vào tài khoản thật. Các hồ sơ ngoại ngữ khác vẫn là draft |
 | US-06 đến US-09 | Kho, tìm không dấu, tiên quyết, quiz, lịch sử, ôn thẻ | TC-06, TC-07, TC-09 | TC-08 cần điện thoại dùng mạng riêng và bản cài Windows thật |
 | US-10, US-11 | Lộ trình có phiên bản, Hôm nay có lý do và hoàn tác | TC-10, TC-11 | Dùng thử hằng ngày |
 | US-12 | Gói mã hóa, hàng chờ, ghép hai bản | TC-12 trên bản build | Hai máy tin cậy thật |

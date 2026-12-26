@@ -12,7 +12,7 @@
 | Mốc | Đã chạy trên máy phát triển | Còn thiếu để đóng |
 | --- | --- | --- |
 | M0 | TC-01 đến TC-04 với dữ liệu giả. Khôi phục trên PostgreSQL 17 tạm, tài khoản DB tách quyền | Bản xuất LearnAndType thật, chọn nhà cung cấp và bằng chứng khóa chi phí |
-| M1 | Nhập, học, quiz, một lượt duy nhất qua web và Electron. CI đã viết | Duyệt bài ở nhánh `content/mvp-1`, TC-08 bằng điện thoại khi laptop tắt |
+| M1 | Nhập, học, quiz, một lượt duy nhất qua web và Electron. CI chạy trên GitHub, đợt bài đầu đã duyệt | TC-08 bằng điện thoại khi laptop tắt |
 | M2 | TC-09 đến TC-13, TC-20 với IME mô phỏng, hàng đợi offline còn sau khi đóng ứng dụng Windows | Bộ gõ Pinyin thật, hai máy tin cậy thật |
 | M3, M4 | Phần tự động ở [biên bản](../engineering/first-release.md) | Nghiệm thu và đề cương thật |
 
