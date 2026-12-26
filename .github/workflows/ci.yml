@@ -32,7 +32,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d study"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      # Throwaway values for this run only. No repository secret is used here.
+      # Throwaway values for this run only. The one repository secret is the read-only key below.
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/study
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/study
       BETTER_AUTH_SECRET: ci-only-not-a-real-secret-0123456789
@@ -43,12 +43,20 @@ jobs:
         with:
           path: learning-platform
           persist-credentials: false
-      # The tests read the public lesson repository from the folder next to this one.
+      # The tests read the private lesson repository from the folder next to this one.
+      # KB_DEPLOY_KEY is a deploy key that can only read that repository. Only lessons are fetched.
       - uses: actions/checkout@v7
         with:
           repository: organizelearn/kowledge-base
           path: kowledge-base
+          ssh-key: ${{ secrets.KB_DEPLOY_KEY }}
           persist-credentials: false
+          sparse-checkout: |
+            content
+            examples
+            english
+            chinese
+            vietnamese
       - uses: actions/setup-node@v7
         with:
           node-version: 24
