@@ -1,0 +1,74 @@
+name: Kiểm ứng dụng
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: learning-platform
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: study
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d study"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Throwaway values for this run only. No repository secret is used here.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/study
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/study
+      BETTER_AUTH_SECRET: ci-only-not-a-real-secret-0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: learning-platform
+          persist-credentials: false
+      # The tests read the public lesson repository from the folder next to this one.
+      - uses: actions/checkout@v7
+        with:
+          repository: organizelearn/kowledge-base
+          path: kowledge-base
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: learning-platform/package-lock.json
+      - run: npm ci --legacy-peer-deps
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run verify:soft-delete
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:account
+      - name: Giữ ảnh và dấu vết khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: learning-platform/test-results
+          if-no-files-found: ignore
+          retention-days: 7

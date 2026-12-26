@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 
 if (process.platform !== "win32") throw Error("Hãy đóng gói trên Windows.");
+// Electron no longer downloads itself on npm ci. Its own script fetches the pinned version
+// and checks it against the checksums in the package. It does nothing when already there.
+execFileSync(process.execPath, ["install.js"], { cwd: "desktop/node_modules/electron", stdio: "inherit" });
 const dir = join("build", "StudyHub-" + Date.now());
 const target = join(dir, "resources", "app");
 await cp("desktop/node_modules/electron/dist", dir, {

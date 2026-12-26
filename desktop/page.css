@@ -31,6 +31,32 @@ header button + button {
 button {
   cursor: pointer;
 }
+#server {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#status {
+  flex: 1;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid GrayText;
+}
+#status[data-kind="ready"] {
+  border-color: #0e6b56;
+}
+#status[data-kind="tight"],
+#status[data-kind="setup"] {
+  border-color: #b7791f;
+}
+#status[data-kind="offline"],
+#status[data-kind="locked"] {
+  border-color: #c0392b;
+}
+#check {
+  flex: none;
+}
 #message:not(:empty) {
   border-left: 3px solid #0e6b56;
   padding: 6px 10px;

@@ -9,12 +9,13 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  net,
   Notification,
   session,
   shell,
   Tray,
 } from "electron";
-import { createHelper } from "./helper.mjs";
+import { createHelper, describeServer } from "./helper.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Tests use a folder of their own.
@@ -77,6 +78,20 @@ async function study(section) {
     if (!win.isDestroyed()) win.close();
     return "Không kết nối được. Kiểm tra địa chỉ Study Hub và máy chủ rồi thử lại.";
   }
+}
+// Asks with the study window's own session, so the answer matches what the owner will see there.
+async function status() {
+  const { address } = helper.settings;
+  let reply;
+  try {
+    const response = await session.defaultSession.fetch(address + "/api/study", {
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+    reply = { status: response.status, body: await response.json().catch(() => undefined) };
+  } catch {
+    // Nothing answered.
+  }
+  return describeServer(reply, address, net.isOnline());
 }
 // This window has a bridge to Windows, so it only ever shows the local page.
 function openWindow() {
@@ -180,6 +195,7 @@ function ready() {
     if (old !== result.settings.address) workspace?.close();
     return result;
   });
+  handle("status", status);
   handle("study", study);
   handle("look", () => helper.look());
   handle("open", (value) => helper.open(value));

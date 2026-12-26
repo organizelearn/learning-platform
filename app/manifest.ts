@@ -11,10 +11,19 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#f7f8f5",
     theme_color: "#0a604e",
-    icons: [192, 512].map((size) => ({
-      src: "/study-" + size + ".png",
-      sizes: size + "x" + size,
-      type: "image/png",
-    })),
+    icons: [
+      ...[192, 512].map((size) => ({
+        src: "/study-" + size + ".png",
+        sizes: size + "x" + size,
+        type: "image/png",
+      })),
+      // Full bleed, so a phone can cut its own shape without leaving a white rim.
+      {
+        src: "/study-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable" as const,
+      },
+    ],
   };
 }

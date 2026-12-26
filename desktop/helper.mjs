@@ -36,6 +36,40 @@ export const cleanTerm = (raw) =>
 export const lookupUrl = (address, term) =>
   `${address}/hoc#tra=${encodeURIComponent(cleanTerm(term))}`;
 
+// What the launcher says about the server. `reply` is the answer of /api/study, or undefined
+// when none came. Only known fields are read, and every sentence is written here.
+const services = { db: "Cơ sở dữ liệu", files: "Kho tệp" };
+export function describeServer(reply, address, online = true) {
+  const say = (kind, text) => ({ kind, text });
+  if (!reply) {
+    if (!online && !/^http:/.test(address))
+      return say("offline", "Máy đang mất mạng. Gói đã tải trên máy tin cậy vẫn mở được.");
+    return address === defaults.address
+      ? say("setup", "Chưa có máy chủ ở địa chỉ mặc định. Nhập địa chỉ Study Hub ở cuối trang.")
+      : say("offline", "Không kết nối được máy chủ. Gói đã tải trên máy tin cậy vẫn mở được.");
+  }
+  const { status, body } = reply;
+  if (status === 401) return say("ready", "Máy chủ sẵn sàng. Bạn cần đăng nhập khi vào học.");
+  if (status === 503)
+    return say("setup", "Máy chủ chạy nhưng chưa đọc được kho học. Kiểm tra cơ sở dữ liệu và cấu hình.");
+  if (status !== 200 || typeof body?.demo !== "boolean")
+    return say("setup", "Địa chỉ này không trả lời như Study Hub. Kiểm tra lại địa chỉ.");
+  if (body.demo) return say("ready", "Đã kết nối bản học thử.");
+  const parts = Object.entries(services).flatMap(([key, name]) => {
+    const { level, reading } = body.usage?.[key] ?? {};
+    const share = reading?.limit > 0 ? Math.floor((reading.used / reading.limit) * 100) : undefined;
+    const used = share >= 80 ? ` đã dùng ${share}% hạn mức` : "";
+    if (level === "locked") return [{ locked: true, text: `${name}${used && used + ","} đang khóa ghi.` }];
+    return level === "tight" ? [{ text: `${name}${used}, việc phụ đang tạm dừng.` }] : [];
+  });
+  if (!parts.length) return say("ready", "Đã kết nối và đăng nhập.");
+  const locked = parts.some((p) => p.locked);
+  return say(
+    locked ? "locked" : "tight",
+    parts.map((p) => p.text).join(" ") + (locked ? " Mở mục Thiết bị trong phần học để xem và mở lại." : ""),
+  );
+}
+
 // `system` is Electron in the app and a stand-in in the tests.
 export function createHelper(system, initial) {
   let settings = cleanSettings(initial);

@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 // Only the local launcher has this bridge.
 contextBridge.exposeInMainWorld("helper", {
   study: (section) => ipcRenderer.invoke("study", section),
+  status: () => ipcRenderer.invoke("status"),
   state: () => ipcRenderer.invoke("state"),
   change: (settings) => ipcRenderer.invoke("change", settings),
   look: () => ipcRenderer.invoke("look"),

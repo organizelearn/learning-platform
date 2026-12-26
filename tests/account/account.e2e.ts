@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { _electron, test, expect, type Page } from "@playwright/test";
 import path from "node:path";
 import { OTHER, OWNER, PASSWORD } from "./people";
@@ -605,6 +607,130 @@ test("Windows và web · Ghi chú tạo trong Electron đọc được từ Edge
   } finally {
     await desktop.close();
   }
+});
+
+test("Windows · Lượt học khi mất mạng còn nguyên sau khi đóng hẳn ứng dụng, gửi lại vẫn một lượt", async ({ page, baseURL }) => {
+  test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
+  // A short path: the browser cache cannot store files past the Windows path limit.
+  const profile = mkdtempSync(path.join(tmpdir(), "study-"));
+  const open = async () => {
+    const app = await _electron.launch({
+      executablePath: path.resolve(process.env.STUDY_PACKAGED!),
+      env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: profile },
+    });
+    const launcher = await app.firstWindow();
+    // The whole profile loses the server, service worker included: every request goes to a closed port.
+    const network = (offline: boolean) =>
+      app.evaluate(async ({ session }, off) => {
+        await session.defaultSession.setProxy(
+          off ? { proxyRules: "http://127.0.0.1:9", proxyBypassRules: "<-loopback>" } : { mode: "direct" },
+        );
+        await session.defaultSession.closeAllConnections();
+      }, offline);
+    const enter = async () => {
+      const popup = app.waitForEvent("window");
+      await launcher.getByRole("button", { name: "Vào học" }).click();
+      return popup;
+    };
+    return { app, launcher, network, enter };
+  };
+  const unlock = async (win: Page) => {
+    await win.getByLabel("Mã mở của máy này").fill(CODE);
+    await win.getByRole("button", { name: "Mở khóa" }).click();
+  };
+  await signIn(page);
+  await ready(page);
+  const count = async () => (await read(page)).events.length;
+  const before = await count();
+
+  let { app, launcher, network, enter } = await open();
+  try {
+    await launcher.getByLabel("Địa chỉ Study Hub").fill(baseURL!);
+    await launcher.getByLabel("Địa chỉ Study Hub").blur();
+    await expect(launcher.getByRole("status")).toContainText("Bạn cần đăng nhập");
+    let win = await enter();
+    await win.getByLabel(/email/i).fill(OWNER.email);
+    await win.getByLabel(/mật khẩu/i).fill(PASSWORD);
+    await win.locator("button[type=submit]").click();
+    await ready(win);
+    await win.getByRole("button", { name: /^Thiết bị/ }).click();
+    await win.getByLabel("Mã mở mới").fill(CODE);
+    await win.getByLabel("Nhập lại mã mở").fill(CODE);
+    await win.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
+    await win.getByRole("button", { name: "Tin cậy máy này" }).click();
+    await win.getByLabel("Phần muốn tải").selectOption("HSK 1");
+    await win.getByRole("button", { name: "Tải về máy" }).click();
+    await expect(win.getByText(/Đã sẵn sàng dùng khi mất mạng/)).toBeVisible();
+    await win.getByRole("button", { name: "Kho bài học" }).first().click();
+    await win.getByRole("searchbox").fill("HSK 1");
+    await win.locator(".sh-list .sh-row").filter({ hasNotText: "Đã học" }).first().click();
+    await network(true);
+    await win.getByRole("button", { name: "Xác nhận đã học" }).click();
+    await expect(win.getByText("1 lượt chờ gửi.")).toBeVisible();
+    await expect(win.getByRole("button", { name: "Gửi ngay" })).toBeEnabled();
+    await app.close();
+    expect(await count()).toBe(before);
+
+    // Reopened without a network: same pack, same waiting answer.
+    ({ app, launcher, network, enter } = await open());
+    await expect(launcher.getByRole("status")).toContainText("Đã kết nối và đăng nhập");
+    await network(true);
+    await launcher.getByRole("button", { name: "Kiểm tra lại" }).click();
+    await expect(launcher.getByRole("status")).toContainText("Không kết nối được máy chủ");
+    win = await enter();
+    await expect(win.getByRole("heading", { name: "Gói học đang khóa" })).toBeVisible();
+    await unlock(win);
+    await expect(win.getByText("1 lượt chờ gửi.")).toBeVisible();
+    await win.screenshot({ path: "test-results/desktop-offline.png" });
+    await network(false);
+    await win.getByRole("button", { name: "Gửi ngay" }).click();
+    await expect.poll(count).toBe(before + 1);
+    await expect(win.getByText(/lượt chờ gửi/)).toHaveCount(0);
+    await app.close();
+
+    // Opened once more: signed in, nothing is sent twice.
+    ({ app, launcher, network, enter } = await open());
+    win = await enter();
+    await unlock(win);
+    await ready(win);
+    await expect(win.getByText(/lượt chờ gửi/)).toHaveCount(0);
+    expect(await count()).toBe(before + 1);
+  } finally {
+    await app.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  }
+});
+
+test("PWA · Đủ điều kiện cài, đăng xuất ở thư viện rồi Back không thấy gì, máy lạ không lưu gì", async ({ page }) => {
+  await signIn(page);
+  await ready(page);
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ id: "/hoc", start_url: "/hoc", scope: "/", display: "standalone" });
+  expect(manifest.icons.map((i: { purpose?: string }) => i.purpose ?? "any")).toEqual(["any", "any", "maskable"]);
+  for (const { src } of manifest.icons) expect((await page.request.get(src)).headers()["content-type"]).toBe("image/png");
+  await expect(page.locator("link[rel=manifest]")).toHaveCount(1);
+  await expect(page.locator("link[rel=apple-touch-icon]")).toHaveCount(1);
+  if (test.info().project.use.channel === "msedge") {
+    // What the browser itself says about installing this page.
+    const cdp = await page.context().newCDPSession(page);
+    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    expect(installabilityErrors.filter((e) => e.errorId !== "in-incognito")).toEqual([]);
+  }
+  await page.goto("/ghi-chu");
+  await expect(page.getByRole("heading", { name: "Ghi chú" }).first()).toBeVisible();
+  const cards = page.locator("main");
+  await expect(cards).toBeVisible();
+  await page.getByRole("button", { name: "Đăng xuất" }).first().click();
+  await expect(page).toHaveURL(/dang-nhap/);
+  await page.goBack();
+  await expect(page).toHaveURL(/dang-nhap/);
+  await expect(page.getByRole("heading", { name: "Ghi chú" })).toHaveCount(0);
+  const left = await page.evaluate(async () => ({
+    databases: (await indexedDB.databases()).map((d) => d.name),
+    caches: await caches.keys(),
+    workers: (await navigator.serviceWorker.getRegistrations()).length,
+  }));
+  expect(left).toEqual({ databases: [], caches: [], workers: 0 });
 });
 
 test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {

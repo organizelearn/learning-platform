@@ -1,0 +1,58 @@
+name: Bản Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "desktop/**"
+      - "scripts/desktop-pack.mjs"
+      - "tests/helper/**"
+      - ".github/workflows/desktop-windows.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "scripts/desktop-pack.mjs"
+      - "tests/helper/**"
+      - ".github/workflows/desktop-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci --legacy-peer-deps
+      - run: npm --prefix desktop ci
+      - run: npm run desktop:pack
+      - name: Chỉ định bản vừa đóng gói
+        run: |
+          $exe = Get-ChildItem build\StudyHub-*\StudyHub.exe | Sort-Object LastWriteTime | Select-Object -Last 1
+          "STUDY_PACKAGED=$($exe.FullName)" | Add-Content $env:GITHUB_ENV
+      - run: npm run test:helper
+      - name: Mã đối chiếu
+        run: Get-FileHash build\StudyHub-*.zip | Format-List | Out-String | Add-Content $env:GITHUB_STEP_SUMMARY
+      # Unsigned portable build, for the owner to try on a real machine.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StudyHub-windows
+          path: build/StudyHub-*.zip
+          if-no-files-found: error
+          retention-days: 14

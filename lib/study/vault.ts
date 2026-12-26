@@ -67,6 +67,9 @@ export class Vault implements OutboxStore {
 
   // Whose pack is on this machine and how many answers wait. Readable while locked.
   static async peek() {
+    // Looking must not create anything on a machine that nobody has trusted.
+    const known = await indexedDB.databases?.();
+    if (known && !known.some((d) => d.name === DB)) return undefined;
     const db = await database();
     const meta = (await done(
       db.transaction("meta").objectStore("meta").get("vault"),

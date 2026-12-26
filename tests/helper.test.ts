@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSettings, createHelper, defaults, lookupUrl } from "../desktop/helper.mjs";
+import { cleanSettings, createHelper, defaults, describeServer, lookupUrl } from "../desktop/helper.mjs";
 
 function start(settings: object = {}, busy: string[] = []) {
   const log: string[] = [];
@@ -64,4 +64,32 @@ test("Tệp cài đặt lạ không bật gì, địa chỉ ngoài phải là ht
   assert.equal(cleanSettings({ address: "http://example.com" }).address, defaults.address);
   assert.equal(cleanSettings({ address: "https://hoc.example.com/x?y" }).address, "https://hoc.example.com");
   assert.equal(lookupUrl("https://a.b", "你好 & #"), "https://a.b/hoc#tra=%E4%BD%A0%E5%A5%BD%20%26%20%23");
+});
+
+test("Ứng dụng Windows nói đúng trạng thái máy chủ, chỉ dùng câu của mình", () => {
+  const home = "https://hoc.example.test";
+  const at = (reply?: object, address = home, online = true) => describeServer(reply, address, online);
+  const signedIn = (db: object) => at({ status: 200, body: { demo: false, usage: { db, files: { level: "ok" } } } });
+  assert.equal(at().kind, "offline");
+  assert.match(at(undefined, home, false).text, /Máy đang mất mạng/);
+  // A server on this machine does not need the network.
+  assert.doesNotMatch(at(undefined, "http://localhost:3000", false).text, /mất mạng\./);
+  assert.equal(at(undefined, defaults.address).kind, "setup");
+  assert.equal(at({ status: 503 }).kind, "setup");
+  assert.equal(at({ status: 200, body: undefined }).kind, "setup");
+  assert.equal(at({ status: 404, body: {} }).kind, "setup");
+  assert.match(at({ status: 401, body: { error: "x" } }).text, /cần đăng nhập/);
+  assert.match(at({ status: 200, body: { demo: true } }).text, /học thử/);
+  assert.equal(signedIn({ level: "ok" }).kind, "ready");
+  assert.deepEqual(
+    [signedIn({ level: "tight", reading: { used: 82, limit: 100 } })].map((s) => [s.kind, /82%/.test(s.text)]),
+    [["tight", true]],
+  );
+  const full = signedIn({ level: "locked", reading: { used: 95.4, limit: 100 } });
+  assert.equal(full.kind, "locked");
+  assert.match(full.text, /Cơ sở dữ liệu đã dùng 95% hạn mức, đang khóa ghi/);
+  // Locked by hand, or without a reading: no number is made up.
+  assert.doesNotMatch(signedIn({ level: "locked" }).text, /%/);
+  // Nothing the server wrote is shown.
+  assert.doesNotMatch(JSON.stringify(at({ status: 500, body: { error: "chuỗi lạ" } })), /chuỗi lạ/);
 });

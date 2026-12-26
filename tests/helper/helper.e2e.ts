@@ -11,7 +11,12 @@ const launch = (folder: string) =>
   });
 
 test("Desktop · Cửa sổ học và thư viện dùng đúng máy chủ, tách khỏi cầu nối Windows", async ({}, info) => {
+  let reply = [401, "{}"] as [number, string];
   const server = createServer((req, res) => {
+    if (req.url === "/api/study") {
+      res.writeHead(reply[0], { "content-type": "application/json" });
+      return res.end(reply[1]);
+    }
     res.setHeader("content-type", "text/html");
     res.end(req.url === "/hoc" ? "<h1>Lessons</h1>" : "<h1>Library</h1>");
   });
@@ -22,8 +27,23 @@ test("Desktop · Cửa sổ học và thư viện dùng đúng máy chủ, tách
     const page = await app.firstWindow();
     const address = page.getByLabel("Địa chỉ Study Hub");
     await expect(address).toHaveValue("http://127.0.0.1:3147");
+    const status = page.getByRole("status");
     await address.fill("http://127.0.0.1:" + port);
     await address.blur();
+    await expect(status).toContainText("Bạn cần đăng nhập");
+    const usage = (used: number, level: string) =>
+      JSON.stringify({ demo: false, usage: { db: { level, reading: { used, limit: 100 } }, files: { level: "ok" } } });
+    for (const [next, text] of [
+      [[200, usage(96, "locked")], "đã dùng 96% hạn mức, đang khóa ghi"],
+      [[503, "{}"], "chưa đọc được kho học"],
+      [[200, "<p>Trang khác</p>"], "không trả lời như Study Hub"],
+      [[200, usage(10, "ok")], "Đã kết nối và đăng nhập"],
+    ] as [[number, string], string][]) {
+      reply = next;
+      await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+      await expect(status).toContainText(text);
+    }
+    await page.screenshot({ path: "test-results/desktop-status.png", fullPage: true });
     for (const [button, heading] of [["Vào học", "Lessons"], ["Thư viện", "Library"]]) {
       const popup = app.waitForEvent("window");
       await page.getByRole("button", { name: button, exact: true }).click();
@@ -32,6 +52,13 @@ test("Desktop · Cửa sổ học và thư viện dùng đúng máy chủ, tách
       expect(await win.evaluate(() => "helper" in window || "require" in window)).toBe(false);
       await win.close();
     }
+    // The server goes away: say so and stay usable.
+    server.closeAllConnections();
+    server.close();
+    await page.getByRole("button", { name: "Vào học", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Không kết nối được");
+    await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+    await expect(status).toContainText("Không kết nối được máy chủ");
   } finally {
     server.close();
     await app.close();
