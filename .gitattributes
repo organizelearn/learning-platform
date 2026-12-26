@@ -1,0 +1,2 @@
+# The same bytes on every machine. Tests and content digests compare text exactly.
+* text=auto eol=lf
