@@ -181,24 +181,28 @@ test("TC-05 · Tăng version giữ điểm cũ, xem trước cũ báo STALE, t�
 
 test("TC-05 · HSK 1 có 27 hồ sơ nháp nên công bố 0, bản sao đã duyệt nhập một mốc không chạm mốc khác", async () => {
   const source = path.dirname(examples);
-  const scopes = listScopes(source, false);
-  const one = scopes.filter((s) => s.folder === "content/languages/zh/hsk/01");
-  const draft = previewImport(source, one, undefined, "c1");
+  const two = ["content/languages/zh/hsk/01", "content/languages/en/ielts/to-3.5"];
+  // Copies made only for this test, so it does not depend on what the owner has published.
+  const copyAs = (status: "draft" | "published") => {
+    const root = path.join(work, "all-" + status);
+    for (const folder of [...two, "chinese", "english/ielts/to-3.5"])
+      cpSync(path.join(source, folder), path.join(root, folder), { recursive: true });
+    for (const folder of two)
+      for (const file of readdirSync(path.join(root, folder))) {
+        const full = path.join(root, folder, file);
+        writeFileSync(full, readFileSync(full, "utf8").replace(/^status: "(draft|published)"/m, `status: "${status}"`));
+      }
+    return root;
+  };
+  const drafts = copyAs("draft");
+  const one = listScopes(drafts, false).filter((s) => s.folder === two[0]);
+  const draft = previewImport(drafts, one, undefined, "c1");
   assert.equal(draft.drafts, 27);
   assert.equal(draft.records.length, 0);
   assert.equal(draft.materials, 24);
   assert.deepEqual(draft.issues, []);
 
-  // An approved copy, made only for this test. The real files stay drafts.
-  const root = path.join(work, "approved");
-  const two = ["content/languages/zh/hsk/01", "content/languages/en/ielts/to-3.5"];
-  for (const folder of [...two, "chinese", "english/ielts/to-3.5"])
-    cpSync(path.join(source, folder), path.join(root, folder), { recursive: true });
-  for (const folder of two)
-    for (const file of readdirSync(path.join(root, folder))) {
-      const full = path.join(root, folder, file);
-      writeFileSync(full, readFileSync(full, "utf8").replace('status: "draft"', 'status: "published"'));
-    }
+  const root = copyAs("published");
   const both = listScopes(root, false);
   assert.equal(both.length, 2);
   const [ielts, hsk] = [both.filter((s) => s.track === "IELTS"), both.filter((s) => s.track === "HSK")];
