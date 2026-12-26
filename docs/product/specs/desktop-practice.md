@@ -17,20 +17,20 @@
 
 ## Từ màn hình cũ đến desktop mới
 
-Đường dẫn trong bảng tương đối từ `LearnAndType-main/src/renderer/src/`. Đã có là bằng chứng trong source cũ. Tất cả quyết định ở cột cuối là đề xuất cho Study Hub.
+Đường dẫn trong bảng tương đối từ `LearnAndType-main/src/renderer/src/` ở tag `archive/learn-and-type-ref`. Đã có là bằng chứng trong source cũ. Tất cả quyết định ở cột cuối là đề xuất cho Study Hub.
 
 | Trải nghiệm đã có | Nơi đối chiếu | Quyết định cho bản mới |
 | --- | --- | --- |
 | Tổng quan, mục tiêu từ và phút, tổng kết tuần | pages/Dashboard.tsx, core/goals.ts, core/weekly.ts, components/GoalCard.tsx | Đưa vào Hôm nay M2. Tách phút học, lượt gõ và số từ khác nhau |
 | Duyệt, chủ đề, gói thi, phân loại | pages/Browse.tsx, pages/Packs.tsx, core/packs.ts, core/examPlan.ts | Lọc theo ngôn ngữ, mốc, kỹ năng, từ yếu và hạn ôn. M3 xem gợi ý khối lượng rồi duyệt thủ công |
-| Học theo nhóm, gõ chỉ chữ, nhớ, nghe, điền | [buildQueue](../../../LearnAndType-main/src/renderer/src/core/queue.ts), store/practiceStore.ts, pages/TextTyping.tsx | F-20. Dùng chung bộ gõ cho hai ngôn ngữ, có chế độ ẩn hình và ẩn độ dài |
+| Học theo nhóm, gõ chỉ chữ, nhớ, nghe, điền | [buildQueue](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/queue.ts), store/practiceStore.ts, pages/TextTyping.tsx | F-20. Dùng chung bộ gõ cho hai ngôn ngữ, có chế độ ẩn hình và ẩn độ dài |
 | Trắc nghiệm, định nghĩa, họ từ, gần nghĩa, kết hợp từ | core/choice.ts, core/definitions.ts, core/drill.ts | F-21. Chỉ bật khi có dữ liệu, không tự sinh đáp án nhiễu chưa kiểm duyệt |
 | Nghe chép, gõ chép, dịch, đọc hiểu | pages/TextPractice.tsx, core/textDiff.ts, db/textRepo.ts | F-21. Giữ vị trí từng câu, phân biệt chép chính xác với dịch mở |
-| Lịch ôn thẻ và đoạn | [applyReview và applyGrade](../../../LearnAndType-main/src/renderer/src/core/srs.ts), pages/Review.tsx | F-22. Giữ lịch cũ, chỉ áp dụng thuật toán mới sau xem trước |
-| Phân tích lỗi, tốc độ, heatmap, luyện lại | [mistakeReport](../../../LearnAndType-main/src/renderer/src/core/mistakes.ts), pages/Stats.tsx, components/ActivityHeatmap.tsx | F-20 và F-13. Lọc lỗi theo ngôn ngữ, nhấn luyện lại tạo phiên mới |
+| Lịch ôn thẻ và đoạn | [applyReview và applyGrade](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/srs.ts), pages/Review.tsx | F-22. Giữ lịch cũ, chỉ áp dụng thuật toán mới sau xem trước |
+| Phân tích lỗi, tốc độ, heatmap, luyện lại | [mistakeReport](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/mistakes.ts), pages/Stats.tsx, components/ActivityHeatmap.tsx | F-20 và F-13. Lọc lỗi theo ngôn ngữ, nhấn luyện lại tạo phiên mới |
 | Nhập CSV, dán đoạn, tự phân loại | core/smartParse.ts, core/csv.ts, core/classify.ts, components/SmartImport.tsx | F-23. Preview trước ghi, lọc trùng theo nghĩa, không yêu cầu Gemini |
-| Sổ tay Markdown, ghim, liên kết hai chiều | [parseWikiLinks](../../../LearnAndType-main/src/renderer/src/core/notes.ts), db/noteRepo.ts | F-23. Lưu riêng theo chủ, nối tới ID ổn định thay vì chỉ ghép tên |
-| Tra nhanh clipboard, khay, mở cùng Windows, giọng đọc và nhắc | [Electron main](../../../LearnAndType-main/src/main/index.ts), pages/QuickLookup.tsx, hooks/useSpeech.ts, hooks/useReminder.ts | F-24. Dán thủ công trong PWA, đánh giá Electron cho tích hợp hệ điều hành. Không mặc định cấp quyền |
+| Sổ tay Markdown, ghim, liên kết hai chiều | [parseWikiLinks](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/notes.ts), db/noteRepo.ts | F-23. Lưu riêng theo chủ, nối tới ID ổn định thay vì chỉ ghép tên |
+| Tra nhanh clipboard, khay, mở cùng Windows, giọng đọc và nhắc | [Electron main](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/main/index.ts), pages/QuickLookup.tsx, hooks/useSpeech.ts, hooks/useReminder.ts | F-24. Dán thủ công trong PWA, đánh giá Electron cho tích hợp hệ điều hành. Không mặc định cấp quyền |
 | Trò chơi, XP, huy hiệu và chuỗi ngày | pages/Games.tsx, core/game.ts, core/xp.ts, core/achievements.ts | F-24. Tùy chọn sau MVP, lọc riêng khỏi mức sẵn sàng thi và báo cáo ghi nhớ |
 | Sao lưu | db/repo.ts, pages/Settings.tsx | US-01 và US-03. [Đối soát từng bảng](../../architecture/legacy-desktop.md) trước chuyển |
 
@@ -41,7 +41,7 @@
 1. **Hôm nay → Luyện gõ**. Chọn Anh hoặc Trung, mục tiêu, chủ đề, loại bài và số thẻ, gợi ý 10 hoặc số thẻ có sẵn nếu ít hơn. Bài học ưu tiên từ mới, bổ sung từ đến hạn. Ôn chỉ lấy thẻ đến hạn. Nếu rỗng, cho chọn nhóm khác hoặc mở hồ sơ để bổ sung thẻ.
 2. **Màn luyện**. Thanh trên hiện tiến độ và số chờ đồng bộ. Chính giữa hiển thị câu, vùng nhập, IPA hoặc Pinyin tùy chế độ. Cạnh phải cho bật nghĩa, giọng, gợi ý và ghi chú. Chép trước rồi xáo thứ tự, che từ và tự nhớ. Khi điền câu phải che đáp án trong cả câu lẫn gợi ý. Nếu không có ngữ cảnh phù hợp, chuyển sang nhớ từ sau thông báo.
 3. **Gõ và phản hồi**. Enter nộp hoặc chuyển, Ctrl+Space nghe lại khi không xung đột bộ gõ, Esc tạm dừng và xác nhận thoát. Dùng nút Gợi ý, giữ Tab cho di chuyển focus. Không có giọng thì đổi chế độ sau khi người dùng chọn. Tô ký tự sai kèm chỉ dấu bằng chữ. Không tự nộp trong lúc IME đang ghép hoặc bằng chính phím Enter chốt ứng viên.
-4. **Chấm**. Tiếng Anh chuẩn hóa NFC, khoảng trắng, dấu nháy, gạch ngang và tùy chọn phân biệt hoa thường theo [normalize](../../../LearnAndType-main/src/renderer/src/core/typing.ts). Tiếng Trung tách bài gõ chữ Hán và bài Pinyin. Chỉ so sau xác nhận IME. Pinyin chuẩn giữ thanh và ü, không tính ní hǎo là cách viết từ điển của nǐ hǎo. Không dùng kết quả bấm phím tạo âm để kết luận lỗi chữ. Không tự quy đổi phồn thể nếu bài chưa cho phép.
+4. **Chấm**. Tiếng Anh chuẩn hóa NFC, khoảng trắng, dấu nháy, gạch ngang và tùy chọn phân biệt hoa thường theo [normalize](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/typing.ts). Tiếng Trung tách bài gõ chữ Hán và bài Pinyin. Chỉ so sau xác nhận IME. Pinyin chuẩn giữ thanh và ü, không tính ní hǎo là cách viết từ điển của nǐ hǎo. Không dùng kết quả bấm phím tạo âm để kết luận lỗi chữ. Không tự quy đổi phồn thể nếu bài chưa cho phép.
 5. **Luyện lại**. Chép chỉ để làm quen. Sai ở pha kiểm tra thì hiện bản đúng, cho gõ sửa và xếp lại sau tối đa ba câu khác, tối đa ba lần xếp lại mỗi mục. Hết hàng đợi thì đưa về cuối. Mỗi lần thực sự nộp có ID mới, retry mạng dùng ID cũ. Gõ sửa theo mẫu không làm tăng trí nhớ.
 6. **Tổng kết**. Hiện đúng lần đầu, số dùng gợi ý, thời gian hoạt động, danh sách khó và nút luyện lỗi. Tiếng Anh dùng WPM bằng ký tự đúng / 5 / phút gõ, tiếng Trung dùng số chữ đúng/phút sau xác nhận. Thời gian bằng 0 hiển thị thiếu mẫu. Không so sánh hai đơn vị. Tách vòng lặp sửa khỏi tính đúng lần đầu.
 
@@ -62,7 +62,7 @@ Chọn câu/đoạn có thứ tự, ngôn ngữ và nguồn. Hiển thị từng
 
 ## F-22 · Lịch luyện nâng cao M3
 
-Thử trên bản sao các ca trong [srs.test.ts](../../../LearnAndType-main/src/renderer/src/core/srs.test.ts). Thẻ cũ giữ nguyên hạn cho tới khi chọn thuật toán. Chỉ một bộ lập lịch được quyền ghi cho mỗi thẻ. Ghim phiên bản thuật toán, hiển thị chênh lệch trước khi chuyển và khôi phục snapshot khi hủy. Xem [luật kế thừa](../../engineering/learning-engine.md).
+Thử trên bản sao các ca trong [srs.test.ts](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/srs.test.ts). Thẻ cũ giữ nguyên hạn cho tới khi chọn thuật toán. Chỉ một bộ lập lịch được quyền ghi cho mỗi thẻ. Ghim phiên bản thuật toán, hiển thị chênh lệch trước khi chuyển và khôi phục snapshot khi hủy. Xem [luật kế thừa](../../engineering/learning-engine.md).
 
 ## F-23 · Nhập nhanh và sổ tay M3
 

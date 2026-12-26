@@ -13,7 +13,7 @@ Ba gốc Git sạch ở lần khảo sát ban đầu. Lần cập nhật này c�
 
 ## Bổ sung từ workspace
 
-- [LearnAndType-main](architecture/legacy-desktop.md) là source Electron độc lập đặt trong platform. Đã thấy bộ gõ, FSRS, Dexie, lịch sử và định dạng backup v1. Đã tách mã cũ khỏi build, TypeScript và ESLint. Đã thử gõ theo ngữ cảnh và kiểm kê JSON v1 trong Study Hub. Đã có công cụ chuyển từ, ghi chú và lịch ôn, mới chạy với dữ liệu giả.
+- [LearnAndType-main](architecture/legacy-desktop.md) là source Electron độc lập, đã gỡ khỏi nhánh main và giữ ở tag `archive/learn-and-type-ref`. Đã thấy bộ gõ, FSRS, Dexie, lịch sử và định dạng backup v1. Đã tách mã cũ khỏi build, TypeScript và ESLint. Đã thử gõ theo ngữ cảnh và kiểm kê JSON v1 trong Study Hub. Đã có công cụ chuyển từ, ghi chú và lịch ôn, mới chạy với dữ liệu giả.
 - [Kho mới](https://github.com/organizelearn/kowledge-base/blob/main/docs/knowledge-design.md) có hồ sơ ID và path riêng theo mốc. Tài liệu gốc được giữ nguyên. Có 276 thẻ từ, mỗi chủ đề một thẻ. Ba bộ minh họa có thêm quiz và lab, chưa chuyển toàn bộ câu hỏi tự luận thành bài chấm tự động.
 
 ## Mã hiện tại so với trải nghiệm cần đạt

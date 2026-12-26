@@ -38,7 +38,7 @@ Nếu thiếu client, rà postinstall và DIRECT_URL. Nếu lỗi extension, ki�
 | `npm run build` rồi `npm run test:account` | Đăng nhập, thu hồi, offline và khóa ghi trên bản build với DB trong bộ nhớ |
 | `npm run study:preview -- --scope content/languages/zh/hsk/01` | So kho Git với bản đang học. Không ghi. Bỏ `--scope` để xem tất cả |
 | `npm run study:publish -- <mã lô>` | Công bố đúng lô vừa xem, dùng cùng `--scope`. Kho nội dung phải commit hết |
-| `npm run legacy:check -- <tệp>` và `npm run legacy:import -- <tệp> --profile <tên>` | Xem bản sao LearnAndType. Thêm `--builtin LearnAndType-main` nếu báo thiếu từ gốc, `--apply` để ghi, `--hide` hoặc `--show` để ẩn hiện cả hồ sơ |
+| `npm run legacy:check -- <tệp>` và `npm run legacy:import -- <tệp> --profile <tên>` | Xem bản sao LearnAndType. Nếu báo thiếu từ gốc, lấy mã cũ từ tag rồi thêm `--builtin .storage/LearnAndType-main` như [hướng dẫn](../architecture/legacy-desktop.md#lấy-lại-mã-cũ), `--apply` để ghi, `--hide` hoặc `--show` để ẩn hiện cả hồ sơ |
 | `npm run export -- <thư mục mới>` | Bản sao đầy đủ gồm bảng, Markdown, tệp và manifest |
 | `npm run restore -- <bản sao>` | Kiểm bản sao. Thêm `--apply` để khôi phục vào kho trống đã seed chủ |
 
