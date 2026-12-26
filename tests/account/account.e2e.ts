@@ -397,6 +397,183 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await expect(btn("Xóa hẳn")).toHaveCount(0);
 });
 
+// Three empty pages. Enough for the reader to count and turn them.
+const pdf = (pages = 3) => {
+  const kids = Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(" ");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`,
+    ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>"),
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((text, i) => {
+    const at = body.length;
+    body += `${i + 1} 0 obj\n${text}\nendobj\n`;
+    return String(at).padStart(10, "0") + " 00000 n \n";
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join("")}`;
+  return Buffer.from(body + `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+};
+
+test("Thư viện · Trang chi tiết PDF, sách, canvas, bộ sưu tập, chỉ chủ mở và ghi được", async ({ page, browser, baseURL }) => {
+  await signIn(page);
+  await ready(page);
+  const outside: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith(baseURL!) && /^https?:/.test(r.url())) outside.push(r.url()); });
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const dialog = page.getByRole("dialog");
+  const status = (name: string | RegExp) => expect(page.getByRole("status").filter({ hasText: name })).toBeVisible();
+  const add = async (path: string, title: string) => {
+    await page.goto(path);
+    await btn("Thêm mục").click();
+    await dialog.getByLabel("Nội dung").fill(title);
+    await btn("Lưu vào thư viện").click();
+    await expect(dialog).toHaveCount(0);
+  };
+  const open = async (path: string, title: string) => {
+    await page.goto(path);
+    await page.getByRole("link", { name: "Mở trang riêng " + title }).click();
+    await expect(page).toHaveURL(/[0-9a-f-]{36}$/);
+    return new URL(page.url()).pathname;
+  };
+
+  await add("/bo-suu-tap", "Bộ chi tiết");
+  await page.goto("/tai-lieu");
+  await btn("Thêm mục").click();
+  await btn("Tệp").click();
+  await dialog.locator("input[type=file]").setInputFiles({ name: "Đề luyện.pdf", mimeType: "application/pdf", buffer: pdf() });
+  await btn("Lưu vào thư viện").click();
+  await expect(dialog).toHaveCount(0);
+  const doc = await open("/tai-lieu", "Đề luyện");
+  await expect(page.getByText("/ 3", { exact: true })).toBeVisible();
+  await expect(page.locator(".react-pdf__Page canvas")).toBeVisible();
+  await btn("Trang sau").click();
+  await expect(page.getByLabel("Số trang")).toHaveValue("2");
+  await expect(page.getByText("67%")).toBeVisible();
+  await page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
+  await page.getByLabel("Bộ chi tiết").click();
+  await expect(page.getByLabel("Bộ chi tiết")).toBeChecked();
+  await page.getByLabel("Nội dung ghi chú").fill("Câu 2 khó");
+  await btn("Thêm ghi chú").click();
+  await expect(page.locator("article", { hasText: "Câu 2 khó" })).toBeVisible();
+  await btn("Xóa ghi chú").click();
+  await expect(page.locator("article", { hasText: "Câu 2 khó" })).toHaveCount(0);
+  await btn("Hoàn tác").click();
+  await expect(page.locator("article", { hasText: "Câu 2 khó" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Số trang")).toHaveValue("2");
+  await page.screenshot({ path: "test-results/document.png", fullPage: true });
+
+  await add("/canvas", "Bản đồ từ");
+  const canvas = await open("/canvas", "Bản đồ từ");
+  await btn("Thêm ghi chú dán").click();
+  await dialog.getByLabel("Chữ hiển thị").fill("Gia đình");
+  let action: { headers: Record<string, string>; body: string } | undefined;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.postData()?.includes('"diagram"'))
+      action = { headers: r.headers(), body: r.postData()! };
+  });
+  await btn("Xong").click();
+  await status("Đã lưu");
+  await btn("Màu hồng").click();
+  await status("Chưa lưu");
+  await status("Đã lưu");
+  await page.reload();
+  await expect(page.locator(".react-flow__node-stickyNode")).toContainText("Gia đình");
+  // Another tab saves first: this one must not overwrite it, and must say so.
+  const tab = await page.context().newPage();
+  await tab.goto(canvas);
+  await tab.getByRole("button", { name: "Thêm văn bản" }).click();
+  await tab.getByLabel("Chữ hiển thị").fill("Từ tab khác");
+  await tab.getByRole("button", { name: "Xong", exact: true }).click();
+  await expect(tab.getByRole("status").filter({ hasText: "Đã lưu" })).toBeVisible();
+  await tab.close();
+  await btn("Thêm ý chính").click();
+  await dialog.getByLabel("Chữ hiển thị").fill("Bản cũ");
+  await btn("Xong").click();
+  await expect(page.getByRole("alert").filter({ hasText: "đã đổi ở nơi khác" })).toBeVisible();
+  page.once("dialog", (prompt) => void prompt.accept());
+  await btn("Tải lại canvas").click();
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  await expect(page.getByText("Từ tab khác")).toBeVisible();
+  await page.screenshot({ path: "test-results/canvas.png" });
+  // The small dialog keeps the kinds made by the full editor.
+  await page.goto("/canvas");
+  await page.getByRole("button", { name: /^Bản đồ từ/ }).click();
+  await btn("Lưu canvas").click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto(canvas);
+  await expect(page.locator(".react-flow__node-stickyNode")).toHaveCount(1);
+
+  await page.goto("/bo-suu-tap");
+  await btn("Bộ chi tiết · 1").click();
+  await page.getByRole("link", { name: "Mở bộ Bộ chi tiết" }).click();
+  await expect(page).toHaveURL(/bo-suu-tap\/[0-9a-f-]{36}$/);
+  const collection = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: /Đề luyện/ }).click();
+  await expect(page).toHaveURL(new RegExp(doc + "$"));
+
+  // Everything still fits a phone.
+  await page.setViewportSize({ width: 360, height: 790 });
+  for (const path of [doc, canvas, collection, "/", "/tai-lieu"]) {
+    await page.goto(path);
+    await expect(page.locator("main").getByText(/Đề luyện|Bản đồ từ|Bộ chi tiết/).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
+  }
+  await page.getByLabel("Xem dạng lưới").click();
+  await expect(page.locator("main").getByRole("link", { name: /Đề luyện/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/library-mobile.png", fullPage: true });
+  await page.getByLabel("Xem dạng danh sách").click();
+  await page.goto(canvas);
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  await page.screenshot({ path: "test-results/canvas-mobile.png" });
+
+  // Wrong kind, unknown and malformed ids are plain 404s.
+  const id = doc.split("/").pop();
+  for (const path of ["/sach/" + id, "/tai-lieu/" + randomUUID(), "/video/khong-co", "/bo-suu-tap/" + id])
+    expect((await page.request.get(path)).status(), path).toBe(404);
+
+  // No session or another account: no page, and a captured Server Action changes nothing.
+  expect(action?.headers["next-action"]).toBeTruthy();
+  const guest = await browser.newContext({ baseURL });
+  const other = await browser.newContext({ baseURL });
+  await signIn(await other.newPage(), OTHER.email);
+  await expect(other.pages()[0].getByText(/không được cấp quyền/)).toBeVisible();
+  for (const who of [guest, other]) {
+    for (const path of [doc, canvas, collection, "/sach/" + id, "/video/" + id]) {
+      const res = await who.request.get(path);
+      expect(res.url(), path).toContain("/dang-nhap");
+      expect(await res.text(), path).not.toContain("Đề luyện");
+    }
+    const headers = Object.fromEntries(["next-action", "content-type", "accept", "next-router-state-tree"]
+      .filter((h) => action!.headers[h]).map((h) => [h, action!.headers[h]]));
+    const res = await who.request.post(canvas, {
+      headers: { ...headers, Origin: baseURL! }, data: action!.body, maxRedirects: 0,
+    });
+    expect(res.headers()["x-action-redirect"] ?? res.headers().location).toContain("/dang-nhap");
+    await who.close();
+  }
+  await page.reload();
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
+
+  // Deleted items have no page. Clearing the trash asks twice.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(doc);
+  await btn("Chuyển vào thùng rác").click();
+  await expect(page).toHaveURL(/tai-lieu$/);
+  expect((await page.request.get(doc)).status()).toBe(404);
+  await page.goto("/thung-rac");
+  await btn("Dọn thùng rác").click();
+  await expect(btn("Xóa hẳn tất cả")).toHaveCount(0);
+  await btn("Tôi đã hiểu, tiếp tục").click();
+  await expect(btn("Xóa hẳn tất cả")).toBeDisabled();
+  await dialog.getByLabel(/^Gõ số/).fill("1");
+  await btn("Xóa hẳn tất cả").click();
+  await expect(page.getByText("Thùng rác trống.")).toBeVisible();
+  expect(outside).toEqual([]);
+});
+
 test("Windows và web · Ghi chú tạo trong Electron đọc được từ Edge", async ({ page, baseURL }, info) => {
   test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
   const desktop = await _electron.launch({

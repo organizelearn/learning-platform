@@ -4,46 +4,36 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChevronRight, FileText, ImageIcon, NotebookPen, PlayCircle, Search, Star, Trash2, Workflow } from "lucide-react";
+import { ChevronRight, ExternalLink, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { readItem, editLibrary } from "@/app/actions/library";
 import { purgeItem, restoreItem, retryEnrich, softDeleteItem, updateItem } from "@/app/actions/items";
 import { humanSize } from "@/lib/detect";
+import { itemHref } from "@/lib/nav";
 import { fold } from "@/lib/study/types";
 import type { ShelfData, Section } from "./library";
+import { ImagesMasonry } from "./items/images-masonry";
+import { ItemGrid } from "./items/item-grid";
+import { ListToolbar, sorted, type Sort } from "./items/list-toolbar";
+import { icons } from "./items/thumb";
+import { useView } from "./items/view-toggle";
 import { PageHeader, PageShell } from "./page-header";
 import { QuickAdd } from "./quick-add";
+import { StatsRow } from "./stats-row";
+import { PurgeAllButton } from "./trash/purge-all-button";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
+import { useMutation } from "./use-mutation";
 
 const Diagram = dynamic(() => import("./diagram"), { ssr: false });
 const titles = {
   home: "Hôm nay", collections: "Bộ sưu tập", trash: "Thùng rác",
   document: "Tài liệu", video: "Video", book: "Sách", board: "Canvas", image: "Hình ảnh", note: "Ghi chú",
 };
-const icons = { document: FileText, video: PlayCircle, book: BookOpen, board: Workflow, image: ImageIcon, note: NotebookPen };
 type Item = ShelfData["items"][number];
 type Detail = NonNullable<Awaited<ReturnType<typeof readItem>>>;
-type Result = { ok: boolean; error?: string };
-
-function useMutation() {
-  const router = useRouter();
-  const [busy, wait] = useState(false);
-  async function run(work: () => Promise<Result>, success?: () => void) {
-    if (busy) return;
-    wait(true);
-    try {
-      const result = await work();
-      if (!result.ok) return void toast.error(result.error || "Không thực hiện được. Hãy thử lại.");
-      success?.();
-      router.refresh();
-    } catch { toast.error("Chưa kết nối được máy chủ. Hãy thử lại."); }
-    finally { wait(false); }
-  }
-  return { run, busy };
-}
 
 function DetailView({ item, collections, close }: {
   item: Item; collections: ShelfData["collections"]; close: () => void;
@@ -66,6 +56,9 @@ function DetailView({ item, collections, close }: {
   const finish = () => { toast.success("Đã lưu thay đổi"); close(); };
   return (
     <>
+      <Button asChild variant="secondary" className="justify-self-start">
+        <Link href={itemHref(type, id)}><ExternalLink /> Mở trang riêng</Link>
+      </Button>
       {detail.storageKey && (
         <div className="grid gap-3">
           {type === "image" && (
@@ -160,13 +153,16 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
   const [collection, choose] = useState("");
   const [selected, select] = useState("");
   const [limit, more] = useState(30);
+  const [sort, order] = useState<Sort>("recent");
+  const [view, setView] = useView();
   const { run, busy } = useMutation();
   const router = useRouter();
   const trash = section === "trash";
   const current = items.find((i) => i.id === selected);
-  const filtered = items.filter((i) =>
+  const filtered = sorted(items.filter((i) =>
     (!favorites || i.favorite) && (!collection || i.groups.includes(collection)) &&
-    fold([i.title, i.url, ...i.tags].join(" ")).includes(fold(query)));
+    fold([i.title, i.url, ...i.tags].join(" ")).includes(fold(query))), sort);
+  const group = collections.find((c) => c.id === collection);
   const pending = items.some((i) => i.enrichStatus === "pending");
   useEffect(() => {
     if (!pending || trash) return;
@@ -177,6 +173,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
     <PageShell>
       <PageHeader title={tag ? "#" + tag : titles[section]} count={filtered.length}>
         {!trash && <QuickAdd initial={section === "board" ? "board" : section === "collections" ? "collection" : "text"} />}
+        {trash && items.length > 0 && <PurgeAllButton ids={items.map((i) => i.id)} />}
       </PageHeader>
       {section === "home" && !tag && (
         <Link href="/hoc" className="relative isolate mb-6 block overflow-hidden rounded-2xl bg-[#0b534b] p-6 text-white">
@@ -190,23 +187,25 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
           <Button variant={!collection ? "default" : "outline"} onClick={() => choose("")}>Tất cả</Button>
           {collections.map((c) => <Button key={c.id} variant={collection === c.id ? "default" : "outline"}
             onClick={() => choose(c.id)}>{c.name} · {items.filter((i) => i.groups.includes(c.id)).length}</Button>)}
-          <p className="w-full text-sm text-muted-foreground">Mở một mục để thêm vào bộ sưu tập.</p>
+          <p className="w-full text-sm text-muted-foreground">
+            {group ? <Link className="text-primary underline" href={"/bo-suu-tap/" + group.id}>Mở bộ {group.name}</Link>
+              : "Mở một mục để thêm vào bộ sưu tập."}
+          </p>
         </div>
       )}
-      <div className="mb-4 flex items-center gap-2">
-        <label className="relative flex-1">
-          <Search className="absolute left-3 top-3 text-muted-foreground" size={17} />
-          <Input aria-label="Tìm trong thư viện" className="h-10 bg-card pl-10" type="search"
-            value={query} onChange={(e) => search(e.target.value)} placeholder="Tìm tên, thẻ, liên kết…" />
-        </label>
+      {section === "home" && !tag && items.length > 0 && <StatsRow items={items} />}
+      <ListToolbar query={query} onQuery={search} sort={sort} onSort={order}
+        {...(trash ? {} : { view, onView: setView })}>
         {!trash && <Button aria-pressed={favorites} className="h-10" variant={favorites ? "default" : "outline"}
           onClick={() => filter(!favorites)}><Star /> Yêu thích</Button>}
-      </div>
+      </ListToolbar>
+      {view === "grid" && !trash && filtered.length > 0 ? (
+        section === "image" ? <ImagesMasonry items={filtered.slice(0, limit)} /> : <ItemGrid items={filtered.slice(0, limit)} />
+      ) : (
       <ul className="divide-y rounded-2xl border bg-card">
         {filtered.slice(0, limit).map((i) => {
           const Icon = icons[i.type];
-          const percent = i.progressTotal && i.progressCurrent !== null
-            ? Math.round(100 * i.progressCurrent / i.progressTotal) : null;
+          const { percent } = i;
           return (
             <li key={i.id} className="flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
               <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Icon size={20} /></div>
@@ -227,6 +226,9 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
                 </div>
               ) : (
                 <>
+                  <Button asChild size="icon" variant="ghost" className="max-sm:hidden">
+                    <Link href={itemHref(i.type, i.id)} aria-label={"Mở trang riêng " + i.title}><ExternalLink /></Link>
+                  </Button>
                   <Button size="icon" variant="ghost" disabled={busy} aria-label="Đánh dấu yêu thích" aria-pressed={i.favorite}
                     onClick={() => run(() => updateItem(i.id, { favorite: !i.favorite }))}>
                     <Star className={i.favorite ? "fill-primary text-primary" : ""} />
@@ -246,6 +248,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
             : "Chưa có mục nào. Chọn Thêm mục để bắt đầu."}
         </li>}
       </ul>
+      )}
       {limit < filtered.length && <Button className="mt-4" onClick={() => more(limit + 30)}>Xem thêm</Button>}
       <Dialog open={!!current} onOpenChange={(open) => { if (!open) select(""); }}>
         {current && <DialogContent aria-describedby={undefined}

@@ -11,6 +11,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import type { ItemType } from "@/lib/generated/prisma/enums";
 
 export type NavItem = {
   href: string;
@@ -33,6 +34,20 @@ export const NAV: NavItem[] = [
 ];
 
 export const TRASH: NavItem = { href: "/thung-rac", label: "Thùng rác", icon: Trash2 };
+
+/** Where each kind of item is listed. */
+export const SECTIONS: Record<ItemType, { href: string; label: string }> = {
+  document: { href: "/tai-lieu", label: "Tài liệu" },
+  video: { href: "/video", label: "Video" },
+  book: { href: "/sach", label: "Sách" },
+  board: { href: "/canvas", label: "Canvas" },
+  image: { href: "/hinh-anh", label: "Hình ảnh" },
+  note: { href: "/ghi-chu", label: "Ghi chú" },
+};
+
+/** Notes and images are read on the document page. */
+export const itemHref = (type: ItemType, id: string) =>
+  (type === "note" || type === "image" ? "/tai-lieu" : SECTIONS[type].href) + "/" + id;
 
 export function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";

@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ReactFlow, Background, Controls, useEdgesState, useNodesState, addEdge, type Node, type Edge } from "@xyflow/react";
+import { ReactFlow, Background, Controls, useEdgesState, useNodesState, addEdge, type Edge } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { editLibrary, type readItem } from "@/app/actions/library";
+import { toBoard } from "@/lib/board";
+import { boardNodeTypes, type BoardNode } from "./detail/canvas-nodes";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 type Board = NonNullable<NonNullable<Awaited<ReturnType<typeof readItem>>>["board"]>;
-type Idea = Node<{ label: string }>;
 
 export default function Diagram({ board, done }: { board: Board; done: () => void }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState(board.nodes as unknown as Idea[]);
+  const [nodes, setNodes, onNodesChange] = useNodesState(board.nodes as unknown as BoardNode[]);
   const [edges, setEdges, onEdgesChange] = useEdgesState(board.edges as unknown as Edge[]);
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,8 +22,7 @@ export default function Diagram({ board, done }: { board: Board; done: () => voi
     try {
       const result = await editLibrary({
         op: "diagram", id: board.itemId, version: board.updatedAt.toISOString(),
-        nodes: nodes.map(({ id, position, data }) => ({ id, position, data })),
-        edges: edges.map(({ id, source, target }) => ({ id, source, target })),
+        ...toBoard(nodes, edges),
       });
       if (result.ok) done();
       else setError(result.error || "Chưa lưu được.");
@@ -44,7 +44,7 @@ export default function Diagram({ board, done }: { board: Board; done: () => voi
       </form>
       <small>Kéo nút để di chuyển. Kéo từ chấm dưới sang chấm trên để nối hai ý.</small>
       <div className="h-[44dvh] rounded-lg border bg-white text-black">
-        <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+        <ReactFlow nodeTypes={boardNodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           onConnect={(connection) => setEdges((old) => addEdge(connection, old))}
           fitView fitViewOptions={{ maxZoom: 1 }} deleteKeyCode={["Delete", "Backspace"]}>
           <Background /><Controls showInteractive={false} />

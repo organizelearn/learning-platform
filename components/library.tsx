@@ -5,13 +5,19 @@ import { isDemo } from "@/lib/study/access";
 import { getDbUnfiltered } from "@/lib/db";
 import { liveCollections, liveTags } from "@/lib/queries";
 import type { ItemType } from "@/lib/generated/prisma/enums";
+import { percentOf, thumbOf } from "./items/card";
 import { Shelf } from "./shelf";
 
 export type Section = ItemType | "home" | "trash" | "collections";
 
-async function load(section: Section, tag?: string) {
+/** First line of every library page. The demo has no library, everyone else needs the owner's session. */
+export async function requireLibrary() {
   if (isDemo((await headers()).get("host"))) redirect("/hoc");
-  await requireSession();
+  return requireSession();
+}
+
+async function load(section: Section, tag?: string) {
+  await requireLibrary();
   const db = getDbUnfiltered();
   const [rows, collections] = await Promise.all([
     db.item.findMany({
@@ -26,6 +32,7 @@ async function load(section: Section, tag?: string) {
       select: {
         id: true, title: true, type: true, favorite: true, size: true, url: true,
         progressCurrent: true, progressTotal: true, updatedAt: true, enrichStatus: true,
+        storageKey: true, thumbnailUrl: true,
         tags: liveTags, collections: liveCollections,
         _count: { select: { notes: { where: { deletedAt: null } } } },
       },
@@ -36,8 +43,10 @@ async function load(section: Section, tag?: string) {
   ]);
   return {
     collections,
-    items: rows.map(({ tags, collections, ...item }) => ({
+    items: rows.map(({ tags, collections, storageKey, ...item }) => ({
       ...item,
+      thumb: thumbOf({ ...item, storageKey }),
+      percent: percentOf(item),
       tags: tags.map((t) => t.tag.name),
       groups: collections.map((c) => c.collectionId),
     })),
