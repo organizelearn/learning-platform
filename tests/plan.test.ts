@@ -204,11 +204,12 @@ test("Từ chối dữ liệu lộ trình sai dạng", () => {
   ])
     assert.equal(planInput.safeParse(bad).success, false);
 });
-test("Kho thật có 23 mẫu, mọi bài trong mẫu tồn tại, lab được nêu tên", () => {
+test("Kho thật có đủ 23 mẫu ngoại ngữ, mọi bài trong mẫu tồn tại, lab được nêu tên", () => {
   const root = resolve(process.env.STUDY_CONTENT_ROOT || "../kowledge-base");
   const { entries, paths = [] } = compile(root, true);
   const known = new Set(entries.map((e) => e.lesson.item.id));
-  assert.equal(paths.filter((p) => p.track !== "FIFO").length, 23);
+  // Knowledge paths come and go with the subjects, so only the language levels are counted.
+  assert.equal(paths.filter((p) => ["TOEIC", "IELTS", "HSK"].includes(p.track)).length, 23);
   for (const p of paths) assert.ok(p.topics.every((id) => known.has(id)), p.id);
   const fifo = paths.find((p) => p.track === "FIFO")!;
   assert.deepEqual(fifo.topics, ["topic-queue"]);
