@@ -1,3 +1,5 @@
+import { connect } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -54,6 +56,50 @@ after(async () => {
   rmSync(work, { recursive: true, force: true });
   // The in-memory servers keep listening.
   setImmediate(() => process.exit());
+});
+
+// The app reads with several connections at once, and a busy machine splits a statement in two packets.
+test("DB thử · Lệnh bị cắt thành hai gói không lẫn với lệnh của kết nối khác", async () => {
+  const url = await startDatabase();
+  const other = createClient(url);
+  clients.push(other);
+  await other.$queryRaw`SELECT 1`;
+  const message = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(5);
+    head.write(type);
+    head.writeInt32BE(body.length + 4, 1);
+    return Buffer.concat([head, body]);
+  };
+  const socket = connect(Number(new URL(url).port), "127.0.0.1");
+  let reply = "";
+  socket.on("data", (d) => (reply += d.toString("latin1")));
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 200 && !done(); i++) await sleep(25);
+    assert.ok(done(), reply);
+  };
+  const who = Buffer.from("user\0postgres\0database\0postgres\0\0");
+  const start = Buffer.alloc(8);
+  start.writeInt32BE(who.length + 8, 0);
+  start.writeInt32BE(196608, 4);
+  socket.write(Buffer.concat([start, who]));
+  await until(() => reply.endsWith("I"));
+  reply = "";
+  socket.write(message("P", Buffer.from("\0SELECT $1::text\0\0\0")));
+  await until(() => reply.startsWith("1"));
+  const second = other.$queryRaw<{ a: string; b: string }[]>`SELECT ${"b"}::text AS a, ${"c"}::text AS b`;
+  second.catch(() => undefined);
+  await sleep(200);
+  socket.write(
+    Buffer.concat([
+      message("B", Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 97, 0, 0])),
+      message("E", Buffer.alloc(5)),
+      message("S", Buffer.alloc(0)),
+    ]),
+  );
+  await until(() => reply.endsWith("I"));
+  socket.destroy();
+  assert.doesNotMatch(reply, /08P01/);
+  assert.deepEqual(await second, [{ a: "b", b: "c" }]);
 });
 
 /* TC-05 */
