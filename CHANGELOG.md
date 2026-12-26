@@ -6,7 +6,7 @@
 - Ứng dụng Windows báo trạng thái máy chủ: đang kết nối, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Đã thử lượt học offline còn nguyên sau khi đóng hẳn ứng dụng và không bị trùng khi gửi lại.
 - `npm run desktop:pack` tự tải đúng bản Electron có kiểm mã và luôn tạo ZIP hợp lệ, kể cả khi chạy từ Git Bash.
 - PWA có biểu tượng cho điện thoại. Máy chưa tin cậy không còn tạo kho IndexedDB rỗng.
-- Thêm CI cho web và bản Windows, đã chạy trên GitHub. Đã sửa lỗi ngẫu nhiên ở TC-12 do cơ sở dữ liệu thử, xem [biên bản](docs/engineering/first-release.md). `npm test` chạy được trên bản checkout mới.
+- Thêm CI cho web và bản Windows, đã chạy trên GitHub. Đã sửa lỗi báo "Cần nối mạng" khi mở khóa máy tin cậy trước lúc trang tải xong, và lỗi ngẫu nhiên ở TC-12 do cơ sở dữ liệu thử, xem [biên bản](docs/engineering/first-release.md). `npm test` chạy được trên bản checkout mới.
 - Mã LearnAndType đã gỡ khỏi `main`, giữ ở tag `archive/learn-and-type-ref`, xem [cách lấy lại](docs/architecture/legacy-desktop.md#lấy-lại-mã-cũ).
 - Duyệt ADR-002 và ADR-003. ADR-001 chờ chọn nhà cung cấp.
 

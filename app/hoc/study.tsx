@@ -316,6 +316,15 @@ export default function Study({ demo }: { demo: boolean }) {
       }),
     [demo],
   );
+  // Not loaded yet is not the same as no network: ask, and only then use the offline rule.
+  async function currentOwner() {
+    if (getDevice().offline) return undefined;
+    if (data) return data.owner;
+    return Promise.race([
+      request<Dashboard>().then((d) => d.owner, () => undefined),
+      new Promise<undefined>((done) => setTimeout(() => done(undefined), 5000)),
+    ]);
+  }
   const trusted = device.status === "open";
   // The Windows helper opens /hoc#tra=term. The part after # never leaves this machine.
   useEffect(() => {
@@ -630,7 +639,7 @@ export default function Study({ demo }: { demo: boolean }) {
         {locked ? (
           <LockScreen
             device={device}
-            owner={device.offline ? undefined : data?.owner}
+            owner={currentOwner}
             opened={() => void refresh()}
             removed={() => void (demo ? refresh() : leave())}
           />

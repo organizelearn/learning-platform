@@ -73,7 +73,7 @@ export function LockScreen({
 }: {
   device: DeviceState;
   // The signed-in owner, unknown without a network.
-  owner?: string;
+  owner: () => Promise<string | undefined>;
   opened: () => void;
   removed: () => void;
 }) {
@@ -88,7 +88,7 @@ export function LockScreen({
           e.preventDefault();
           const code = String(new FormData(e.currentTarget).get("code"));
           void run(async () => {
-            await unlock(code, owner);
+            await unlock(code, await owner());
             opened();
           });
         }}

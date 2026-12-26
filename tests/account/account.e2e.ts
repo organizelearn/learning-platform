@@ -202,6 +202,14 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
   await expect(page).toHaveURL(/dang-nhap/);
   expect((await read(second)).events).toHaveLength(2);
   await second.context().close();
+  // The first read is slow, so the code is typed before the page knows whose session this is.
+  let slow = true;
+  await context.route("**/api/study", async (route) => {
+    if (route.request().method() !== "GET" || !slow) return route.fallback();
+    slow = false;
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.fallback();
+  });
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Gói học đang khóa" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Thiết bị, 1 lượt chưa gửi" })).toBeVisible();
