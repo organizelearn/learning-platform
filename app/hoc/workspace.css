@@ -1,0 +1,160 @@
+.sh {
+  --edge: color-mix(in srgb, var(--primary) 9%, var(--border));
+  --panel-shadow: 0 2px 4px #132f2910, 0 10px 24px #132f2903;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 55%, var(--background)), transparent 470px), var(--background);
+}
+.sh main, .sh-bar > div { width: min(1140px, 92%); }
+.sh main { padding-top: 28px; }
+.sh h1, .sh h2, .sh-brand, .sh-course strong { letter-spacing: -0.025em; }
+.sh-bar > div { height: 70px; }
+.sh-bar aside { gap: 10px; }
+.sh-bar nav button { font-weight: 500; }
+.sh button { transition: background-color .16s, color .16s, box-shadow .16s; }
+.sh-search:hover, .sh-install:hover, .sh-device:hover { background: var(--accent); }
+.sh-overview, .sh-day-actions:has(.sh-agenda):has(.sh-drills button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 31%);
+  gap: 18px;
+}
+.sh-overview .sh-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-direction: column;
+  padding: 32px;
+  background: #0b534b;
+  box-shadow: var(--panel-shadow);
+}
+.sh-overview .sh-hero:before {
+  mask-image: linear-gradient(90deg, transparent 10%, black 78%);
+  background-position: right bottom;
+  background-size: auto 100%;
+}
+.sh-overview .sh-hero h2 { font-size: clamp(30px, 3.1vw, 42px); max-width: 67%; overflow-wrap: anywhere; text-wrap: balance; }
+.sh-overview .sh-hero p { max-width: 75%; }
+.sh-weekly, .sh-find, .sh-day-actions .sh-drills:not(:empty) {
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--panel-shadow);
+}
+.sh-weekly { display: grid; align-content: space-between; gap: 10px; padding: 21px 24px; }
+.sh-weekly > div, .sh-weekly ol, .sh-week-total span, .sh-theme, .sh-reader-tools, .sh-reader-tools > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sh-weekly h2 { font-size: 21px; }
+.sh-weekly p { color: var(--muted-foreground); }
+.sh-weekly b { font: 700 30px var(--font-bricolage); color: var(--primary); }
+.sh-weekly li { font-size: 12px; color: var(--muted-foreground); text-align: center; }
+.sh-weekly li span {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sh-weekly [aria-current] span { outline: 1.5px solid var(--primary); outline-offset: 2px; }
+.sh-weekly span[data-active=true] { background: var(--primary); color: var(--primary-foreground); }
+.sh-week-total { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 7px; font-size: 13px; }
+.sh-week-total svg { color: var(--primary); }
+.sh-day-actions:not(:has(button)) { display: none; }
+.sh-day-actions { margin-top: 18px; }
+.sh-day-actions .sh-agenda { margin: 0; padding: 20px 24px; }
+.sh-agenda p { margin: 6px 0; color: var(--muted-foreground); }
+.sh-agenda p .sh-link { display: inline-flex; margin-left: 5px; }
+.sh-agenda summary { font-weight: 500; }
+.sh-agenda .sh-start:empty, .sh-drills:empty { display: none; }
+.sh-day-actions .sh-drills:not(:empty) { padding: 0 20px; column-gap: 16px; }
+.sh-day-actions .sh-drills .sh-due { border: 0; padding: 17px 0; background: transparent; margin: 0; border-radius: 0; }
+.sh-agenda + .sh-drills { grid-template-columns: 1fr; }
+.sh-agenda + .sh-drills .sh-due + .sh-due { border-top: 1px solid var(--border); }
+.sh-drills .sh-due > svg:first-child { width: 42px; height: 42px; padding: 10px; border-radius: 12px; background: var(--accent); flex: none; }
+.sh-drills .sh-due > svg:last-child { transition: transform .18s; }
+.sh-drills .sh-due:hover > svg:last-child { transform: translateX(4px); }
+.sh-drills .sh-due:hover strong { text-decoration: underline; }
+.sh-drills strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.sh .sh-course { box-shadow: var(--panel-shadow); padding: 18px; }
+.sh-course > div { gap: 10px; }
+.sh-course[data-track="IELTS"] { --primary: #7560cf; }
+.sh-course[data-track="HSK"] { --primary: #c36636; }
+.sh-course[data-track="Kiến thức"] { --primary: #3874ab; }
+.sh-icon.knowledge { background: #e1effa; color: #255e94; }
+.sh .sh-find { padding: 20px; }
+.sh-query { display: flex; align-items: center; position: relative; }
+.sh-query svg { position: absolute; left: 16px; color: var(--muted-foreground); }
+.sh-query input { padding-left: 46px; background: var(--background); }
+.sh-query input:focus-visible { outline-width: 2px; outline-offset: 0; }
+.sh-find .sh-filters { margin: 14px 0 0; }
+.sh .sh-tracks button { padding: 8px 15px; }
+.sh .sh-tracks button[aria-pressed=true] { color: var(--primary-foreground); background: var(--primary); }
+.sh-find .sh-selectors { padding-top: 14px; border-top: 1px solid var(--border); }
+.sh-find .sh-selectors select { margin: 0; max-width: min(250px, 100%); padding: 9px 12px; font-size: 13px; }
+.sh-find .sh-link { margin-left: auto; }
+.sh main > .sh-import { margin: 16px 2px; }
+.sh .sh-reader-tools { margin-bottom: 16px; gap: 10px; }
+.sh-reader-tools > div { margin-left: auto; gap: 0; }
+.sh-reader-tools > div, .sh-reader-tools > button:last-child { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
+.sh .sh-reader-tools button { justify-content: center; min-height: 38px; padding: 8px 10px; font-size: 13px; border-radius: 9px; }
+.sh-reader-tools button:hover { background: var(--accent); }
+.sh-reader-tools .sh-back { padding-left: 0; }
+.sh .sh-reader .sh-reading { font-size: var(--reader-size); line-height: 1.83; }
+.sh-reader .sh-reading table, .sh-reader .sh-reading pre { font-size: .88em; }
+.sh-reader .sh-reading h2 { font-size: 1.35em; color: var(--accent-foreground); }
+.sh-reader .sh-reading h3 { font-size: 1.13em; }
+.sh-reader .sh-reading h1 { text-wrap: balance; margin-bottom: 17px; }
+.sh-reader .sh-reading li { margin: .35em 0; }
+.sh-reader.is-focused { max-width: 790px; margin: auto; }
+.sh-reader.is-focused .sh-columns { grid-template-columns: minmax(0, 1fr); }
+.sh-reader.is-focused .sh-practice { position: static; }
+.sh-reader.is-focused .sh-reader-tools { position: sticky; top: 0; padding: 10px; border-radius: 14px; background: var(--background); z-index: 2; }
+.sh-theme { justify-content: flex-end; margin-bottom: 14px; gap: 14px; }
+.sh .sh-theme button { justify-content: center; width: 36px; height: 36px; }
+@media (min-width: 761px) and (max-width: 1060px) {
+  .sh-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-overview .sh-hero:before { mask-image: linear-gradient(90deg, transparent 15%, black 116%); }
+  .sh-overview .sh-hero h2, .sh-overview .sh-hero p { max-width: 90%; }
+}
+@media (max-width: 900px) {
+  .sh-overview, .sh-day-actions:has(.sh-agenda):has(.sh-drills button) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sh-weekly { gap: 6px; padding: 17px 21px; }
+  .sh-weekly p { font-size: 13px; }
+  .sh-weekly b { font-size: 22px; }
+  .sh-week-total { padding-top: 10px; }
+}
+@media (max-width: 760px) {
+  .sh main { padding-top: 20px; }
+  .sh-bar > div { height: 60px; }
+  .sh-bar nav { gap: 0; }
+  .sh-bar nav button { font-size: 11px; }
+  .sh-overview .sh-hero { padding: 22px; }
+  .sh-overview .sh-hero:before { mask-image: linear-gradient(90deg, transparent 8%, #0004 63%, #0009); }
+  .sh-overview .sh-hero p, .sh-overview .sh-hero h2 { max-width: 90%; }
+  .sh-overview .sh-hero h2 { font-size: 28px; }
+  .sh-day-actions { margin-top: 14px; }
+  .sh-day-actions .sh-agenda, .sh .sh-course { padding: 16px; }
+  .sh-agendahead label { flex: none; }
+  .sh-agendahead .sh-input { width: 65px; }
+  .sh .sh-find { padding: 14px; }
+  .sh-find .sh-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-selectors .sh-link { grid-column: 1 / -1; }
+  .sh-find .sh-selectors select { font-size: 12px; padding: 10px 5px; }
+  .sh-query input { font-size: 14px; padding-left: 36px; }
+  .sh-query svg { left: 10px; }
+  .sh-find .sh-tracks { gap: 4px; }
+  .sh .sh-find .sh-tracks button { padding: 8px 10px; }
+  .sh .sh-reader-tools { gap: 4px; }
+  .sh-reader-tools > button:last-child span { display: none; }
+  .sh .sh-reader-tools button { padding: 7px; }
+  .sh .sh-course > div:first-child > span:nth-child(2) { padding-right: 48px; }
+  .sh-weekly li span { width: 29px; height: 29px; }
+  .sh-row .sh-time { display: block; white-space: nowrap; }
+  .sh .sh-row > svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh button, .sh-drills .sh-due > svg:last-child { transition: none; }
+}

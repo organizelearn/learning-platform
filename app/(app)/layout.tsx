@@ -1,9 +1,14 @@
 import { requireSession } from "@/lib/auth-guard";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/study/access";
 import { getDb } from "@/lib/db";
 import { Sidebar } from "@/components/shell/sidebar";
 import { BottomNav } from "@/components/shell/bottom-nav";
+import { QuickAdd } from "@/components/quick-add";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  if (isDemo((await headers()).get("host"))) redirect("/hoc");
   await requireSession();
 
   const tags = await getDb().tag.findMany({
@@ -27,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Bottom padding clears the mobile tab bar. */}
       <main className="min-w-0 flex-1 pb-[76px] md:pb-0">{children}</main>
 
-      <BottomNav />
+      <BottomNav addButton={<QuickAdd compact />} />
     </div>
   );
 }

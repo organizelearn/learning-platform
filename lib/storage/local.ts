@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, rm, stat } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type { StorageDriver, UploadTarget } from "./index";
@@ -36,15 +36,18 @@ export function verifyUploadToken(token: string) {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
 
   const [key, contentType, exp] = payload.split("\n");
-  if (!key || Number(exp) < Date.now()) return null;
+  if (!key || !Number.isFinite(Number(exp)) || Number(exp) <= Date.now()) return null;
 
   return { key, contentType };
 }
 
 /** Guards against `..` traversal in a key before it ever touches the filesystem. */
 export function resolveLocalPath(key: string) {
-  const full = path.resolve(ROOT, key);
-  if (full !== ROOT && !full.startsWith(ROOT + path.sep)) {
+  const subdir = process.env.STUDY_TEST_FILES ?? "";
+  if (subdir && !/^trial-[a-f0-9]{24}$/.test(subdir)) throw Error("Sai thư mục thử.");
+  const base = path.join(ROOT, subdir);
+  const full = path.join(ROOT, subdir, key);
+  if (!full.startsWith(base + path.sep)) {
     throw new Error("Đường dẫn tệp không hợp lệ");
   }
   return full;
@@ -73,6 +76,11 @@ export const localDriver: StorageDriver = {
     const s = await stat(full);
     if (!s.isFile()) return null;
     return Readable.toWeb(createReadStream(full)) as ReadableStream;
+  },
+
+  async write(key, data) {
+    await ensureLocalDir(key);
+    await writeFile(resolveLocalPath(key), data, { flag: "wx" });
   },
 
   async delete(key) {

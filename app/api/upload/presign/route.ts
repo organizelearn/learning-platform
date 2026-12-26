@@ -2,6 +2,8 @@ import { z } from "zod";
 import { requireSessionOr401 } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
 import { storage } from "@/lib/storage";
+import { StudyError } from "@/lib/study/logic";
+import { requireRoom } from "@/lib/study/usage";
 
 const schema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(50),
@@ -39,6 +41,13 @@ export async function POST(request: Request) {
     where: { id: { in: parsed.data.ids }, storageKey: { not: null } },
     select: { id: true, storageKey: true, mime: true, size: true },
   });
+
+  try {
+    await requireRoom({ demo: false, owner: session.user.id }, "files");
+  } catch (e) {
+    if (!(e instanceof StudyError)) throw e;
+    return Response.json({ error: e.message }, { status: e.status });
+  }
 
   const store = storage();
   const targets = await Promise.all(

@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "LearnAndType-main/**",
+    "test-results/**",
+    ".storage/**",
+    "playwright-report/**",
   ]),
 ]);
 

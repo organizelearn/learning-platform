@@ -26,6 +26,11 @@ async function main() {
 
   const db = getDbUnfiltered();
   const existing = await db.user.findUnique({ where: { email } });
+  const count = await db.user.count();
+  const owner = process.env.STUDY_OWNER_ID?.trim();
+  if (count > 1 || (count === 1 && (!existing || existing.id !== owner)) || (!count && owner)) {
+    throw new Error("Kiểm tra lại chủ tài khoản trước khi seed. Không thay đổi dữ liệu.");
+  }
 
   if (existing) {
     const ctx = await auth.$context;
@@ -51,7 +56,7 @@ async function main() {
     password: await ctx.password.hash(password),
   });
 
-  console.log(`Đã tạo tài khoản ${email}. Đăng nhập tại /dang-nhap`);
+  console.log(`Đã tạo tài khoản. Đặt STUDY_OWNER_ID thành ${user.id} trước khi đăng nhập.`);
 }
 
 main()

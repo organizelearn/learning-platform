@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'"
+    />
+    <title>Study Hub</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Study Hub</h1>
+      <p>Học và quản lý tài liệu trên Windows</p>
+      <button id="study">Vào học</button>
+      <button id="library">Thư viện</button>
+    </header>
+    <p id="message" role="alert"></p>
+    <form id="lookup">
+      <h2>Tra nhanh</h2>
+      <label for="term">Từ hoặc cụm cần tra</label>
+      <input id="term" maxlength="120" autocomplete="off" />
+      <p>Xem lại trước khi mở. Từ chỉ được lưu khi bạn thêm trong Study Hub.</p>
+      <button>Mở trong Study Hub</button>
+      <button type="button" id="paste">Lấy cụm đã sao chép</button>
+    </form>
+    <form id="settings">
+      <h2>Tích hợp Windows</h2>
+      <p>Mọi mục tắt sẵn. Bật từng mục khi bạn cần.</p>
+      <label><input type="checkbox" name="lookup" /> Phím gọi tra nhanh từ ứng dụng khác</label>
+      <label>Tổ hợp phím <input name="shortcut" /></label>
+      <label><input type="checkbox" name="tray" /> Ở lại khay khi đóng cửa sổ</label>
+      <label><input type="checkbox" name="atLogin" /> Mở cùng Windows</label>
+      <label><input type="checkbox" name="remind" /> Nhắc học khi tiện ích đang chạy</label>
+      <label>Giờ nhắc <input type="time" name="remindAt" /></label>
+      <label>Địa chỉ Study Hub <input name="address" type="url" /></label>
+    </form>
+    <script src="page.js"></script>
+  </body>
+</html>

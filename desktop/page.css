@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light dark;
+  font: 15px/1.5 "Segoe UI", sans-serif;
+}
+body {
+  margin: 0;
+  padding: 22px;
+}
+header {
+  padding: 22px;
+  border-radius: 16px;
+  background: #0b534b;
+  color: #fff;
+  margin-bottom: 18px;
+}
+header h1 {
+  font-size: 28px;
+  line-height: 1.1;
+}
+header button {
+  margin-top: 6px;
+  color: #0b534b;
+  background: white;
+  font-weight: 600;
+}
+header button + button {
+  background: transparent;
+  color: white;
+  border-color: #ffffff66;
+}
+button {
+  cursor: pointer;
+}
+#message:not(:empty) {
+  border-left: 3px solid #0e6b56;
+  padding: 6px 10px;
+}
+h1,
+h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+form {
+  margin-bottom: 26px;
+}
+label {
+  display: block;
+  margin: 10px 0;
+}
+input:not([type="checkbox"]) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 11px;
+  font: inherit;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+}
+button {
+  padding: 9px 15px;
+  font: inherit;
+  border: 1px solid #0e6b56;
+  border-radius: 8px;
+}
+form button:first-of-type {
+  background: #0e6b56;
+  color: #fff;
+}
+:focus-visible {
+  outline: 3px solid #0e6b56;
+  outline-offset: 2px;
+}
+p {
+  margin: 8px 0;
+}

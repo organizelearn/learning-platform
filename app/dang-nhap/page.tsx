@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getSession } from "@/lib/auth-guard";
 import { SignInForm } from "./sign-in-form";
 
@@ -24,6 +25,7 @@ export default async function SignInPage() {
         </div>
 
         <SignInForm />
+        <Link className="mt-6 block text-center text-sm text-primary" href="/gioi-thieu">Tìm hiểu Study Hub</Link>
       </div>
     </main>
   );

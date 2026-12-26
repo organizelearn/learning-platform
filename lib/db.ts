@@ -25,8 +25,9 @@ const FILTERED_READS = new Set([
   "groupBy",
 ]);
 
-function createClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+/** A client of its own, for restoring into another database. */
+export function createClient(connectionString = process.env.DATABASE_URL!) {
+  const adapter = new PrismaPg({ connectionString });
   return new PrismaClient({ adapter });
 }
 

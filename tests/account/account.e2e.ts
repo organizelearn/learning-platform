@@ -1,0 +1,441 @@
+import { randomUUID } from "node:crypto";
+import { _electron, test, expect, type Page } from "@playwright/test";
+import path from "node:path";
+import { OTHER, OWNER, PASSWORD } from "./people";
+
+const CODE = "ma-mo-may-nay";
+async function signIn(page: Page, email = OWNER.email, password = PASSWORD) {
+  await page.goto("/dang-nhap");
+  await page.getByLabel(/email/i).fill(email);
+  await page.getByLabel(/mật khẩu/i).fill(password);
+  await page.locator("button[type=submit]").click();
+}
+const ready = (page: Page) =>
+  expect(page.getByText("Study Hub · Kho cá nhân")).toBeVisible();
+const read = async (page: Page) => (await page.request.get("/api/study")).json();
+
+test("TC-02 · Không phiên hoặc sai chủ thì không đọc, ghi được gì", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const headers = { Origin: baseURL! };
+  const paths = ["", "?topic=topic-queue", "?review=1", "?plan", "?notebook=1", "?copy=1", "?sheet=topic-queue"];
+  const denied = async (r: typeof request) => {
+    for (const p of paths) {
+      const res = await r.get("/api/study" + p);
+      expect(res.status(), p).toBe(401);
+      expect(res.headers()["cache-control"]).toContain("no-store");
+    }
+    for (const p of ["/api/study", "/api/study?plan", "/api/study?exam", "/api/study?my", "/api/study?draft=1", "/api/upload/presign"])
+      expect((await r.post(p, { headers, data: {} })).status(), p).toBe(401);
+  };
+  await denied(request);
+  await signIn(page, OTHER.email);
+  await expect(page.getByText(/không được cấp quyền/)).toBeVisible();
+  await denied(page.request);
+  await page.goto("/hoc");
+  await expect(page).toHaveURL(/dang-nhap/);
+});
+
+test("TC-02 · Thu hồi phiên từ máy khác, đăng xuất rồi Back không thấy bài", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page);
+  await ready(page);
+  const cookie = (await page.context().cookies()).find((c) => /session_token/.test(c.name))!;
+  expect(cookie.httpOnly && cookie.secure).toBe(true);
+  // Until this machine is trusted, the session ends with the browser.
+  expect(cookie.expires).toBe(-1);
+  const other = await (await browser.newContext({ baseURL })).newPage();
+  await signIn(other);
+  await ready(other);
+  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await expect(page.getByText("Máy này", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Thu hồi" }).first().click();
+  await expect.poll(async () => (await other.request.get("/api/study")).status()).toBe(401);
+  await other.context().close();
+  expect((await page.request.get("/api/study")).status()).toBe(200);
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/dang-nhap/);
+  await page.goBack();
+  await expect(page).toHaveURL(/dang-nhap/);
+  await expect(page.locator(".sh-list")).toHaveCount(0);
+  expect((await page.request.get("/api/study")).status()).toBe(401);
+});
+
+test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một lần, phiên bị thu hồi thì khóa", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page);
+  await ready(page);
+  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await page.getByLabel("Mã mở mới").fill(CODE);
+  await page.getByLabel("Nhập lại mã mở").fill(CODE);
+  await page.getByLabel("Mật khẩu đăng nhập").fill("sai-mat-khau-nay");
+  await page.getByRole("button", { name: "Tin cậy máy này" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Mật khẩu không đúng" })).toBeVisible();
+  await page.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
+  await page.getByRole("button", { name: "Tin cậy máy này" }).click();
+  await expect(page.getByText("Máy tin cậy")).toBeVisible();
+  const cookie = (await context.cookies()).find((c) => /session_token/.test(c.name))!;
+  expect(cookie.expires).toBeGreaterThan(Date.now() / 1000 + 86400 * 20);
+
+  const { items } = await read(page);
+  const [a, b] = items
+    .filter((i: { track: string }) => i.track === "TOEIC")
+    .map((i: { id: string }) => i.id);
+  const goal = randomUUID();
+  const step = (topicId: string) => ({ topicId, goalIds: [goal], minutes: 30, locked: false });
+  const save = (baseVersion: number, steps: unknown[]) =>
+    page.request.post("/api/study?plan", {
+      headers: { Origin: baseURL! },
+      data: {
+        op: "save",
+        id: randomUUID(),
+        baseVersion,
+        unlocked: [],
+        plan: {
+          goals: [{ id: goal, name: "TOEIC", type: "language", priority: 3 }],
+          steps,
+          budget: Array(7).fill(90),
+        },
+      },
+    });
+  expect((await save(0, [step(a)])).status()).toBe(200);
+  await page.reload();
+  const unlock = async (code = CODE) => {
+    await page.getByLabel("Mã mở của máy này").fill(code);
+    await page.getByRole("button", { name: "Mở khóa" }).click();
+  };
+  await unlock();
+  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await page.getByLabel("Phần muốn tải").selectOption("plan");
+  await page.getByRole("button", { name: "Tải về máy" }).click();
+  await expect(page.getByText("Đã sẵn sàng dùng khi mất mạng, 1 bài.")).toBeVisible();
+
+  await context.setOffline(true);
+  await page.goto("/hoc");
+  await expect(page.getByRole("heading", { name: "Gói học đang khóa" })).toBeVisible();
+  await unlock("sai-ma-mo");
+  await expect(page.getByRole("alert").filter({ hasText: "Mã mở không đúng" })).toBeVisible();
+  await unlock();
+  await expect(page.getByText(/Đang mất mạng/)).toBeVisible();
+  await page.getByRole("button", { name: "Vào bài học" }).click();
+  await page.getByRole("button", { name: "Xác nhận đã học" }).click();
+  await page.locator(".sh-option").first().click();
+  await page.getByRole("button", { name: "Nộp đáp án" }).click();
+  await expect(page.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
+  await expect(page.getByText("2 lượt chờ gửi.")).toBeVisible();
+  await page.getByRole("button", { name: "Lộ trình", exact: true }).click();
+  await page.getByLabel("Thứ hai").fill("45");
+  await page.screenshot({ path: "test-results/offline.png", fullPage: true });
+
+  // Meanwhile the other machine saves version 2.
+  const api = await browser.newContext({ baseURL, storageState: await context.storageState() });
+  const cloud = await api.request.post("/api/study?plan", {
+    headers: { Origin: baseURL! },
+    data: {
+      op: "save", id: randomUUID(), baseVersion: 1, unlocked: [],
+      plan: {
+        goals: [{ id: goal, name: "TOEIC", type: "language", priority: 3 }],
+        steps: [step(a), step(b)], budget: Array(7).fill(90),
+      },
+    },
+  });
+  expect(cloud.status()).toBe(200);
+
+  // Closed while offline, opened when back online. The first response is lost.
+  await page.goto("/hoc");
+  let lost = 0;
+  await context.route("**/api/study", async (route) => {
+    if (route.request().method() !== "POST" || lost++) return route.continue();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await context.setOffline(false);
+  await unlock();
+  await expect.poll(async () => (await read(page)).events.length, { timeout: 20000 }).toBe(2);
+  await expect(page.getByText(/lượt chờ gửi/)).toHaveCount(0);
+  // One answer was sent twice and still recorded once.
+  expect(lost).toBe(3);
+  const { events } = await read(page);
+  expect(events.map((e: { kind: string }) => e.kind).sort()).toEqual(["complete", "quiz"]);
+  const attempt = events.find((e: { kind: string }) => e.kind === "quiz");
+  expect(typeof attempt.correct).toBe("boolean");
+  expect(attempt.receivedAt > attempt.at).toBe(true);
+
+  // Both plans are still there. Merging creates version 3.
+  await page.getByRole("button", { name: "Lộ trình", exact: true }).click();
+  await expect(page.getByText(/đã có bản 2 từ nơi khác/)).toBeVisible();
+  await expect(page.getByText("Chỉ bản 2 sửa")).toBeVisible();
+  await page.screenshot({ path: "test-results/merge.png", fullPage: true });
+  expect((await read(page)).plan.version).toBe(2);
+  await page.getByRole("button", { name: "Ghép mục đã chọn" }).click();
+  await page.getByRole("button", { name: "Xác nhận lưu" }).click();
+  await expect.poll(async () => (await read(page)).plan.version).toBe(3);
+  const { plan: merged } = (await read(page)).plan;
+  expect(merged.budget[0]).toBe(45);
+  expect(merged.steps).toHaveLength(2);
+
+  // Revoked elsewhere while an answer waits: locked, not sent, still there after signing in.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await page.locator(".sh-row").filter({ hasText: "Đã học" }).first().click();
+  await page.locator(".sh-option").first().click();
+  await page.getByRole("button", { name: "Nộp đáp án" }).click();
+  await expect(page.getByText("1 lượt chờ gửi.")).toBeVisible();
+  const second = await (await browser.newContext({ baseURL })).newPage();
+  await signIn(second);
+  await ready(second);
+  await second.getByRole("button", { name: /^Thiết bị/ }).click();
+  await second.getByRole("button", { name: "Thu hồi" }).first().click();
+  await expect(second.getByRole("button", { name: "Thu hồi" })).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(page).toHaveURL(/dang-nhap/);
+  expect((await read(second)).events).toHaveLength(2);
+  await second.context().close();
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Gói học đang khóa" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thiết bị, 1 lượt chưa gửi" })).toBeVisible();
+  await unlock();
+  await expect.poll(async () => (await read(page)).events.length).toBe(3);
+  await api.close();
+});
+
+test("TC-04, TC-23 · Khóa ghi trên máy chủ thật: từ chối, giữ dữ liệu, chỉ mở khi chủ bấm", async ({ page, baseURL }) => {
+  await signIn(page);
+  await ready(page);
+  const post = (path: string, data: object) =>
+    page.request.post("/api/study" + path, { headers: { Origin: baseURL! }, data });
+  const word = (term: string) => ({
+    op: "words",
+    id: randomUUID(),
+    rows: [{ key: randomUUID(), value: { lang: "en", term, meaning: "nghĩa của " + term } }],
+  });
+  expect((await post("?my", word("bank"))).status()).toBe(200);
+  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await expect(page.getByText(/trên 512 MB/)).toBeVisible();
+  await page.getByRole("button", { name: "Khóa ghi" }).first().click();
+  await expect(page.getByText(/Đang khóa ghi/)).toBeVisible();
+  const refused = word("river");
+  expect((await post("?my", refused)).status()).toBe(423);
+  // Reading and taking a copy still work.
+  const copy = await (await page.request.get("/api/study?copy=1")).json();
+  expect(copy.manifest.demo).toBe(false);
+  expect(JSON.stringify(copy)).not.toContain(OWNER.email);
+  expect((await read(page)).words).toHaveLength(1);
+  await page.screenshot({ path: "test-results/usage.png", fullPage: true });
+  await page.getByRole("button", { name: "Đo lại và mở" }).click();
+  await expect(page.getByText(/Đang khóa ghi/)).toHaveCount(0);
+  expect((await post("?my", refused)).status()).toBe(200);
+  expect((await read(page)).words).toHaveLength(2);
+});
+
+test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lượt offline", async ({ page, context }) => {
+  await signIn(page);
+  await ready(page);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+  const bank = page.getByRole("group", { name: "Từ cho sẵn" });
+  const pick = (word: string) =>
+    bank.getByRole("button", { name: word, exact: true, disabled: false }).first().click();
+  const learn = async (query: string) => {
+    await button("Kho bài học").click();
+    await page.getByRole("searchbox").fill(query);
+    await page.locator(".sh-list .sh-row").first().click();
+    await button("Xác nhận đã học").click();
+    await button("Xếp câu").click();
+    await expect(bank).toBeVisible();
+    await expect(page.locator(".sh-reading")).toHaveCount(0);
+  };
+  await learn("family life");
+  await expect(button("Kiểm tra câu")).toBeDisabled();
+  await pick("meals");
+  await button("Bỏ meals").click();
+  await button("Gợi ý").click();
+  await expect(button("Bỏ Shared")).toBeVisible();
+  for (const word of "meals are part of our family life".split(" ")) await pick(word);
+  await button("Kiểm tra câu").click();
+  await expect(page.getByText("Đúng thứ tự")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await page.getByRole("button", { name: /^Xếp câu/ }).click();
+  await expect(page.getByText("Academic · Câu 1")).toBeVisible();
+  await page.screenshot({ path: "test-results/order.png" });
+  await page.setViewportSize({ width: 360, height: 790 });
+  await button("Thiết bị").click();
+  await page.getByLabel("Mã mở mới").fill(CODE);
+  await page.getByLabel("Nhập lại mã mở").fill(CODE);
+  await page.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
+  await button("Tin cậy máy này").click();
+  await page.getByLabel("Phần muốn tải").selectOption("HSK 1");
+  await button("Tải về máy").click();
+  await expect(page.getByText(/Đã sẵn sàng dùng khi mất mạng/)).toBeVisible();
+  await learn("ni hao");
+  await page.screenshot({ path: "test-results/order-mobile.png", fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await context.setOffline(true);
+  await pick("好");
+  await pick("你");
+  await button("Kiểm tra câu").click();
+  await expect(page.getByText(/Kết quả tạm tính/)).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText(/Kết quả tạm tính/)).toHaveCount(0);
+  await expect(page.getByText("Khớp 0% vị trí")).toBeVisible();
+  await button("Làm lại câu này").click();
+  await pick("你");
+  await pick("好");
+  await button("Kiểm tra câu").click();
+  await expect(page.getByText("Đúng thứ tự")).toBeVisible();
+  const { events } = await read(page);
+  const rows = events.filter((e: { passage?: { task: string } }) => e.passage?.task === "order");
+  expect(rows).toHaveLength(3);
+  expect(rows.map((e: { accuracy: number }) => e.accuracy)).toEqual([100, 0, 100]);
+  expect(rows[2].passage.hinted).toBe(true);
+  await button("Tiến độ").click();
+  await button("Lịch sử").click();
+  await expect(page.locator("summary").first()).toContainText("Xếp câu");
+});
+
+test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas và khôi phục tệp", async ({ page, request }) => {
+  await page.goto("/gioi-thieu");
+  await expect(page.getByRole("heading", { name: /Hôm nay bạn/ })).toBeVisible();
+  await page.screenshot({ path: "test-results/website.png", fullPage: true });
+  await signIn(page);
+  await ready(page);
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const link = (name: string) => page.getByRole("link", { name, exact: true });
+  const navigate = async (name: string) => {
+    await link(name).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  };
+  const dialog = page.getByRole("dialog");
+  const add = async (text: string) => {
+    await btn("Thêm mục").click();
+    await dialog.getByLabel("Nội dung").fill(text);
+    await btn("Lưu vào thư viện").click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await link("Thư viện").click();
+  await navigate("Bộ sưu tập");
+  await add("Kỹ năng");
+  await expect(btn("Kỹ năng · 0")).toBeVisible();
+  await navigate("Hôm nay");
+  await add("Bài đọc mới\nHọc cách ghi chú");
+  await page.getByRole("button", { name: /^Bài đọc mới/ }).click();
+  await expect(dialog.getByText(/Học cách ghi chú/)).toBeVisible();
+  await dialog.getByLabel("Kỹ năng").click();
+  await expect(dialog.getByLabel("Kỹ năng")).toBeChecked();
+  await dialog.getByLabel("Tên thẻ").fill("Ngữ pháp");
+  await btn("Gắn thẻ").click();
+  await expect(btn("Ngữ pháp ×")).toBeVisible();
+  await btn("Sửa ghi chú").click();
+  await dialog.getByLabel("Nội dung ghi chú").fill("Một ví dụ mới");
+  await btn("Lưu ghi chú").click();
+  await expect(dialog).toHaveCount(0);
+  await navigate("Bộ sưu tập");
+  await btn("Kỹ năng · 1").click();
+  await page.getByLabel("Tìm trong thư viện").fill("ngu phap");
+  await page.getByRole("button", { name: /^Bài đọc mới/ }).click();
+  await expect(dialog.getByText("Một ví dụ mới")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await navigate("Canvas");
+  await add("Sơ đồ ôn thi");
+  await page.getByRole("button", { name: /^Sơ đồ ôn thi/ }).click();
+  await dialog.getByLabel("Ý tưởng").fill("Từ vựng");
+  await btn("Thêm nút").click();
+  await btn("Lưu canvas").click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: /^Sơ đồ ôn thi/ }).click();
+  await expect(dialog.getByText("Từ vựng")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await navigate("Tài liệu");
+  await btn("Thêm mục").click();
+  await btn("Tệp").click();
+  const buffer = Buffer.from("Study Hub test file\n".repeat(20000));
+  await dialog.locator("input[type=file]").setInputFiles({ name: "Lesson.txt", mimeType: "text/plain", buffer });
+  await btn("Lưu vào thư viện").click();
+  await expect(dialog).toHaveCount(0);
+  const lesson = page.getByRole("button", { name: /^Lesson/ });
+  await lesson.click();
+  const source = (await link("Mở tệp").getAttribute("href"))!;
+  expect((await request.get(source)).status()).toBe(401);
+  const file = await page.request.get(source);
+  expect(file.status()).toBe(200);
+  expect((await file.body()).equals(buffer)).toBe(true);
+  const range = await page.request.get(source, { headers: { Range: "bytes=1-3" } });
+  expect(range.status()).toBe(206);
+  expect(await range.text()).toBe("tud");
+  await dialog.getByLabel("Trang hiện tại").fill("12");
+  await dialog.getByLabel("Tổng số trang").fill("48");
+  await btn("Lưu thông tin").click();
+  await expect(lesson).toContainText("25%");
+  await page.screenshot({ path: "test-results/library.png", fullPage: true });
+  await navigate("Tài liệu");
+  await btn("Chuyển vào thùng rác").click();
+  await expect(lesson).toHaveCount(0);
+  expect((await page.request.get(source)).status()).toBe(404);
+  await navigate("Thùng rác");
+  await btn("Khôi phục").click();
+  await expect(btn("Khôi phục")).toHaveCount(0);
+  expect((await page.request.get(source)).status()).toBe(200);
+  await navigate("Tài liệu");
+  await page.setViewportSize({ width: 360, height: 790 });
+  await expect(lesson).toContainText("25%");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await btn("Chuyển vào thùng rác").click();
+  await expect(lesson).toHaveCount(0);
+  await page.goto("/thung-rac");
+  page.once("dialog", (prompt) => void prompt.accept());
+  await btn("Xóa hẳn").click();
+  await expect(btn("Xóa hẳn")).toHaveCount(0);
+});
+
+test("Windows và web · Ghi chú tạo trong Electron đọc được từ Edge", async ({ page, baseURL }, info) => {
+  test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
+  const desktop = await _electron.launch({
+    executablePath: path.resolve(process.env.STUDY_PACKAGED!),
+    env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: info.outputPath("desktop") },
+  });
+  try {
+    const launch = await desktop.firstWindow();
+    const address = launch.getByLabel("Địa chỉ Study Hub");
+    await expect(address).toHaveValue("http://127.0.0.1:3147");
+    await address.fill(baseURL!);
+    await address.blur();
+    const popup = desktop.waitForEvent("window");
+    await launch.getByRole("button", { name: "Vào học" }).click();
+    const win = await popup;
+    await win.getByLabel(/email/i).fill(OWNER.email);
+    await win.getByLabel(/mật khẩu/i).fill(PASSWORD);
+    await win.locator("button[type=submit]").click();
+    await ready(win);
+    await win.getByRole("link", { name: "Thư viện" }).click();
+    await win.getByRole("button", { name: "Thêm mục" }).click();
+    await win.getByLabel("Nội dung").fill("Từ ứng dụng Windows");
+    await win.getByRole("button", { name: "Lưu vào thư viện" }).click();
+    await expect(win.getByRole("button", { name: /^Từ ứng dụng Windows/ })).toBeVisible();
+    await signIn(page);
+    await ready(page);
+    await page.goto("/ghi-chu");
+    await expect(page.getByRole("button", { name: /^Từ ứng dụng Windows/ })).toBeVisible();
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {
+  for (let i = 0; i < 6; ++i) {
+    await signIn(page, OWNER.email, "sai-mat-khau-" + i);
+    await expect(page.getByText(/không đúng|quá nhiều lần/)).toBeVisible();
+  }
+  await expect(page.getByText(/quá nhiều lần/)).toBeVisible();
+  await signIn(page);
+  await expect(page.getByText(/quá nhiều lần/)).toBeVisible();
+});

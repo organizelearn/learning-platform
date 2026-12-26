@@ -1,0 +1,13 @@
+import { chromium, type FullConfig } from "@playwright/test";
+
+// The first visit compiles the page and may reload it. Do that before any test starts.
+export default async function warmUp(config: FullConfig) {
+  const { baseURL, channel } = config.projects[0].use;
+  const browser = await chromium.launch({ channel });
+  const page = await browser.newPage({ baseURL });
+  await page.goto("/hoc");
+  await page.getByText("Kho thử trên máy").waitFor({ timeout: 60000 });
+  await page.request.get("/manifest.webmanifest");
+  await page.waitForTimeout(1500);
+  await browser.close();
+}

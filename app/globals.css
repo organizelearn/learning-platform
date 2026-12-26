@@ -1,6 +1,12 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+/* Only UI sources. New study receipts, screenshots and uploads must not trigger HMR. */
+@source "./";
+@source "../components";
+@source "../lib";
+@source not "../lib/generated";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -80,6 +86,9 @@
 }
 
 :root {
+  --font-bricolage: "Bricolage Grotesque Variable", "Be Vietnam Pro", sans-serif;
+  --font-be-vietnam: "Be Vietnam Pro", sans-serif;
+  --font-plex-mono: "IBM Plex Mono", monospace;
   --radius: 0.625rem;
 
   --background: #f5f6f8; /* paper — cool grey, deliberately not cream */

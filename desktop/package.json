@@ -1,0 +1,13 @@
+{
+  "name": "study-hub-helper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiện ích Windows tùy chọn của Study Hub",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

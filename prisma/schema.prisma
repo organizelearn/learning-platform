@@ -227,3 +227,47 @@ model RateLimit {
 
   @@map("rateLimit")
 }
+
+// Immutable import snapshots and a single active pointer. Old submissions keep their edition.
+model StudyEdition {
+  digest    String @id
+  catalog   Json
+  createdAt DateTime @default(now())
+  pointers  StudyPointer[]
+  events    StudyEvent[]
+}
+
+model StudyPointer {
+  id      String @id
+  digest  String
+  edition StudyEdition @relation(fields: [digest], references: [digest])
+}
+
+// Versioned personal documents: learning path, outlines, notebook, settings.
+// One row per saved version. Older versions are never changed.
+model StudyDoc {
+  ownerId   String
+  key       String
+  version   Int
+  id        String
+  doc       Json
+  createdAt DateTime @default(now())
+
+  @@id([ownerId, key, version])
+  @@unique([ownerId, id])
+}
+
+model StudyEvent {
+  ownerId   String
+  id        String
+  topicId   String
+  kind      String
+  digest    String
+  edition   StudyEdition @relation(fields: [digest], references: [digest])
+  receipt   Json
+  createdAt DateTime @default(now())
+
+  @@id([ownerId, id])
+  @@index([ownerId, createdAt])
+  @@index([ownerId, topicId, kind])
+}

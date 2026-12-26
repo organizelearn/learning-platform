@@ -18,6 +18,8 @@ export type StorageDriver = {
   /** Short-lived read URL, or null when the driver streams through the app. */
   createReadUrl(key: string, ttlSeconds: number): Promise<string | null>;
   read(key: string): Promise<ReadableStream | null>;
+  /** Server-side write for thumbnails and backup restoration. */
+  write(key: string, data: Uint8Array): Promise<void>;
   delete(key: string): Promise<void>;
 };
 

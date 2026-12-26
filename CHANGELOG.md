@@ -1,0 +1,32 @@
+# Nhật ký thay đổi Study Hub
+
+## Unreleased
+
+- Trang Hôm nay có lịch 7 ngày theo múi giờ tài khoản, số bài đã học và lượt ôn. Thêm lọc theo thời lượng và trạng thái, trở lại vị trí cũ trong kho, điều chỉnh cỡ chữ, chế độ đọc tập trung và tùy chọn giao diện ở Thiết bị.
+
+- Kho bài học đọc bài Markdown trong `content/knowledge/` từ repo kiến thức. Có thể lọc theo lĩnh vực, nhãn và từ khóa, xem bảng, khối mã và nạp lại demo bằng nút trên web hoặc `npm run study:refresh`.
+
+- Website có trang giới thiệu tại `/gioi-thieu`. Bản thử toàn bộ ứng dụng dùng `npm run preview` sau khi build, tài khoản giả, PostgreSQL nhúng và kho tệp tạm.
+- Thư viện đã nối các trang danh mục với Prisma, bổ sung ghi chú, tìm không dấu, yêu thích, thẻ, bộ sưu tập, canvas, tiến độ, thùng rác, API tải lên cục bộ và đọc tệp theo phiên. Cấu hình build loại trừ kho tệp cá nhân.
+- Windows có cửa sổ học và thư viện riêng, tách khỏi quyền của tiện ích tra nhanh. Thêm lệnh đóng gói ZIP portable. Vẫn cần máy chủ.
+- US-21 có Xếp câu Anh–Trung, gợi ý, điểm theo vị trí, lịch sử theo nhánh và luyện lại. Không cần migration mới.
+
+- Hoàn tất phần chạy trên máy của 24 story, xem [kết quả và phần còn thiếu](docs/engineering/first-release.md). Mới: Hôm nay theo quỹ phút (US-11), học khi mất mạng (US-12), báo cáo, đề cương, thi thử, lab, câu và đoạn (US-13 đến 16, 21), phiên gõ có IME (US-20), chọn FSRS hoặc Leitner (US-22), từ và ghi chú riêng (US-23), chuyển dữ liệu LearnAndType (US-01), xuất và khôi phục (US-03, 17), chốt dung lượng (US-04), nhập nội dung theo lô (US-05), nhắc sao lưu, kiểm nháp, trò chơi (US-18, 19, 24, tắt mặc định).
+- **Trước khi dùng bản có tài khoản**, chạy hai migration `20261226060000_study` và `20261226070000_study_docs`, khai `STUDY_DB_LIMIT_MB` và `STUDY_FILES_LIMIT_MB`. Bỏ trống hạn mức thì app khóa ghi.
+- `study:publish` nay nhận mã lô in ra từ `study:preview` thay cho SHA-256 của kho, và đòi kho nội dung đã commit hết.
+- Tiện ích Windows tùy chọn trong `desktop` (US-24): phím gọi tra nhanh, khay, nhắc học, mở cùng Windows. Mọi mục tắt sẵn.
+- Sửa dòng "Đã lưu." ở Cài đặt học biến mất ngay sau khi lưu.
+- `purgeItem` chỉ xóa hẳn mục đã nằm trong thùng rác.
+- Thêm phụ thuộc `ts-fsrs` 5.4.2, cùng thư viện app cũ dùng để tính lịch FSRS.
+
+- Bổ sung [lộ trình riêng](docs/product/specs/path.md) cho US-10: mục tiêu, sao chép 23 mẫu, một bài dùng chung nhiều mục tiêu, thứ tự, khóa, ngày học, ngày thi, phiên bản và khôi phục. **Cần chạy migration mới** `20261226070000_study_docs` trước khi dùng bản có tài khoản. TC-10 và kịch bản hai thiết bị đạt trên máy. Đã thử lưu trên PostgreSQL nhúng tạm thời, chưa chạy trên DB dùng thật.
+- Bổ sung [ôn thẻ theo ngữ cảnh](docs/product/specs/review.md) cho US-09: lật thẻ, tự đánh giá Nhớ hoặc Quên, hạn ôn kèm lý do, sửa lượt mà vẫn giữ bản cũ, thẻ đến hạn ở Hôm nay. Thêm biến `STUDY_TIMEZONE`, mặc định `Asia/Ho_Chi_Minh`. Không cần migration mới. TC-09 và kịch bản trình duyệt đạt trên máy. Hai migration và luồng lưu đã thử trên PostgreSQL nhúng tạm thời, chưa chạy trên DB dùng thật.
+- Đã bắt đầu [kế hoạch web và Windows](docs/delivery/development-plan.md). Bổ sung `/hoc`, manifest PWA, đọc Markdown, quiz, gõ theo ngữ cảnh, lịch sử và [kiểm thử](docs/engineering/first-release.md). Có chế độ thử loopback và kiểm kê backup LearnAndType v1.
+- **Trước khi dùng bản có tài khoản**, đối chiếu `STUDY_OWNER_ID` với ID chủ có sẵn. Khi thiếu hoặc sai ID, truy cập kho bị chặn. Có migration bổ sung StudyEdition, StudyPointer và StudyEvent, chưa chạy trên DB. Xem [setup](docs/engineering/setup.md).
+
+- Bổ sung [kiểm kê LearnAndType](docs/architecture/legacy-desktop.md), [đặc tả desktop Anh–Trung](docs/product/specs/desktop-practice.md) và truy vết US-20 đến US-24.
+
+- Bổ sung chỉ dẫn từ README tới khảo sát mã tại `9670757`, đặc tả sản phẩm, thiết kế, kế hoạch thực hiện và bộ kịch bản nghiệm thu trong [docs](docs/README.md).
+- Liên kết [hợp đồng nội dung](https://github.com/organizelearn/kowledge-base/blob/main/docs/import-contract.md) và [hồ sơ môi trường](https://github.com/organizelearn/learning-infrastructure/blob/main/docs/environments.md).
+
+Đã có · Rà soát 26/12/2026 theo diff tài liệu. Ghi tiếp khi có thay đổi kiểm chứng được. Chưa xác minh bản phát hành.

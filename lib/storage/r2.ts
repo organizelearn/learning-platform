@@ -42,10 +42,10 @@ function bucket() {
 export const r2Driver: StorageDriver = {
   name: "r2",
 
-  async createUploadTarget({ key, contentType }): Promise<UploadTarget> {
+  async createUploadTarget({ key, contentType, maxBytes }): Promise<UploadTarget> {
     const url = await getSignedUrl(
       s3(),
-      new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType }),
+      new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ContentLength: maxBytes }),
       { expiresIn: 600 }
     );
     return { url, method: "PUT", headers: { "content-type": contentType } };
@@ -58,8 +58,17 @@ export const r2Driver: StorageDriver = {
   },
 
   async read(key) {
-    const res = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
-    return (res.Body as ReadableStream | undefined) ?? null;
+    try {
+      const res = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+      return res.Body?.transformToWebStream() ?? null;
+    } catch (e) {
+      if ((e as Error).name === "NoSuchKey") return null;
+      throw e;
+    }
+  },
+
+  async write(key, data) {
+    await s3().send(new PutObjectCommand({ Bucket: bucket(), Key: key, Body: data }));
   },
 
   async delete(key) {

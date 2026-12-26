@@ -1,7 +1,9 @@
 import sharp from "sharp";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { getDbUnfiltered } from "@/lib/db";
 import { storage } from "@/lib/storage";
 import { detectVideo, parseUrl } from "@/lib/detect";
+import { requireRoom } from "@/lib/study/usage";
 
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_HTML_BYTES = 512 * 1024;
@@ -32,7 +34,7 @@ async function safeFetch(input: string, init?: RequestInit) {
     return await fetch(url, {
       ...init,
       signal: ctrl.signal,
-      redirect: "follow",
+      redirect: "error",
       headers: { "user-agent": "StudyHub/1.0 (personal library)", ...init?.headers },
     });
   } finally {
@@ -57,7 +59,7 @@ type Patch = {
   description?: string | null;
   thumbnailUrl?: string | null;
   progressTotal?: number | null;
-  meta?: Record<string, unknown>;
+  meta?: Prisma.InputJsonObject;
 };
 
 async function enrichVideo(url: string): Promise<Patch> {
@@ -213,19 +215,7 @@ async function enrichUploadedImage(storageKey: string): Promise<Patch> {
     .webp({ quality: 78 })
     .toBuffer();
 
-  const target = await store.createUploadTarget({
-    key: thumbKey,
-    contentType: "image/webp",
-    maxBytes: thumb.length,
-  });
-
-  const put = await fetch(
-    target.url.startsWith("/")
-      ? `${process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}${target.url}`
-      : target.url,
-    { method: "PUT", headers: target.headers, body: new Uint8Array(thumb) }
-  );
-  if (!put.ok) throw new Error("Không lưu được ảnh thu nhỏ");
+  await store.write(thumbKey, thumb);
 
   return {
     meta: {
@@ -248,7 +238,12 @@ export async function enrichItem(itemId: string) {
     const item = await db.item.findUnique({ where: { id: itemId } });
     if (!item || item.deletedAt) return;
 
-    const meta = (item.meta ?? {}) as Record<string, unknown>;
+    const owner = process.env.STUDY_OWNER_ID?.trim();
+    if (!owner) return;
+    // Thumbnails and page details can wait, so they stop first when space gets tight.
+    await requireRoom({ demo: false, owner }, item.type === "image" ? "files" : "db", true);
+
+    const meta = (item.meta ?? {}) as Prisma.JsonObject;
     let patch: Patch;
 
     if (item.type === "video" && item.url) {
@@ -267,15 +262,17 @@ export async function enrichItem(itemId: string) {
       return;
     }
 
-    await db.item.update({
-      where: { id: itemId },
+    const latest = await db.item.findUnique({ where: { id: itemId } });
+    if (!latest || latest.deletedAt) return;
+    const unchanged = latest.updatedAt.getTime() === item.updatedAt.getTime();
+    await db.item.updateMany({
+      where: { id: itemId, deletedAt: null, updatedAt: latest.updatedAt },
       data: {
-        // A title the user already edited must win over anything fetched.
-        title: item.enrichStatus === "pending" && patch.title ? patch.title : item.title,
-        description: patch.description ?? item.description,
+        ...(unchanged && patch.title ? { title: patch.title } : {}),
+        ...(unchanged && patch.description ? { description: patch.description } : {}),
         thumbnailUrl: patch.thumbnailUrl ?? item.thumbnailUrl,
-        progressTotal: patch.progressTotal ?? item.progressTotal,
-        meta: { ...meta, ...(patch.meta ?? {}) },
+        ...(unchanged && patch.progressTotal ? { progressTotal: patch.progressTotal } : {}),
+        meta: { ...(latest.meta as Prisma.JsonObject), ...(patch.meta ?? {}) },
         enrichStatus: "done",
         enrichError: null,
       },

@@ -8,6 +8,8 @@ import { getDb, getDbUnfiltered } from "@/lib/db";
 import { detectFromText, provisionalTitle, typeForMime } from "@/lib/detect";
 import { enrichItem } from "@/lib/enrich";
 import { storage, storageKeyFor } from "@/lib/storage";
+import { StudyError } from "@/lib/study/logic";
+import { requireRoom, type Service } from "@/lib/study/usage";
 import type { ItemType } from "@/lib/generated/prisma/enums";
 
 const ROUTE_FOR: Record<ItemType, string> = {
@@ -30,6 +32,16 @@ export type CreateResult =
 
 const uuid = z.string().uuid();
 
+/** Why nothing more may be written, or undefined. Deleting stays possible. */
+async function noRoom(service: Service) {
+  try {
+    await requireRoom({ demo: false, owner: (await requireSession()).user.id }, service);
+  } catch (e) {
+    if (e instanceof StudyError) return e.message;
+    throw e;
+  }
+}
+
 /**
  * Quick-add from a single text box. The id comes from the client (UUIDv7), which
  * is what makes the optimistic card and the real row the same record, and makes a
@@ -41,7 +53,7 @@ export async function createFromText(raw: {
 }): Promise<CreateResult> {
   await requireSession();
 
-  const parsed = z.object({ id: uuid, text: z.string().min(1).max(20_000) }).safeParse(raw);
+  const parsed = z.object({ id: uuid, text: z.string().trim().min(1).max(20_000) }).safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: "Nội dung không hợp lệ. Dán một liên kết hoặc gõ ghi chú." };
   }
@@ -50,6 +62,8 @@ export async function createFromText(raw: {
   const db = getDb();
 
   const needsEnrich = detected.kind !== "text";
+  const full = await noRoom("db");
+  if (full) return { ok: false, error: full };
 
   try {
     await db.item.upsert({
@@ -92,14 +106,14 @@ export async function createFromText(raw: {
   }
 
   revalidateFor(detected.type);
-  return { ok: true, id, type: detected.type, href: `${ROUTE_FOR[detected.type]}/${id}` };
+  return { ok: true, id, type: detected.type, href: ROUTE_FOR[detected.type] };
 }
 
 const fileSpec = z.object({
   id: uuid,
   filename: z.string().min(1).max(400),
-  mime: z.string().min(1).max(200),
-  size: z.number().int().positive().max(2 * 1024 * 1024 * 1024),
+  mime: z.string().regex(/^[\w.+-]+\/[\w.+-]+$/).max(200),
+  size: z.number().int().positive().max(2 ** 31 - 1),
 });
 
 export type PreparedUpload = { id: string; type: ItemType; storageKey: string };
@@ -116,31 +130,41 @@ export async function createUploadItems(
 
   const parsed = z.array(fileSpec).min(1).max(50).safeParse(files);
   if (!parsed.success) return { ok: false, error: "Danh sách tệp không hợp lệ." };
+  const full = (await noRoom("db")) ?? (await noRoom("files"));
+  if (full) return { ok: false, error: full };
 
-  const db = getDb();
   const items: PreparedUpload[] = [];
 
-  for (const f of parsed.data) {
-    const type = typeForMime(f.mime, f.filename);
-    const storageKey = storageKeyFor(f.id, f.filename);
+  const accepted = await getDbUnfiltered().$transaction(async (db) => {
+    // Count reservations and trash as well as files already uploaded.
+    const total = (await db.item.aggregate({ _sum: { size: true } }))._sum.size ?? 0;
+    const limit = Number(process.env.STUDY_FILES_LIMIT_MB) * 1024 * 1024;
+    const files = parsed.data;
+    const existing = await db.item.findMany({ where: { id: { in: files.map((f) => f.id) } } });
+    const extra = files.reduce((sum, f) => sum + (existing.some((it) => it.id === f.id) ? 0 : f.size), 0);
+    if (!(total + extra < limit * 0.95)) return false;
+    for (const f of files) {
+      const type = typeForMime(f.mime, f.filename);
+      const storageKey = storageKeyFor(f.id, f.filename);
+      await db.item.upsert({
+        where: { id: f.id },
+        update: {},
+        create: {
+          id: f.id,
+          type,
+          title: f.filename.replace(/\.[^.]+$/, "").slice(0, 200) || f.filename,
+          storageKey,
+          mime: f.mime,
+          size: f.size,
+          enrichStatus: type === "image" ? "pending" : "done",
+        },
+      });
 
-    await db.item.upsert({
-      where: { id: f.id },
-      update: {},
-      create: {
-        id: f.id,
-        type,
-        title: f.filename.replace(/\.[^.]+$/, "").slice(0, 200) || f.filename,
-        storageKey,
-        mime: f.mime,
-        size: f.size,
-        // Images get dimensions and a thumbnail; other uploads have nothing to fetch.
-        enrichStatus: type === "image" ? "pending" : "done",
-      },
-    });
-
-    items.push({ id: f.id, type, storageKey });
-  }
+      items.push({ id: f.id, type, storageKey });
+    }
+    return true;
+  }, { isolationLevel: "Serializable" });
+  if (!accepted) return { ok: false, error: "Không đủ dung lượng cho các tệp này." };
 
   revalidatePath("/");
   for (const t of new Set(parsed.data.map((f) => typeForMime(f.mime, f.filename)))) {
@@ -210,17 +234,19 @@ export async function purgeItem(id: string): Promise<{ ok: boolean }> {
   const db = getDbUnfiltered();
   const item = await db.item.findUnique({
     where: { id },
-    select: { storageKey: true, meta: true, type: true },
+    select: { storageKey: true, meta: true, type: true, deletedAt: true },
   });
-  if (!item) return { ok: false };
+  // Only what is already in the trash can be removed for good.
+  if (!item?.deletedAt) return { ok: false };
 
   const store = storage();
-  const thumbKey = (item.meta as Record<string, unknown> | null)?.thumbKey;
-  for (const key of [item.storageKey, typeof thumbKey === "string" ? thumbKey : null]) {
-    if (key) await store.delete(key).catch(() => {});
+  const removed = await db.item.deleteMany({ where: { id, deletedAt: item.deletedAt } });
+  if (!removed.count) return { ok: false };
+  if (item.storageKey) {
+    const keys = [item.storageKey];
+    if (item.type === "image") keys.push(item.storageKey + ".thumb.webp");
+    for (const key of keys) await store.delete(key).catch(() => {});
   }
-
-  await db.item.delete({ where: { id } });
   revalidatePath("/thung-rac");
   revalidateFor(item.type);
   return { ok: true };
@@ -230,10 +256,12 @@ const patchSpec = z.object({
   title: z.string().min(1).max(400).optional(),
   description: z.string().max(5000).nullable().optional(),
   favorite: z.boolean().optional(),
-  meta: z.record(z.string(), z.unknown()).optional(),
+  meta: z.record(z.string(), z.json()).refine((v) => !("thumbKey" in v)).optional(),
+  progressCurrent: z.number().int().min(0).max(2147483647).nullable().optional(),
+  progressTotal: z.number().int().positive().max(2147483647).nullable().optional(),
 });
 
-/** Inline edits autosave through here; there is no Save button (rule 4). */
+/** Library details, progress and favorite edits. */
 export async function updateItem(
   id: string,
   patch: unknown
@@ -243,6 +271,8 @@ export async function updateItem(
 
   const parsed = patchSpec.safeParse(patch);
   if (!parsed.success) return { ok: false, error: "Dữ liệu không hợp lệ." };
+  const full = await noRoom("db");
+  if (full) return { ok: false, error: full };
 
   const db = getDb();
   const existing = await db.item.findUnique({
@@ -252,13 +282,15 @@ export async function updateItem(
   if (!existing) return { ok: false, error: "Mục này đã bị xoá." };
 
   const { meta, ...rest } = parsed.data;
+  const { progressCurrent, progressTotal } = rest;
+  if (progressCurrent && progressTotal && progressCurrent > progressTotal)
+    return { ok: false, error: "Tiến độ vượt quá tổng." };
   await db.item.update({
     where: { id },
     data: {
       ...rest,
-      ...(meta
-        ? { meta: { ...((existing.meta ?? {}) as Record<string, unknown>), ...meta } }
-        : {}),
+      ...(meta ? { meta: { ...(typeof existing.meta === "object" && !Array.isArray(existing.meta) ? existing.meta : {}), ...meta } } : {}),
+      ...(progressCurrent !== undefined ? { lastOpenedAt: new Date() } : {}),
     },
   });
 
