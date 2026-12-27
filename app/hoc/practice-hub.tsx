@@ -7,7 +7,7 @@ import SentenceOrder from "./order";
 import Practice, { langNames } from "./practice";
 import { request } from "./request";
 import Review from "./review";
-import type { PracticeTab, RouteState } from "./route-state";
+import type { Paging, PracticeTab, RouteState } from "./route-state";
 import Skills, { CardRun, SpeedRun } from "./skills";
 
 type Props = {
@@ -135,7 +135,7 @@ function More({ data, save, refresh, go, sentences }: Props) {
   );
 }
 
-export default function PracticeHub({ tab, ...props }: Props & { tab: PracticeTab }) {
+export default function PracticeHub({ tab, paging, ...props }: Props & { tab: PracticeTab; paging: Paging }) {
   const { data, save, refresh, open, go } = props;
   return (
     <>
@@ -144,9 +144,9 @@ export default function PracticeHub({ tab, ...props }: Props & { tab: PracticeTa
           <button key={id} aria-pressed={tab === id} onClick={() => go({ view: "practice", tab: id })}>{name}</button>
         ))}
       </div>
-      {tab === "due" && <Review data={data} save={save} refresh={refresh} go={go} />}
+      {tab === "due" && <Review data={data} save={save} refresh={refresh} go={go} paging={paging} />}
       {tab === "typing" && (
-        <Practice data={data} save={save} refresh={refresh} read={(item) => open(item)}
+        <Practice data={data} save={save} refresh={refresh} paging={paging} read={(item) => open(item)}
           browse={() => go({ view: "library", tab: "lessons" })}
           packs={() => go({ view: "library", tab: "packs" })} />
       )}

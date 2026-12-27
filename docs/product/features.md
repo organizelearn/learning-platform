@@ -32,4 +32,6 @@ Cả hai = web trên điện thoại/máy tính và ứng dụng cài Windows. C
 | [F-23 Nhập nhanh và ghi chú](specs/desktop-practice.md) | Một phần | P1 M3 | Cả hai | Nháp riêng | Không | Item, Note, LegacyMap → Nhập từ cá nhân và liên kết sổ tay khi AI tắt |
 | [F-24 Tùy chọn Windows](specs/desktop-practice.md) | Một phần | P2 M4 | Windows | Tra nội bộ khi bật | Không | Device, PracticeSession → Đánh giá tra nhanh, khay hệ thống, nhắc học và động lực luyện |
 
+Hướng dẫn sử dụng nằm trong mã nguồn ở `lib/guide.ts` và hiện ở `/huong-dan`. Khi đổi tên nút hoặc màn hình, sửa cả bài hướng dẫn. `tests/web.test.ts` báo tên in đậm không còn trên giao diện.
+
 Ưu tiên giữ thư viện cũ đọc được trong quá trình chuyển. Hoàn thiện bộ đọc PDF, video, canvas và kéo thả là ứng viên sau đánh giá M4, phụ thuộc kiểm soát tệp, nhu cầu dùng thật và chi phí. Kết quả mong muốn là mở lại đúng trang hoặc vị trí, chưa đưa vào MVP vì không cần cho học Markdown.

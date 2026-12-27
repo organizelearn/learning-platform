@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { NAV, TRASH, isActive } from "@/lib/nav";
+import { GUIDE, NAV, TRASH, isActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { signOutAction } from "@/app/actions/auth";
@@ -88,6 +88,13 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
       </nav>
 
       <div className="border-t border-sidebar-border p-2.5">
+        <Link
+          href={GUIDE.href}
+          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-ui text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+        >
+          <GUIDE.icon className="size-[17px]" />
+          {GUIDE.label}
+        </Link>
         <Link
           href={TRASH.href}
           className={cn(

@@ -13,9 +13,10 @@ export default async function Overview() {
         <div className="flex items-center gap-2 font-display text-2xl font-bold">
           <span className="size-9 bg-[url(/study-mark.svg)] bg-contain" /> Study Hub
         </div>
-        <Link href={demo ? "/hoc" : "/dang-nhap"} className="font-medium text-primary">
-          {demo ? "Học thử" : "Đăng nhập"}
-        </Link>
+        <nav aria-label="Trang chung" className="flex items-center gap-5 font-medium text-primary">
+          <Link href="/huong-dan">Hướng dẫn</Link>
+          <Link href={demo ? "/hoc" : "/dang-nhap"}>{demo ? "Học thử" : "Đăng nhập"}</Link>
+        </nav>
       </header>
       <section className="relative isolate overflow-hidden rounded-3xl bg-[#0b534b] px-6 pt-10 pb-56 text-white sm:px-12 lg:py-20">
         <div aria-hidden className="absolute inset-0 -z-10 bg-[url(/study-hills.svg)] bg-[length:auto_15rem] bg-right-bottom bg-no-repeat [mask-image:linear-gradient(to_top,black_11rem,transparent_15rem)] lg:bg-[length:auto_100%] lg:[mask-image:linear-gradient(to_left,black_38%,transparent_62%)]" />

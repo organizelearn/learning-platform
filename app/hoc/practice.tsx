@@ -51,6 +51,7 @@ import { isWordTopic } from "@/lib/study/words";
 import { request } from "./request";
 import { sfx } from "./sfx";
 import TopicDetail from "./topic-detail";
+import type { Paging } from "./route-state";
 import TopicPicker, { PackHint } from "./topic-picker";
 import { useLocalPrefs } from "./typing-prefs";
 import { TypingSlots } from "./typing-slots";
@@ -671,6 +672,7 @@ export default function Practice({
   browse,
   packs,
   read,
+  paging,
 }: {
   data: Dashboard;
   save: Save;
@@ -679,6 +681,7 @@ export default function Practice({
   packs: () => void;
   // Opens the text of the lesson that a topic comes from.
   read: (item: Summary) => void;
+  paging: Paging;
 }) {
   const { events, today, timezone } = data;
   const { due, fresh, later } = buildDeck(
@@ -884,6 +887,7 @@ export default function Practice({
               topics={topics}
               progressOf={(item) => topicProgress(item, stateOf)}
               loading={loading}
+              paging={paging}
               open={(item) => void openTopic(item)}
               start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.map((item) => item.id) })}
             />

@@ -28,7 +28,10 @@ export default async function SignInPage() {
 
         {googleClientId() && <GoogleLogin />}
         <SignInForm />
-        <Link className="mt-6 block text-center text-sm text-primary" href="/gioi-thieu">Tìm hiểu Study Hub</Link>
+        <nav aria-label="Trang chung" className="mt-6 flex justify-center gap-6 text-sm text-primary">
+          <Link href="/gioi-thieu">Tìm hiểu Study Hub</Link>
+          <Link href="/huong-dan">Hướng dẫn</Link>
+        </nav>
       </div>
     </main>
   );

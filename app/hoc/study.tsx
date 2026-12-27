@@ -9,6 +9,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  CircleHelp,
   Download,
   FileText,
   GraduationCap,
@@ -57,6 +58,10 @@ import {
   emptyPlan,
   type Revision,
 } from "@/lib/study/plan";
+import { Pager } from "@/components/pager";
+import { ToTop } from "@/components/to-top";
+import { GUIDE } from "@/lib/nav";
+import { paged } from "@/lib/paging";
 import { request } from "./request";
 import LessonView from "./lesson";
 import PlanView, { type Draft } from "./plan";
@@ -66,6 +71,8 @@ import Drafts from "./draft";
 import { useConfirm } from "./confirm";
 import { Empty } from "./empty";
 import Exams from "./exam";
+import FirstSteps from "./first-steps";
+import Shortcuts from "./shortcuts";
 import { Notes, Words } from "./notebook";
 import PacksView from "./packs";
 import Palette from "./palette";
@@ -73,7 +80,7 @@ import ReportView from "./report";
 import { WeeklySummary } from "./weekly-summary";
 import { startOfWeek, weeklyReport } from "@/lib/study/analytics/series";
 import PracticeHub from "./practice-hub";
-import { parseHash, toHash, type RouteState } from "./route-state";
+import { parseHash, toHash, type Paging, type RouteState } from "./route-state";
 import SentenceOrder from "./order";
 import SettingsHub from "./settings-hub";
 import SmartSession from "./smart-session";
@@ -279,7 +286,23 @@ export default function Study({
   const [progress, setProgress] = useState("");
   const [duration, setDuration] = useState("");
   const [focused, setFocused] = useState(false);
-  const [fontSize, setFontSize] = useState(17);
+  const [fontSize, resize] = useState(() => {
+    try {
+      const size = Number(window.localStorage.getItem("studyhub:reader-size"));
+      return size >= 15 && size <= 23 ? size : 17;
+    } catch {
+      // No window on the server, or storage is not allowed.
+      return 17;
+    }
+  });
+  const setFontSize = (size: number) => {
+    resize(size);
+    try {
+      window.localStorage.setItem("studyhub:reader-size", String(size));
+    } catch {
+      // Ignore restricted storage
+    }
+  };
   const libraryPosition = useRef(0);
   // Today's sitting while it runs, as it was put together at the start.
   const [sitting, setSitting] = useState<SmartFlow>();
@@ -291,7 +314,6 @@ export default function Study({
       return "";
     }
   });
-  const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<Draft>();
   const [deckDraft, setDeckDraft] = useState<DeckDraft>();
   // Writing something down next to the open lesson.
@@ -301,6 +323,7 @@ export default function Study({
   // Where the open lesson was opened from.
   const [origin, setOrigin] = useState<RouteState>(LESSONS);
   const [question, ask] = useConfirm();
+  const shortcuts = useRef<HTMLDialogElement>(null);
   const [loadedAt, setLoadedAt] = useState("");
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -389,8 +412,15 @@ export default function Study({
     const read = () => {
       const { hash } = location;
       if (hash === address.current) return;
+      // F5 forgets the filter, so page 3 of the filtered list is not page 3 of this one.
+      const stale = address.current === undefined && history.state?.filtered;
       address.current = hash;
       const next = parseHash(hash);
+      if (stale && "page" in next) {
+        delete next.page;
+        address.current = toHash(next);
+        history.replaceState(null, "", address.current);
+      }
       // The Windows helper opens /hoc#tra=term. The part after # never leaves this machine,
       // and it does not stay in the history either.
       if (hash.startsWith("#tra=")) {
@@ -445,6 +475,18 @@ export default function Study({
     setNotePicked("");
     setRoute(next);
   }
+  // Another page of the same list. Unlike a new screen, whatever is open or typed stays.
+  const page = ("page" in route && route.page) || 1;
+  const turn: Paging["turn"] = (to, { replace = false, filtered = false } = {}) => {
+    if (route.view !== "library" && route.view !== "practice" && route.view !== "report") return;
+    const next: RouteState = { ...route, page: to > 1 ? to : undefined };
+    const hash = toHash(next);
+    if (hash !== address.current) history[replace ? "replaceState" : "pushState"](filtered ? { filtered } : null, "", hash);
+    address.current = hash;
+    setRoute(next);
+  };
+  const paging = { page, turn };
+  const refilter = () => { if (page > 1) turn(1, { replace: true }); };
   function begin(next: SmartFlow) {
     ++activity.current;
     setLoading(false);
@@ -452,7 +494,6 @@ export default function Study({
     window.scrollTo(0, 0);
   }
   function clearFilters() {
-    setLimit(PAGE);
     setQuery("");
     setLevel("");
     setProgress("");
@@ -472,7 +513,6 @@ export default function Study({
     navigate({ view: "library", tab: "lessons", ...(t ? { track: t } : {}) }, true);
     setTag("");
     setLevel("");
-    setLimit(PAGE);
   }
   async function open(item: Summary, order = false) {
     const version = ++activity.current;
@@ -654,6 +694,7 @@ export default function Study({
     day: "numeric",
     month: "long",
   });
+  const lessonPage = paged(filtered, page, PAGE), eventPage = paged(events, page, PAGE);
   const listing = (list: Summary[]) =>
     list.map((i) => (
       <button key={i.id} className="sh-row" onClick={() => open(i)}>
@@ -728,6 +769,12 @@ export default function Study({
                   { name: "Lịch sử", about: "Tiến độ", icon: ChartColumn, run: () => go({ view: "report", tab: "history" }) },
                   { name: "Cài đặt", icon: Settings, run: () => go({ view: "settings", tab: "learning" }) },
                   { name: "Thiết bị & Dữ liệu", about: "Cài đặt", icon: Settings, run: () => go({ view: "settings", tab: "device" }) },
+                  { name: "Phím tắt", icon: Keyboard, run: () => shortcuts.current?.showModal() },
+                  // Only /hoc is kept for use without a network.
+                  ...(device.offline ? [] : [
+                    { name: "Hướng dẫn sử dụng", icon: CircleHelp, run: () => location.assign(GUIDE.href) },
+                    { name: "Có gì mới", about: "Hướng dẫn", icon: CircleHelp, run: () => location.assign(GUIDE.href + "/co-gi-moi") },
+                  ]),
                 ]}
                 lesson={(item) => void open(item)}
                 practise={(item) => {
@@ -917,6 +964,12 @@ export default function Study({
             </section>
             <Activity data={data} report={() => go(home.report)} />
             </div>
+            <FirstSteps data={data} go={{
+              path: () => go(home.plan),
+              lesson: () => (hero ? void open(hero) : go(LESSONS)),
+              word: () => go({ view: "library", tab: "words" }),
+              goal: () => go({ view: "settings", tab: "learning" }),
+            }} />
             {data.plan && (
               <Agenda
                 key={data.today}
@@ -1010,7 +1063,7 @@ export default function Study({
         )}
         {shelf === "drafts" && <Drafts />}
         {shelf === "decks" && data && (
-          <WebDecks draft={deckDraft} setDraft={setDeckDraft} refresh={refresh} study={openDeck} />
+          <WebDecks draft={deckDraft} setDraft={setDeckDraft} refresh={refresh} study={openDeck} paging={paging} />
         )}
         {route.view === "library" && shelf === "words" && data && (
           <Words
@@ -1019,10 +1072,11 @@ export default function Study({
             data={data}
             refresh={refresh}
             open={openId}
+            paging={paging}
           />
         )}
         {shelf === "notes" && data && (
-          <Notes key={notePicked} start={notePicked} data={data} open={openId} />
+          <Notes key={notePicked} start={notePicked} data={data} open={openId} paging={paging} />
         )}
         {shelf === "lessons" && (
           <>
@@ -1041,7 +1095,7 @@ export default function Study({
               placeholder="Tìm bài, từ khóa, nhãn…"
               onChange={(e) => {
                 setQuery(e.target.value);
-                setLimit(PAGE);
+                refilter();
               }}
             />
             </label>
@@ -1064,13 +1118,13 @@ export default function Study({
             </div>
             <div className="sh-filters sh-selectors">
               <select aria-label="Trạng thái học" value={progress}
-                onChange={(e) => { setProgress(e.target.value); setLimit(PAGE); }}>
+                onChange={(e) => { setProgress(e.target.value); refilter(); }}>
                 <option value="">Mọi trạng thái</option>
                 <option value="new">Chưa học</option>
                 <option value="done">Đã học</option>
               </select>
               <select aria-label="Thời lượng tối đa" value={duration}
-                onChange={(e) => { setDuration(e.target.value); setLimit(PAGE); }}>
+                onChange={(e) => { setDuration(e.target.value); refilter(); }}>
                 <option value="">Mọi thời lượng</option>
                 {[10, 15, 30, 45, 60].map((n) => <option key={n} value={n}>Tối đa {n} phút</option>)}
               </select>
@@ -1080,7 +1134,7 @@ export default function Study({
                   value={level}
                   onChange={(e) => {
                     setLevel(e.target.value);
-                    setLimit(PAGE);
+                    refilter();
                   }}
                 >
                   <option value="">{track === "Kiến thức" ? "Mọi lĩnh vực" : "Tất cả mốc"}</option>
@@ -1101,7 +1155,7 @@ export default function Study({
                   value={tag}
                   onChange={(e) => {
                     setTag(e.target.value);
-                    setLimit(PAGE);
+                    refilter();
                   }}
                 >
                   <option value="">Mọi nhãn</option>
@@ -1127,18 +1181,14 @@ export default function Study({
                 <small role="status">{importMessage || "Chỉ cập nhật bản thử trên máy."}</small>
               </div>
             )}
-            <div className="sh-list">{listing(filtered.slice(0, limit))}</div>
+            <div className="sh-list">{listing(lessonPage.rows)}</div>
+            <Pager at={lessonPage} onPage={(n) => turn(n, { filtered: !!(query || level || progress || duration || tag) })} />
             {!filtered.length && (
               <Empty icon={Search} title="Không có bài phù hợp" action={
                 <button className="sh-search" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>
               }>
                 Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.
               </Empty>
-            )}
-            {filtered.length > limit && (
-              <button className="sh-more" onClick={() => setLimit(limit + PAGE)}>
-                Xem thêm
-              </button>
             )}
           </>
         )}
@@ -1156,6 +1206,7 @@ export default function Study({
           <PracticeHub
             data={data}
             tab={route.tab}
+            paging={paging}
             go={go}
             save={save}
             refresh={refresh}
@@ -1219,7 +1270,7 @@ export default function Study({
               </button>
             )}
             <div className="sh-list">
-              {events.slice(0, limit).map((e) => (
+              {eventPage.rows.map((e) => (
                 <details key={e.id}>
                   <summary className="sh-row">
                     <Badge track={e.track} />
@@ -1252,11 +1303,7 @@ export default function Study({
                 </details>
               ))}
             </div>
-            {events.length > limit && (
-              <button className="sh-more" onClick={() => setLimit(limit + PAGE)}>
-                Xem thêm
-              </button>
-            )}
+            <Pager at={eventPage} onPage={turn} />
           </>
         )}
         {ordering && selected && (
@@ -1399,11 +1446,21 @@ export default function Study({
             {loadedAt && (
               <small>Tải từ máy chủ lúc {loadedAt}</small>
             )}
+            {!device.offline && (
+              <nav aria-label="Trợ giúp">
+                <a href={GUIDE.href}>{GUIDE.label}</a>
+                <a href={GUIDE.href + "/co-gi-moi"}>Có gì mới</a>
+                <button onClick={() => shortcuts.current?.showModal()}>Phím tắt</button>
+              </nav>
+            )}
           </footer>
         )}
+        {/* Not while something is being practised, and not on top of what is being written. */}
+        {!panel && !ordering && !typing && (view === "library" || view === "lesson" || view === "plan" || view === "report") && <ToTop />}
           </>
         )}
       </main>
+      <Shortcuts dialog={shortcuts} />
     </div>
   );
 }

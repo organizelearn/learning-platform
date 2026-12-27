@@ -62,7 +62,7 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   const go = mobile.getByRole("button", { name: "Bắt đầu 1 từ" });
   await list.nth(4).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expect(go).toBeInViewport({ ratio: 1 });
-  const [bar, menu] = [(await go.boundingBox())!, (await mobile.getByRole("navigation").boundingBox())!];
+  const [bar, menu] = [(await go.boundingBox())!, (await mobile.getByRole("navigation", { name: "Phần học" }).boundingBox())!];
   expect(bar.y + bar.height).toBeLessThanOrEqual(menu.y);
   await list.first().click();
   await mobile.getByRole("searchbox").fill("giac ngu");

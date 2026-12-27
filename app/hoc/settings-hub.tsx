@@ -1,4 +1,6 @@
+import { CircleHelp } from "lucide-react";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { GUIDE } from "@/lib/nav";
 import type { DeviceState } from "@/lib/study/device";
 import { buildDeck } from "@/lib/study/review";
 import { cardItems, type Dashboard } from "@/lib/study/types";
@@ -44,6 +46,9 @@ export default function SettingsHub({ data, device, tab, onTab, refresh }: {
             </>
           )}
           <LocalPrefsPanel />
+          {!device.offline && (
+            <p className="sh-gap"><a className="sh-link sh-help" href={GUIDE.href + "/cai-dat-ngoai-tuyen"}><CircleHelp size={16} aria-hidden /> Xem hướng dẫn về cài đặt, học khi mất mạng và sao lưu</a></p>
+          )}
         </>
       ) : (
         <DevicePanel data={data} device={device} refresh={refresh} hideSettings />

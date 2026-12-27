@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { startDatabase } from "./database";
+import { documents } from "./documents";
 import { withLessons } from "./lessons";
 import { OTHER, OWNER, PASSWORD } from "./people";
 
@@ -74,6 +75,16 @@ async function main() {
     },
   });
   await db.studyPointer.create({ data: { id: "main", digest: catalog.digest } });
+  // The original documents. A preview shows the real ones when their folder is there and committed.
+  const { insertDocuments, snapshot } = await import("../../scripts/knowledge-snapshot");
+  let shown = documents;
+  if (preview)
+    try {
+      shown = snapshot().docs;
+    } catch (e) {
+      console.log("Tài liệu gốc dùng bản mẫu:", e instanceof Error ? e.message.slice(0, 120) : e);
+    }
+  await insertDocuments(db, shown, "thu");
   await db.$disconnect();
   if (preview) {
     console.log("Study Hub · Dùng dữ liệu giả. Dừng máy chủ sẽ mất phiên và DB thử.");

@@ -6,9 +6,13 @@ import {
 } from "@/lib/study/deck";
 import { ankiTsv, deckNotes } from "@/lib/study/anki";
 import type { DeckInput } from "@/lib/study/deck-input";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
+import { PAGE } from "@/lib/study/search";
 import { useConfirm } from "./confirm";
 import { Empty } from "./empty";
 import { saveFile } from "./notebook";
+import type { Paging } from "./route-state";
 import { request } from "./request";
 import { useSubmit } from "./use-submit";
 
@@ -360,12 +364,13 @@ function Editor({ draft, setDraft, list, done, close }: {
 }
 
 /** The decks of the owner: the same ones that the library on Windows writes. */
-export default function WebDecks({ draft, setDraft, refresh, study }: {
+export default function WebDecks({ draft, setDraft, refresh, study, paging }: {
   // Kept by the page, so looking at another screen does not lose it.
   draft?: DeckDraft;
   setDraft: (d?: DeckDraft) => void;
   refresh: () => Promise<void>;
   study: (topicId: string) => void;
+  paging: Paging;
 }) {
   const [list, setList] = useState<List>();
   const [error, setError] = useState("");
@@ -424,6 +429,7 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
     setMessage("");
     setDraft({ key: crypto.randomUUID(), baseVersion: 0, value: draftFrom("", "") });
   };
+  const shown = paged(list.decks.toSorted((a, b) => Number(a.archived) - Number(b.archived) || b.at.localeCompare(a.at)), paging.page, PAGE);
   const day = (at: string) => new Date(at).toLocaleDateString("vi-VN");
   return (
     <>
@@ -441,8 +447,9 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
           Bộ bạn tạo ở đây hoặc ở Kho tài liệu máy trên Windows đều hiện trong Bài học và Ôn thẻ.
         </Empty>
       ) : (
+        <>
         <ul className="sh-list sh-rows">
-          {list.decks.toSorted((a, b) => Number(a.archived) - Number(b.archived) || b.at.localeCompare(a.at)).map((d) => (
+          {shown.rows.map((d) => (
             <li key={d.key}>
               <span>
                 <strong>{d.title}</strong>
@@ -456,6 +463,8 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
             </li>
           ))}
         </ul>
+        <Pager at={shown} onPage={paging.turn} />
+        </>
       )}
     </>
   );

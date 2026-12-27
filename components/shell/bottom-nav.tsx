@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
-import { NAV, TRASH, isActive } from "@/lib/nav";
+import { GUIDE, NAV, TRASH, isActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -63,7 +63,7 @@ export function BottomNav({ addButton }: { addButton?: React.ReactNode }) {
                 <SheetTitle>Chuyển tới</SheetTitle>
               </SheetHeader>
               <ul className="grid grid-cols-2 gap-2 px-4">
-                {[...overflow, TRASH].map(({ href, label, icon: Icon }) => (
+                {[...overflow, TRASH, GUIDE].map(({ href, label, icon: Icon }) => (
                   <li key={href}>
                     <Link
                       href={href}

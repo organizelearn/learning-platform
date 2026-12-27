@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CircleHelp,
   FileText,
   GraduationCap,
   Home,
@@ -33,6 +34,7 @@ export const NAV: NavItem[] = [
   { href: "/bo-suu-tap", label: "Bộ sưu tập", icon: Layers },
 ];
 
+export const GUIDE: NavItem = { href: "/huong-dan", label: "Hướng dẫn", icon: CircleHelp };
 export const TRASH: NavItem = { href: "/thung-rac", label: "Thùng rác", icon: Trash2 };
 
 /** Where each kind of item is listed. */

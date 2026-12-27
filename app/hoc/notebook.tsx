@@ -4,7 +4,7 @@ import { SAMPLE_NOTES } from "@/lib/study/data/sample-notes";
 import { CEFR_LEVELS } from "@/lib/study/packs";
 import type { PersonalInput } from "@/lib/study/personal-store";
 import { shortDay } from "@/lib/study/plan";
-import { searchLessons } from "@/lib/study/search";
+import { PAGE, searchLessons } from "@/lib/study/search";
 import { ankiTsv, wordNotes } from "@/lib/study/anki";
 import { fold, wordLists, type Dashboard, type WordList } from "@/lib/study/types";
 import { wordsToCsv } from "@/lib/study/vocab/smart-parse";
@@ -22,11 +22,14 @@ import {
   type Saved,
   type Word,
 } from "@/lib/study/words";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
 import { Empty } from "./empty";
 import Text from "./markdown";
 import { Menu } from "./menu";
 import { WordNotePanel } from "./quick-panel";
 import { request } from "./request";
+import type { Paging } from "./route-state";
 import { SmartImport } from "./smart-import";
 import { useSubmit } from "./use-submit";
 import { WordExplain } from "./word-explain";
@@ -379,12 +382,14 @@ export function Words({
   lookup,
   refresh,
   open,
+  paging,
 }: {
   data: Dashboard;
   // A term handed over by the Windows helper.
   lookup: string;
   refresh: () => void;
   open: (topicId: string) => void;
+  paging: Paging;
 }) {
   const { book, error, load } = useBook();
   const [adding, setAdding] = useState<false | "basic" | "smart">(false);
@@ -394,7 +399,6 @@ export function Words({
   const [noting, setNoting] = useState("");
   const asked = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState(lookup);
-  const [limit, setLimit] = useState(20);
   const done = () => {
     setAdding(false);
     setReclassifying(false);
@@ -407,6 +411,7 @@ export function Words({
       fold([w.term, w.meaning, w.group, w.pronunciation, w.cefr].join(" ")).includes(fold(query)),
     )
     .sort((a, b) => a.value.term.localeCompare(b.value.term));
+  const at = paged(words, paging.page, PAGE);
   // Lessons that teach the same word.
   const lessons = query.trim() ? searchLessons(data.items, { query }).slice(0, 5) : [];
   return (
@@ -493,7 +498,7 @@ export function Words({
             aria-label="Tra từ"
             placeholder="Gõ hoặc dán từ cần tra"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); if (paging.page > 1) paging.turn(1, { replace: true }); }}
           />
           {query.trim() && !words.length && (
             <p>
@@ -513,7 +518,7 @@ export function Words({
             </div>
           )}
           <div className="sh-list sh-gap">
-            {words.slice(0, limit).map((w) => (
+            {at.rows.map((w) => (
               <details key={w.key}>
                 <summary className="sh-row">
                   <span className="sh-word sh-word-line">
@@ -597,11 +602,7 @@ export function Words({
               </details>
             ))}
           </div>
-          {words.length > limit && (
-            <button className="sh-more" onClick={() => setLimit(limit + 20)}>
-              Xem thêm
-            </button>
-          )}
+          <Pager at={at} onPage={(n) => paging.turn(n, { filtered: !!query })} />
         </>
       )}
     </>
@@ -797,11 +798,13 @@ export function Notes({
   data,
   start = "",
   open,
+  paging,
 }: {
   data: Dashboard;
   // The note to open first.
   start?: string;
   open: (topicId: string) => void;
+  paging: Paging;
 }) {
   const { book, error, load } = useBook();
   const blank = () => ({
@@ -848,6 +851,7 @@ export function Notes({
   const notes = book.notes.filter(({ value: n }) =>
     fold([n.title, n.body, ...n.tags].join(" ")).includes(fold(query)),
   );
+  const at = paged(notes, paging.page, PAGE);
   return (
     <>
       <div className="sh-heading">
@@ -882,7 +886,7 @@ export function Notes({
         aria-label="Tìm ghi chú"
         placeholder="Tìm trong ghi chú"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => { setQuery(e.target.value); if (paging.page > 1) paging.turn(1, { replace: true }); }}
       />
       {!notes.length && (
         query ? (
@@ -898,7 +902,7 @@ export function Notes({
         )
       )}
       <div className="sh-list sh-gap">
-        {notes.map((n) => (
+        {at.rows.map((n) => (
           <button className="sh-row" key={n.key} onClick={() => setActive(n)}>
             <span>
               <strong>
@@ -912,6 +916,7 @@ export function Notes({
           </button>
         ))}
       </div>
+      <Pager at={at} onPage={(n) => paging.turn(n, { filtered: !!query })} />
     </>
   );
 }
