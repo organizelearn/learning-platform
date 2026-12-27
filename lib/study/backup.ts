@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/lib/generated/prisma/client";
+import { deckMarkdown, type Deck } from "./deck";
 import type { Doc } from "./docs";
 import type { ImportState } from "./import";
 import { noteMarkdown, wordMarkdown, type Note, type Word } from "./words";
@@ -104,6 +105,10 @@ export function tableFiles(rows: Rows, today: string): { path: string; text: str
       });
     if (kind === "note")
       files.push({ path: `markdown/notes/${safe(id)}.md`, text: noteMarkdown(value as Note) });
+    if (kind === "deck") {
+      const deck = deckMarkdown(id, value as Deck, today);
+      for (const f of deck.files) files.push({ path: `markdown/decks/${safe(id)}/${f.name}`, text: f.text });
+    }
     if (kind === "import")
       for (const r of (value as ImportState).records)
         files.push({

@@ -8,6 +8,7 @@ import { getDb, getDbUnfiltered } from "@/lib/db";
 import { detectFromText, provisionalTitle, typeForMime } from "@/lib/detect";
 import { enrichItem } from "@/lib/enrich";
 import { storage, storageKeyFor } from "@/lib/storage";
+import { removeItem } from "@/lib/study/library-move";
 import { StudyError } from "@/lib/study/logic";
 import { requireRoom, type Service } from "@/lib/study/usage";
 import type { ItemType } from "@/lib/generated/prisma/enums";
@@ -227,29 +228,23 @@ export async function restoreItem(id: string): Promise<{ ok: boolean }> {
 }
 
 /** Permanent, and the one destructive action that does ask first (rule 5). */
-export async function purgeItem(id: string): Promise<{ ok: boolean }> {
+export async function purgeItem(id: string): Promise<{ ok: boolean; error?: string }> {
   await requireSession();
   if (!uuid.safeParse(id).success) return { ok: false };
 
   const db = getDbUnfiltered();
   const item = await db.item.findUnique({
     where: { id },
-    select: { storageKey: true, meta: true, type: true, deletedAt: true },
+    select: { type: true, deletedAt: true },
   });
   // Only what is already in the trash can be removed for good.
   if (!item?.deletedAt) return { ok: false };
 
-  const store = storage();
-  const removed = await db.item.deleteMany({ where: { id, deletedAt: item.deletedAt } });
-  if (!removed.count) return { ok: false };
-  if (item.storageKey) {
-    const keys = [item.storageKey];
-    if (item.type === "image") keys.push(item.storageKey + ".thumb.webp");
-    for (const key of keys) await store.delete(key).catch(() => {});
-  }
+  // The file first. When that fails the item stays in the trash, so nothing is left behind unseen.
+  const { state } = await removeItem(db, storage(), id, (now) => now.item.deletedAt === item.deletedAt!.toISOString());
   revalidatePath("/thung-rac");
   revalidateFor(item.type);
-  return { ok: true };
+  return state === "done" ? { ok: true } : { ok: false, error: "Chưa xóa được tệp trên máy chủ. Mục vẫn nằm trong thùng rác, hãy thử lại." };
 }
 
 const patchSpec = z.object({

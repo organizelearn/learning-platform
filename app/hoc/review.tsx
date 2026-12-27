@@ -55,6 +55,8 @@ function Correct({
         onClick={() =>
           send({
             topicId: event.topicId,
+            ...(event.named ? { cardId: event.cardId } : {}),
+            deckVersion: event.deckVersion,
             digest,
             kind: "recall",
             response,
@@ -105,6 +107,8 @@ function Session({
     keep(
       await send({
         topicId: current.topicId,
+        cardId: current.card.id,
+        deckVersion: current.deckVersion,
         digest: deck.digest,
         kind: "recall",
         response,
@@ -143,7 +147,7 @@ function Session({
   const state =
     receipt &&
     [...deckNow.due, ...deckNow.fresh, ...deckNow.later].find(
-      (d) => d.item.cardId === card.id,
+      (d) => d.cardId === card.id,
     )?.state;
   return (
     <section className="sh-box sh-card" key={card.id}>
@@ -239,7 +243,7 @@ function Session({
 }
 
 function Row({
-  entry: { item, state, recalls },
+  entry: { item, term, state, recalls },
   data,
   save,
 }: {
@@ -257,7 +261,7 @@ function Row({
     <details>
       <summary className="sh-row">
         <span className="sh-word">
-          <strong>{item.keyword}</strong>
+          <strong>{term}</strong>
           <small>
             {item.track} {item.level} · {item.title}
           </small>
@@ -326,7 +330,7 @@ export default function Review({
   );
   // Cards on a typed schedule move by typing only, so flipping them here would change nothing.
   const flips = (d: DeckItem) =>
-    !d.state?.algorithm && !byTyping(data.rules[d.item.cardId!]?.algorithm);
+    !d.state?.algorithm && !byTyping(data.rules[d.cardId]?.algorithm);
   const due = deckNow.due.filter(flips),
     fresh = deckNow.fresh.filter(flips);
   const typing = deckNow.due.filter((d) => byTyping(d.state?.algorithm));
@@ -337,10 +341,10 @@ export default function Review({
     setError("");
     try {
       const { digest, cards } = await request<Deck>("?review=1");
-      const byTopic = new Map(cards.map((c) => [c.topicId, c]));
+      const byCard = new Map(cards.map((c) => [c.card.id, c]));
       // The list order is the schedule order: most overdue first.
       const ordered = entries.flatMap(
-        ({ item }) => byTopic.get(item.id) ?? [],
+        ({ cardId }) => byCard.get(cardId) ?? [],
       );
       if (!ordered.length) throw Error("Nội dung đã đổi. Hãy tải lại trang.");
       setDeck({ digest, cards: ordered });
@@ -424,7 +428,7 @@ export default function Review({
           <div className="sh-list">
             {all.slice(0, limit).map((entry) => (
               <Row
-                key={entry.item.cardId}
+                key={entry.cardId}
                 entry={entry}
                 data={data}
                 save={save}

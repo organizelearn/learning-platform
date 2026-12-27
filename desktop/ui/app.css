@@ -1,0 +1,15 @@
+/* The same tokens, fonts and reading styles as the web app. */
+@import "../../app/globals.css";
+@import "../../app/hoc/study.css";
+@source "./";
+
+.lib-reading {
+  padding: 28px 34px;
+}
+.lib-reading > :first-child {
+  margin-top: 0;
+}
+.lib-reading h1 {
+  font-size: 30px;
+  line-height: 1.25;
+}

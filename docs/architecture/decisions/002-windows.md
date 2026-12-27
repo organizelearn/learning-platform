@@ -12,3 +12,5 @@
 **Đánh đổi.** Dung lượng và vòng đời lưu trữ tùy trình duyệt. Không cam kết hàng đợi nếu người dùng xóa hồ sơ. Kiểm thử khóa cục bộ, khởi động mất mạng và nâng phiên bản có nháp. Nếu bắt buộc có tệp cài riêng, truy cập filesystem, ràng buộc đúng một máy hoặc lưu trữ trình duyệt không đạt, ưu tiên thử lại phần Electron có sẵn trước khi cân nhắc Tauri. Đo thời gian khởi động, kích thước cài đặt, công sức nâng bản, khả năng khóa cache và tương thích IME. Giữ logic luyện gõ độc lập với Electron. Nếu chọn Electron, cô lập renderer khỏi Node, chỉ cho phép IPC hữu hạn qua preload và không nạp nội dung từ xa vào cửa sổ có quyền hệ thống. Không giữ secret máy chủ ở máy trạm. Vẫn một DB chính.
 
 **Áp dụng cho F-24.** Cửa sổ tiện ích trong `desktop` chỉ mở trang có sẵn trên máy. Study Hub mở ở cửa sổ khác, không có quyền hệ thống. Cụm cần tra được mở bằng trình duyệt sau khi người dùng xem lại, đặt sau dấu # nên không nằm trong yêu cầu gửi máy chủ.
+
+**Bổ sung.** Từ [ADR-004](004-desktop-library.md), nút **Thư viện** mở giao diện cục bộ đọc thư mục trên máy, không còn mở trang `/` của máy chủ.

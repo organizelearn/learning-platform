@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { startDatabase } from "./database";
+import { withLessons } from "./lessons";
 import { OTHER, OWNER, PASSWORD } from "./people";
 
 async function main() {
@@ -20,7 +22,28 @@ async function main() {
     STORAGE_DRIVER: "local",
     STUDY_DB_LIMIT_MB: "512",
     STUDY_FILES_LIMIT_MB: "1024",
+    // Never the real service, also when the machine has a key for it.
+    STUDY_AI_KEY: preview ? "" : "khoa-thu",
+    STUDY_AI_URL: "http://127.0.0.1:3162",
   };
+  // Stands in for the AI service. The test reads back what it received.
+  if (!preview) {
+    const asked: string[] = [];
+    createServer((request, reply) => {
+      let body = "";
+      request.on("data", (d) => (body += d));
+      request.on("end", () => {
+        reply.setHeader("content-type", "application/json");
+        if (request.method === "GET") return void reply.end(JSON.stringify(asked));
+        asked.push(body);
+        const text = JSON.stringify({
+          cards: [{ term: "SKU", meaning: "mã hàng", pronunciation: null, context: null }],
+          questions: [{ type: "fill", prompt: "____ là mã hàng", choices: [], answer: "SKU", explanation: "Theo đoạn" }],
+        });
+        reply.end(JSON.stringify({ id: "msg_1", type: "message", role: "assistant", model: "fake", content: [{ type: "text", text }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+      });
+    }).listen(3162, "127.0.0.1");
+  }
   // Before the app modules load, and never from a .env file.
   Object.assign(process.env, env);
   const { auth } = await import("../../lib/auth");
@@ -41,7 +64,8 @@ async function main() {
       },
     });
   // Drafts are only readable in this throwaway database.
-  const catalog = compile(process.env.STUDY_CONTENT_ROOT || "../kowledge-base", true);
+  const real = compile(process.env.STUDY_CONTENT_ROOT || "../kowledge-base", true);
+  const catalog = preview ? real : withLessons(real);
   await db.studyEdition.create({
     data: {
       digest: catalog.digest,

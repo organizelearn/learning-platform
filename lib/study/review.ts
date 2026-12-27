@@ -5,7 +5,7 @@ import {
   type Rules,
   type Srs,
 } from "./srs";
-import { isChinese, type Lesson, type Receipt, type Summary } from "./types";
+import { cardIdsOf, isChinese, type Card, type Receipt, type Summary } from "./types";
 
 // Days after the 1st, 2nd, … consecutive remembered day. See docs/engineering/learning-engine.md
 const INTERVALS = [1, 3, 7, 14, 30];
@@ -21,11 +21,19 @@ export type CardState = {
 };
 // One self-assessment. `event` is the latest correction, `at` stays the time of the first answer.
 export type Recall = { at: string; event: Receipt; first: Receipt };
-export type DeckItem = { item: Summary; state?: CardState; recalls: Recall[] };
+export type DeckItem = {
+  item: Summary;
+  cardId: string;
+  term: string;
+  state?: CardState;
+  recalls: Recall[];
+};
 export type ReviewCard = {
   topicId: string;
   title: string;
-  card: NonNullable<Lesson["card"]>;
+  // Of the deck this card was read from, if it belongs to one.
+  deckVersion?: number;
+  card: Card;
 };
 
 export function dayFormatter(timezone: string) {
@@ -136,10 +144,15 @@ export function buildDeck(
   const due: DeckItem[] = [],
     fresh: DeckItem[] = [],
     later: DeckItem[] = [];
-  for (const item of items) {
-    if (!item.cardId || !(item.personal || studied.has(item.id))) continue;
-    const history = recalls.get(item.cardId) ?? [];
-    const rule = rules[item.cardId];
+  const cards = items
+    .filter((item) => item.personal || studied.has(item.id))
+    .flatMap((item) =>
+      cardIdsOf(item).map((cardId, i) => ({ item, cardId, term: item.terms?.[i] ?? item.keyword })),
+    );
+  // Every card has its own schedule, also when several belong to one lesson.
+  for (const { item, cardId, term } of cards) {
+    const history = recalls.get(cardId) ?? [];
+    const rule = rules[cardId];
     let state: CardState | undefined;
     if (!rule) state = schedule(history, dayOf);
     else if (rule.algorithm === "streak")
@@ -155,19 +168,19 @@ export function buildDeck(
     else {
       const srs = replaySrs(
         rule,
-        tests!.get(item.cardId) ?? [],
+        tests!.get(cardId) ?? [],
         dayOf,
         isChinese(item.track),
       );
       state = srs && fromSrs(srs, rule.algorithm);
     }
-    const entry = { item, state, recalls: history };
+    const entry = { item, cardId, term, state, recalls: history };
     if (!state) fresh.push(entry);
     else if (state.dueOn <= today) due.push(entry);
     else later.push(entry);
   }
   const byDate = (a: DeckItem, b: DeckItem) =>
     a.state!.dueOn.localeCompare(b.state!.dueOn) ||
-    a.item.cardId!.localeCompare(b.item.cardId!);
+    a.cardId.localeCompare(b.cardId);
   return { due: due.sort(byDate), fresh, later: later.sort(byDate) };
 }

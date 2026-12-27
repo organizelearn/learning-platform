@@ -1338,3 +1338,28 @@
     padding: 6px 9px;
   }
 }
+.sh-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.sh-steps button {
+  text-align: center;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.sh-steps button[aria-pressed="true"] {
+  border-color: var(--primary);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.sh-steps .right::after {
+  content: " ✓";
+}
+.sh-steps .wrong::after {
+  content: " ✗";
+}

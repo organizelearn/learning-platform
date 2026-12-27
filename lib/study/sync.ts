@@ -22,6 +22,9 @@ const fields = [
   "digest",
   "kind",
   "response",
+  "cardId",
+  "questionId",
+  "deckVersion",
   "replaces",
   "occurredAt",
   "practice",
@@ -37,7 +40,10 @@ export function lostAnswers(kept: Receipt[], fresh: Receipt[]): Submission[] {
     .sort((a, b) => a.at.localeCompare(b.at))
     .map((e) => ({
       ...(Object.fromEntries(
-        fields.flatMap((k) => (e[k] === undefined ? [] : [[k, e[k]]])),
+        fields.flatMap((k) =>
+          // A card that only the server named was not in the answer, and must not appear in it now.
+          e[k] === undefined || ((k === "cardId" || k === "questionId") && !e.named) ? [] : [[k, e[k]]],
+        ),
       ) as Submission),
       occurredAt: e.occurredAt ?? e.at,
     }));

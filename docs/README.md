@@ -10,7 +10,7 @@
 | Làm desktop mới | [Nguồn LearnAndType và chuyển dữ liệu](architecture/legacy-desktop.md) → [Luyện gõ, câu và tiện ích Windows](product/specs/desktop-practice.md) |
 | Học và thêm bài | [Lộ trình Anh–Trung](https://github.com/organizelearn/kowledge-base/blob/main/docs/language-library.md) · [Chọn mẫu kiến thức](https://github.com/organizelearn/kowledge-base/blob/main/docs/knowledge-design.md) |
 | Hiểu nền, mục tiêu và giao diện | [Hiện trạng](current-state.md) → [PRD](product/PRD.md) → [Luồng](product/user-flows.md) → [Danh mục và liên kết từng đặc tả](product/features.md) |
-| Chọn giải pháp | [Tổng quan](architecture/overview.md) → [ADR lưu trữ](architecture/decisions/001-backend.md) · [ADR Windows](architecture/decisions/002-windows.md) · [ADR nhập](architecture/decisions/003-content.md) |
+| Chọn giải pháp | [Tổng quan](architecture/overview.md) → [ADR lưu trữ](architecture/decisions/001-backend.md) · [ADR Windows](architecture/decisions/002-windows.md) · [ADR nhập](architecture/decisions/003-content.md) · [ADR thư viện Windows](architecture/decisions/004-desktop-library.md) |
 | Viết và kiểm thử logic | [Dữ liệu](architecture/data-model.md) · [Đồng bộ](architecture/integration-sync.md) · [Phân quyền](architecture/security.md) · [Lịch học](engineering/learning-engine.md) |
 | Vận hành | [Local](engineering/setup.md) → [Kiểm thử](quality/test-plan.md) → [Phát hành](engineering/deployment.md) → [Runbook](operations/runbook.md) · [Hạ tầng](https://github.com/organizelearn/learning-infrastructure/blob/main/docs/environments.md) |
 | Chọn việc tiếp | [Roadmap duy nhất](delivery/roadmap.md) · [Backlog](delivery/backlog.md) · [Truy vết](delivery/traceability.md) · [Rủi ro và quyết định](delivery/risks.md) |

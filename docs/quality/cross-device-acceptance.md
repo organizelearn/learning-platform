@@ -24,6 +24,16 @@ Kiểm TC-09 đến TC-13 và TC-20. Giảm lịch 90 xuống 30 phút, giữ kh
 | Đối soát DB cloud, quyền, quota và khôi phục | Chưa xác minh |
 | Đồng bộ offline trên hai máy tin cậy | Chưa xác minh |
 
+## Đã kiểm bằng hai phiên trên cùng một máy · 27/12/2026
+
+Phiên Windows là EXE đóng gói, phiên kia là Edge ở kích thước điện thoại. Máy chủ và DB chạy trên cùng máy với dữ liệu giả. Kết quả này **chưa phải** nghiệm thu trên hai thiết bị.
+
+| Luồng | Kết quả |
+| --- | --- |
+| Chọn đoạn trong tệp trên Windows, duyệt bộ bài, mở ở phiên điện thoại | Cùng mã bộ và phiên bản |
+| Phiên điện thoại học bản 1 khi mất mạng, Windows duyệt bản 2, điện thoại gửi lại | Một lượt, chấm theo bản 1 |
+| Chuyển thư viện cũ về thư mục, hủy, làm lại rồi dọn | Hủy thì nguồn còn nguyên. Dọn xong `/` mở `/hoc` |
+
 ## Biên bản cho chủ dự án
 
 Phần này chỉ người dùng thật làm được. Điền **Đạt**, **Lỗi** kèm mô tả, hoặc để trống nếu chưa thử. Dùng dữ liệu giả cho tới khi mọi dòng đạt.
@@ -41,6 +51,10 @@ Phần này chỉ người dùng thật làm được. Điền **Đạt**, **L�
 | 7. Điện thoại: thêm vào màn hình chính, mở từ biểu tượng | Mở thẳng trang học, biểu tượng không bị viền trắng | |
 | 8. Trình duyệt lạ: đăng nhập, xem thư viện, đăng xuất, bấm Back | Chỉ thấy trang đăng nhập | |
 | 9. Windows: bật từng mục phím gọi, khay, nhắc, mở cùng Windows rồi tắt lại | Mỗi mục chỉ chạy khi đang bật | |
+| 10. Windows: tắt máy chủ, mở **Thư viện**, chọn thư mục, tạo và duyệt một bộ bài, rồi bật máy chủ | Thư viện dùng được khi máy chủ tắt. Bộ bài tự gửi sau khi có máy chủ | |
+| 11. Tắt laptop. Điện thoại dùng 4G: làm câu trong bộ vừa gửi. Bật laptop, mở lại | Cùng mã, phiên bản, giờ và kết quả | |
+| 12. Điện thoại: **Luyện theo kỹ năng**, làm một phiên nghe rồi gõ | Nghe lại được. Thiếu giọng đọc thì có hướng dẫn | |
+| 13. Chạy `npm run export`, rồi chuyển thư viện cũ thật về Windows. Đối chiếu báo cáo trước khi dọn | Mọi mục đã kiểm tra đủ. Lịch sử học không đổi | |
 
 | Mục | Giá trị |
 | --- | --- |

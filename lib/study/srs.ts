@@ -6,7 +6,7 @@ import {
   type Card,
   type Grade,
 } from "ts-fsrs";
-import { sessions } from "./practice";
+import { isTyped, sessions } from "./practice";
 import type { Receipt } from "./types";
 
 // Rules carried over from LearnAndType (core/srs.ts), on calendar days of the study time zone.
@@ -194,8 +194,9 @@ export function firstTests(events: Receipt[]) {
     .flatMap((s) => {
       const seen = new Set<string>();
       return s.answered.filter((e) => {
-        if (e.practice!.phase !== "test" || seen.has(e.topicId)) return false;
-        seen.add(e.topicId);
+        const card = e.cardId ?? e.topicId;
+        if (e.practice!.phase !== "test" || !isTyped(e.practice!.mode) || seen.has(card)) return false;
+        seen.add(card);
         return e.cardId && e.correct !== undefined;
       });
     })

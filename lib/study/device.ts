@@ -3,6 +3,7 @@ import { answerOf, checkTyping } from "./practice";
 import { flush, lostAnswers, type FlushResult, type Op } from "./sync";
 import {
   cardItems,
+  cardsOf,
   completedTopics,
   normalizeTyping,
   type Dashboard,
@@ -241,7 +242,8 @@ export function provisional(
   lesson?: Lesson,
 ): Receipt {
   const item = dashboard.items.find((i) => i.id === body.topicId);
-  const card = lesson?.card;
+  const cards = lesson ? cardsOf(lesson) : [];
+  const card = body.cardId ? cards.find((c) => c.id === body.cardId) : cards[0];
   return {
     ...body,
     title: item?.title ?? body.topicId,
@@ -250,7 +252,8 @@ export function provisional(
     revision: item?.revision ?? "",
     at: body.occurredAt ?? new Date().toISOString(),
     pending: true,
-    ...(body.kind === "recall" ? { cardId: item?.cardId } : {}),
+    ...(body.cardId || body.questionId ? { named: true } : {}),
+    ...(body.kind === "recall" ? { cardId: body.cardId ?? item?.cardId } : {}),
     // Typing is compared with a word the reader already has. A quiz waits for the server.
     ...(body.kind === "practice" && card
       ? {
@@ -332,13 +335,10 @@ export async function fromPack(path: string): Promise<unknown> {
     );
     const own = new Map(now.words.map((w) => [w.item.id, w.card]));
     const cards = await Promise.all(
-      [...deck.due, ...deck.fresh, ...deck.later].map(async ({ item }) => {
-        const card = own.get(item.id);
-        if (card) return [{ topicId: item.id, title: item.title, card }];
-        const lesson = await vault!.read<Lesson>("lesson:" + item.id);
-        return lesson?.card
-          ? [{ topicId: item.id, title: item.title, card: lesson.card }]
-          : [];
+      [...deck.due, ...deck.fresh, ...deck.later].map(async ({ item, cardId }) => {
+        const lesson = own.has(item.id) ? undefined : await vault!.read<Lesson>("lesson:" + item.id);
+        const card = own.get(item.id) ?? (lesson && cardsOf(lesson).find((c) => c.id === cardId));
+        return card ? [{ topicId: item.id, title: item.title, deckVersion: lesson?.item.deckVersion, card }] : [];
       }),
     );
     return { digest: dashboard.digest, cards: cards.flat() };

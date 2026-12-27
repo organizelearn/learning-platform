@@ -10,7 +10,7 @@ const launch = (folder: string) =>
     env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: folder },
   });
 
-test("Desktop · Cửa sổ học và thư viện dùng đúng máy chủ, tách khỏi cầu nối Windows", async ({}, info) => {
+test("Desktop · Cửa sổ học dùng đúng máy chủ, tách khỏi cầu nối Windows", async ({}, info) => {
   let reply = [401, "{}"] as [number, string];
   const server = createServer((req, res) => {
     if (req.url === "/api/study") {
@@ -44,14 +44,14 @@ test("Desktop · Cửa sổ học và thư viện dùng đúng máy chủ, tách
       await expect(status).toContainText(text);
     }
     await page.screenshot({ path: "test-results/desktop-status.png", fullPage: true });
-    for (const [button, heading] of [["Vào học", "Lessons"], ["Thư viện", "Library"]]) {
-      const popup = app.waitForEvent("window");
-      await page.getByRole("button", { name: button, exact: true }).click();
-      const win = await popup;
-      await expect(win.getByText(heading)).toBeVisible();
-      expect(await win.evaluate(() => "helper" in window || "require" in window)).toBe(false);
-      await win.close();
-    }
+    const popup = app.waitForEvent("window");
+    await page.getByRole("button", { name: "Vào học", exact: true }).click();
+    const win = await popup;
+    await expect(win.getByText("Lessons")).toBeVisible();
+    expect(await win.evaluate(() => "helper" in window || "library" in window || "require" in window)).toBe(false);
+    // Nor can it read a file of the library.
+    expect(await win.evaluate(() => fetch("study-local://item/x").then(() => true, () => false))).toBe(false);
+    await win.close();
     // The server goes away: say so and stay usable.
     server.closeAllConnections();
     server.close();

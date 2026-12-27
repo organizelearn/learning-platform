@@ -65,6 +65,31 @@ Ca Electron mới: học một bài khi mất máy chủ, đóng hẳn ứng d�
 
 **GitHub Actions.** Ngày 26/12/2026, workflow Windows đạt ở commit `088aa2d`. Workflow ứng dụng từng lỗi ngẫu nhiên ở TC-12 với mã `08P01`. Nguyên nhân nằm ở cơ sở dữ liệu nhúng dùng để test. Mọi kết nối dùng chung một phiên, nên lệnh bị cắt thành hai gói có thể lẫn với lệnh của kết nối khác. PostgreSQL thật tách riêng từng kết nối. `tests/account/database.ts` nay xử lý xong một lệnh rồi mới nhận lệnh của kết nối khác, có test riêng trong `tests/database.test.ts`. Chạy lặp TC-12 lúc CPU bận, trước khi sửa lỗi 3 trong 12 lần, sau khi sửa đạt 11 trong 11 lần. Một vòng lặp khác chạy lúc máy quá tải có 1 trong 6 lần trượt, không có mã `08P01`. Workflow sau đó cũng trượt ở `c63898e` và cho thấy một lỗi thật của ứng dụng: mở khóa trước khi trang tải xong thì bị coi là mất mạng. Ứng dụng nay hỏi máy chủ trước khi áp dụng quy tắc mất mạng. TC-12 có thêm bước làm chậm lần tải đầu, trượt trên bản cũ và đạt trên bản sửa.
 
-**Chưa chạy.** Image Docker của ứng dụng (gác lại), dịch vụ cloud, R2, điện thoại thật, bộ gõ thật, tiến độ video YouTube với mạng thật. Trình đọc PDF trên R2 cần CORS cho GET và Range, nếu thiếu thì dùng nút **Mở tệp**. PDF chữ Hán không nhúng phông có thể hiện thiếu chữ.
+## Thư viện Windows, bộ bài và luyện theo kỹ năng · 27/12/2026
+
+Chạy trên máy phát triển Windows 11, Node 24, Edge, theo [kế hoạch](../delivery/desktop-library-and-study-plan.md). Dữ liệu giả. Bản `StudyHub-1798308103713.zip`, SHA-256 `a5ab203afd06d8bfe7112616c690daaf0f701f15b74d298696ec34b51754fce2`. Mã chưa commit.
+
+| Việc | Kết quả |
+| --- | --- |
+| `npm run lint`, `npm run typecheck`, `npm run build`, `npm run desktop:pack` | Đạt |
+| `npm test` | 106 trên 106 |
+| `npm run test:e2e` | 25 trên 25, chạy ở một bản sao vì máy chủ demo đang mở |
+| `npm run test:account` với EXE giải nén từ ZIP | 13 trên 13, có 3 ca Electron |
+| `npm run test:helper` với cùng EXE | 7 trên 7 |
+| Bộ kiểm của `kowledge-base` | 6 trên 6 |
+
+| Phần | Bằng chứng tự động |
+| --- | --- |
+| Thư viện khi máy chủ tắt | `library.test.ts`, `helper/library.e2e.ts` |
+| Nhiều thẻ, nhiều câu, lượt cũ | `multi.test.ts`, ca "Nhiều thẻ, nhiều câu" |
+| Bộ bài, chấm theo v1 khi đã có v2, ranh giới AI, xuất Markdown | `deck.test.ts`, ca "Windows và điện thoại" |
+| Chuyển và dọn thư viện cũ, `/` mở `/hoc` | `move.test.ts`, ca "Chuyển thư viện cũ" |
+| Năm nhóm kỹ năng | `skills.test.ts`, `skills.e2e.ts` |
+
+**Lỗi tìm thấy khi hồi quy.** Bấm **Đồng bộ** đúng lúc lần gửi trước đang hỏng thì lần bấm bị bỏ qua, bộ bài phải chờ 30 giây. Đã sửa và có test. TC-23 từng trượt một lần vì test đọc dữ liệu trước khi bản demo ghi xong. Đã sửa test, chạy lặp đạt 8 trên 8.
+
+**Chưa chạy trong đợt này.** GitHub Actions cho các thay đổi này, dịch vụ gợi ý AI thật (test dùng dịch vụ giả), R2, máy chủ độc lập, điện thoại thật, giọng đọc và bộ gõ thật, thư viện cũ thật.
+
+**Chưa chạy từ trước.** Image Docker của ứng dụng (gác lại), dịch vụ cloud, R2, điện thoại thật, bộ gõ thật, tiến độ video YouTube với mạng thật. Trình đọc PDF trên R2 cần CORS cho GET và Range, nếu thiếu thì dùng nút **Mở tệp**. PDF chữ Hán không nhúng phông có thể hiện thiếu chữ.
 
 Lệnh kiểm ở [setup](setup.md). NFR-03 mới đo trên máy phát triển: 20 lần tìm ở màn 360 px trên hơn 100 bài, p95 là 95 ms. Tìm chạy ngay trong trình duyệt sau khi danh sách bài đã tải, nên số này chưa gồm thời gian tải từ dịch vụ thật. Khôi phục bộ mẫu nhỏ mất dưới 1 giây, con số này không đại diện cho RTO thật.

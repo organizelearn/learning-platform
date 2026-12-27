@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Catalog, Entry } from "./logic";
 import type { Path } from "./plan";
 import { extractLines, type Passage } from "./passage";
-import type { Track } from "./types";
+import { skillsOf, type Track } from "./types";
 
 // Error codes of the import contract in the content repository.
 export type Code =
@@ -38,6 +38,9 @@ const id = z
   .regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)+$/);
 const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const unique = (list: unknown[]) => new Set(list).size === list.length;
+// Approved by the author. A lesson without them keeps every other way to practise.
+// An empty list means there is no data yet.
+const words = z.array(text.max(120)).max(50).refine(unique, "Có mục lặp");
 const common = z.object({
   schemaVersion: z.literal(1),
   version: z.number().int().positive(),
@@ -72,6 +75,10 @@ const schema = z.discriminatedUnion("kind", [
     context: text,
     "x-pronunciation": text.optional(),
     "x-translation": text.optional(),
+    "x-family": words.optional(),
+    "x-synonyms": words.optional(),
+    "x-collocations": words.optional(),
+    "x-cloze": text.regex(/_{3,}/, "Cần chỗ trống ____").optional(),
   }),
   child.extend({
     kind: z.literal("quiz"),
@@ -79,6 +86,8 @@ const schema = z.discriminatedUnion("kind", [
     choices: z.array(text).min(2).max(6),
     answer: text,
     explanation: text,
+    "x-skill": z.enum(["reading", "grammar", "error", "listening"]).optional(),
+    "x-listen": text.max(2000).optional(),
   }),
   child.extend({
     kind: z.literal("lab"),
@@ -157,6 +166,8 @@ export function inspectContent(raw: string): {
     if (!unique(metadata.choices)) add("VALUE", "Lựa chọn bị trùng", "choices");
     if (!metadata.choices.includes(metadata.answer))
       add("VALUE", "Đáp án phải là toàn văn một lựa chọn", "answer");
+    if ((metadata["x-skill"] === "listening") !== !!metadata["x-listen"])
+      add("VALUE", "Câu nghe cần cả x-skill: listening và x-listen", "x-listen");
   }
   if (
     metadata.kind === "vocabulary" &&
@@ -403,6 +414,27 @@ export function checkLinks(sources: Source[]): Issue[] {
 export const describeIssue = (i: Issue) =>
   [i.path, i.field, i.code, i.hint].filter(Boolean).join(" · ");
 
+const face = (c: Extract<Metadata, { kind: "vocabulary" }>) => ({
+  id: c.id,
+  version: c.version,
+  term: c.term,
+  meaning: c.meaning,
+  context: c.context,
+  pronunciation: c["x-pronunciation"] ?? "",
+  ...(c["x-family"]?.length && { wordFamily: c["x-family"] }),
+  ...(c["x-synonyms"]?.length && { synonyms: c["x-synonyms"] }),
+  ...(c["x-collocations"]?.length && { collocations: c["x-collocations"] }),
+  ...(c["x-cloze"] && { cloze: c["x-cloze"] }),
+});
+const ask = (q: Extract<Metadata, { kind: "quiz" }>) => ({
+  id: q.id,
+  version: q.version,
+  prompt: q.prompt,
+  choices: q.choices,
+  ...(q["x-skill"] && { skill: q["x-skill"] }),
+  ...(q["x-listen"] && { listen: q["x-listen"] }),
+});
+
 // The lessons that readers see, from files that passed every check.
 export function buildCatalog(sources: Source[]): Catalog {
   const entries: Entry[] = [];
@@ -436,10 +468,10 @@ export function buildCatalog(sources: Source[]): Catalog {
       const parts = sources
         .map((d) => d.metadata)
         .filter((c) => "topicId" in c && c.topicId === m.id);
-      const cards = parts.filter((c) => c.kind === "vocabulary");
-      const questions = parts.filter((c) => c.kind === "quiz");
-      if (cards.length > 1 || questions.length > 1)
-        throw Error("Bản đầu chỉ nhận một thẻ và một quiz mỗi bài: " + m.id);
+      // By ID, so the first card stays the first one when files are renamed.
+      const first = (a: Metadata, b: Metadata) => (a.id < b.id ? -1 : 1);
+      const cards = parts.filter((c) => c.kind === "vocabulary").sort(first);
+      const questions = parts.filter((c) => c.kind === "quiz").sort(first);
       const labs = parts.filter((c) => c.kind === "lab");
       const [card] = cards,
         [q] = questions;
@@ -457,12 +489,12 @@ export function buildCatalog(sources: Source[]): Catalog {
         ["general", article.general],
       ] as const) {
         const lines = body && !knowledge && track !== "FIFO" ? extractLines(body, chinese) : [];
-        // The card's own sentence is the only one with a checked translation.
-        const own = branch === "lesson" && !knowledge && track !== "FIFO" ? card : undefined;
-        const line = own && lines.find((l) => l.text === own.context);
-        if (line) line.vi = own!["x-translation"];
-        else if (own)
-          lines.push({ text: own.context, vi: own["x-translation"] });
+        // The sentences of the cards are the only ones with a checked translation.
+        for (const own of branch === "lesson" && !knowledge && track !== "FIFO" ? cards : []) {
+          const line = lines.find((l) => l.text === own.context);
+          if (line) line.vi = own["x-translation"];
+          else lines.push({ text: own.context, vi: own["x-translation"] });
+        }
         if (lines.length) passages.push({ branch, lines });
       }
       const revision = createHash("sha256")
@@ -483,6 +515,10 @@ export function buildCatalog(sources: Source[]): Catalog {
             keyword: m["x-keyword"] ?? card?.term ?? "",
             quiz: !!q,
             cardId: card?.id,
+            // Nothing is added to a lesson with one card and one question, so its catalog stays the same.
+            ...(cards.length > 1 && { cardIds: cards.map((c) => c.id), terms: cards.map((c) => c.term) }),
+            ...(questions.length > 1 && { questionCount: questions.length }),
+            ...skillsOf(cards.map(face), questions.map(ask)),
             prerequisites: m.prerequisites,
             tags: m.tags,
             labs: labs.map((l) => ({
@@ -505,22 +541,15 @@ export function buildCatalog(sources: Source[]): Catalog {
           })),
           passages,
           sheet: !!materials.answers,
-          card: card && {
-            id: card.id,
-            version: card.version,
-            term: card.term,
-            meaning: card.meaning,
-            context: card.context,
-            pronunciation: card["x-pronunciation"] ?? "",
-          },
-          question: q && {
-            id: q.id,
-            version: q.version,
-            prompt: q.prompt,
-            choices: q.choices,
-          },
+          card: card && face(card),
+          question: q && ask(q),
+          ...(cards.length > 1 && { cards: cards.map(face) }),
+          ...(questions.length > 1 && { questions: questions.map(ask) }),
         },
         key: q && { answer: q.answer, explanation: q.explanation },
+        ...(questions.length > 1 && {
+          keys: Object.fromEntries(questions.map((x) => [x.id, { answer: x.answer, explanation: x.explanation }])),
+        }),
         sheet: materials.answers,
       });
     }

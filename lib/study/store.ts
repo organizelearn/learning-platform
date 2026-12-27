@@ -16,6 +16,8 @@ import {
   StudyError,
   type Catalog,
 } from "./logic";
+import { isDeckTopic } from "./deck";
+import { deckCatalog } from "./deck-store";
 import { withWords } from "./personal-store";
 import { missingBefore } from "./search";
 import { completedTopics, type Receipt, type Submission } from "./types";
@@ -65,7 +67,9 @@ export async function catalogFor(actor: Actor): Promise<Catalog> {
     : EMPTY;
 }
 
-const gradable = async (actor: Actor, topicId: string) => {
+const gradable = async (actor: Actor, input: Submission) => {
+  const { topicId } = input;
+  if (isDeckTopic(topicId)) return deckCatalog(actor, input);
   const catalog = await catalogFor(actor);
   return isWordTopic(topicId) ? withWords(actor, catalog) : catalog;
 };
@@ -111,7 +115,7 @@ export async function submit(
     const events = await historyFor(actor);
     const previous = events.find((r) => r.id === input.id);
     if (previous) return replay(previous, input);
-    const catalog = await gradable(actor, input.topicId);
+    const catalog = await gradable(actor, input);
     const revision = catalog.entries.find(
       (x) => x.lesson.item.id === input.topicId,
     )?.lesson.item.revision;
@@ -146,7 +150,7 @@ export async function submit(
   const where = { ownerId_id: { ownerId, id } };
   const old = await db.studyEvent.findUnique({ where });
   if (old) return replay(old.receipt as unknown as Receipt, input);
-  let catalog = await gradable(actor, topicId);
+  let catalog = await gradable(actor, input);
   // Written offline against an older edition: grade it with that one, while the lesson is still published.
   if (
     input.occurredAt &&
@@ -216,15 +220,17 @@ export async function submit(
     );
   }
   const receipt = grade(catalog, input, !!completed);
-  // Own words can be practised before any lesson is published.
-  if (digest === EMPTY.digest)
+  // Own words and decks can be practised before any lesson is published. A deck has its own versions,
+  // so its rows always point to this empty edition, whatever was published when it was open.
+  const edition = isDeckTopic(topicId) ? EMPTY.digest : digest;
+  if (edition === EMPTY.digest)
     await db.studyEdition.createMany({
-      data: [{ digest, catalog: { ...EMPTY } }],
+      data: [{ digest: edition, catalog: { ...EMPTY } }],
       skipDuplicates: true,
     });
   // The event and its immutable receipt are a single row, including on parallel retries.
   await db.studyEvent.createMany({
-    data: [{ ownerId, id, topicId, kind, digest, receipt }],
+    data: [{ ownerId, id, topicId, kind, digest: edition, receipt }],
     skipDuplicates: true,
   });
   const saved = await db.studyEvent.findUniqueOrThrow({ where });

@@ -2,10 +2,14 @@ import { z } from "zod";
 import type { Path } from "./plan";
 import { compareLine, isOpen } from "./passage";
 import { scoreOrder } from "./order";
-import { answerOf, checkTyping } from "./practice";
+import { answerOf, checkTyping, fits, isTyped } from "./practice";
+import { isDeckTopic } from "./deck";
 import {
+  cardsOf,
   isChinese,
+  kindOfQuestion,
   normalizeTyping,
+  questionsOf,
   sameJson,
   type Lesson,
   type Receipt,
@@ -14,26 +18,38 @@ import {
 
 export type Entry = {
   lesson: Lesson;
-  key?: { answer: string; explanation: string };
+  // Of the first question. `keys` has every one by ID, when there are several.
+  key?: Key;
+  keys?: Record<string, Key>;
   sheet?: string;
 };
+type Key = { answer: string; explanation: string };
+export const keyOf = (entry: Entry, questionId: string): Key | undefined =>
+  entry.keys?.[questionId] ??
+  (entry.lesson.question?.id === questionId ? entry.key : undefined);
 export type Catalog = { digest: string; entries: Entry[]; paths?: Path[] };
 
 const topicId = z
   .string()
   .regex(/^topic-[a-z0-9-]+$/)
   .max(80);
+const part = z.string().regex(/^[a-z][a-z0-9-]*$/).max(80);
 const practice = z
   .object({
     session: z.string().uuid(),
-    mode: z.enum(["recall", "cloze", "listen", "pinyin"]),
+    mode: z.enum(["recall", "cloze", "listen", "pinyin", "meaning", "wordFamily", "synonyms", "collocations"]),
     phase: z.enum(["copy", "test", "correction"]),
     hinted: z.boolean(),
     ms: z.number().int().min(0).max(3_600_000),
     exact: z.boolean().optional(),
     start: z
-      .object({ topics: z.array(topicId).min(1).max(50), copy: z.boolean() })
+      .object({
+        topics: z.array(topicId).min(1).max(50),
+        cards: z.array(part).optional(),
+        copy: z.boolean(),
+      })
       .strict()
+      .refine((s) => !s.cards || s.cards.length === s.topics.length)
       .optional(),
   })
   .strict();
@@ -45,6 +61,9 @@ export const submission = z
     digest: z.string().regex(/^[a-f0-9]{64}$/),
     kind: z.enum(["complete", "quiz", "typing", "recall", "practice", "passage", "lab"]),
     response: z.string().min(1).max(1000).optional(),
+    cardId: part.optional(),
+    questionId: part.optional(),
+    deckVersion: z.number().int().positive().optional(),
     replaces: z.string().uuid().optional(),
     occurredAt: z.iso.datetime().optional(),
     practice: practice.optional(),
@@ -79,6 +98,9 @@ export const submission = z
       (k) => (x.kind === k) === !!x[k],
     ),
   )
+  .refine((x) => !x.cardId || ["recall", "practice", "typing"].includes(x.kind))
+  .refine((x) => !x.questionId || x.kind === "quiz")
+  .refine((x) => isDeckTopic(x.topicId) === (x.deckVersion !== undefined))
   .refine((x) =>
     x.kind === "recall"
       ? x.response === "remember" || x.response === "forget"
@@ -94,8 +116,15 @@ export class StudyError extends Error {
   }
 }
 
+// What the answer itself said, without what the server added while grading.
+export const submitted = (r: Receipt) =>
+  r.named ? { cardId: r.cardId, questionId: r.questionId } : {};
 export function replay(previous: Receipt, input: Submission) {
+  const { cardId, questionId }: Pick<Submission, "cardId" | "questionId"> = submitted(previous);
   if (
+    cardId !== input.cardId ||
+    questionId !== input.questionId ||
+    previous.deckVersion !== input.deckVersion ||
     previous.id !== input.id ||
     previous.topicId !== input.topicId ||
     previous.digest !== input.digest ||
@@ -120,6 +149,9 @@ export function checkCorrection(
 ) {
   if (!target || target.kind !== "recall" || target.topicId !== input.topicId)
     throw new StudyError("Không tìm thấy lượt ôn cần sửa.", 404);
+  // An old page that does not name the card would correct the first one instead.
+  if ((target.named || input.cardId) && target.cardId !== input.cardId)
+    throw new StudyError("Lượt này thuộc thẻ khác trong bài. Hãy tải lại trang.", 409);
   if (replaced)
     throw new StudyError("Lượt này đã được sửa. Hãy làm mới để xem.", 409);
 }
@@ -134,7 +166,15 @@ export function grade(
     throw new StudyError("Nội dung đã đổi. Hãy mở lại bài.", 409);
   const entry = catalog.entries.find((e) => e.lesson.item.id === input.topicId);
   if (!entry) throw new StudyError("Không tìm thấy bài.", 404);
-  const { item, question, card } = entry.lesson;
+  const { item } = entry.lesson;
+  const cards = cardsOf(entry.lesson),
+    questions = questionsOf(entry.lesson);
+  const card = input.cardId ? cards.find((c) => c.id === input.cardId) : cards[0];
+  const question = input.questionId
+    ? questions.find((q) => q.id === input.questionId)
+    : questions[0];
+  if ((input.cardId && !card) || (input.questionId && !question))
+    throw new StudyError("Thẻ hoặc câu hỏi này không còn trong bài. Hãy mở lại bài.", 409);
   const at = input.occurredAt ? new Date(input.occurredAt) : now;
   if (at.getTime() > now.getTime() + 300_000)
     throw new StudyError("Giờ trên thiết bị đang nhanh. Hãy chỉnh lại đồng hồ.");
@@ -145,6 +185,7 @@ export function grade(
     version: item.version,
     revision: item.revision,
     at: at.toISOString(),
+    ...(input.cardId || input.questionId ? { named: true } : {}),
     ...(input.occurredAt ? { receivedAt: now.toISOString() } : {}),
   };
   if (input.kind === "complete") {
@@ -190,6 +231,8 @@ export function grade(
     const { mode } = input.practice!;
     if (mode === "pinyin" && !(isChinese(item.track) && card.pronunciation))
       throw new StudyError("Thẻ này chưa có Pinyin.");
+    if (!isTyped(mode) && !fits(card, mode))
+      throw new StudyError("Thẻ này chưa có dữ liệu cho dạng luyện này.", 409);
     return {
       ...receipt,
       version: card.version,
@@ -205,18 +248,20 @@ export function grade(
       answer: card.term,
     };
   }
-  if (
-    input.kind === "quiz" &&
-    question &&
-    entry.key &&
-    question.choices.includes(input.response!)
-  ) {
-    return {
-      ...receipt,
-      version: question.version,
-      correct: input.response === entry.key.answer,
-      ...entry.key,
-    };
+  const key = question && keyOf(entry, question.id);
+  if (input.kind === "quiz" && key) {
+    const fill = question.type === "fill";
+    if (fill || question.choices.includes(input.response!))
+      return {
+        ...receipt,
+        version: question.version,
+        questionId: question.id,
+        skill: kindOfQuestion(question),
+        correct: fill
+          ? normalizeTyping(input.response!) === normalizeTyping(key.answer)
+          : input.response === key.answer,
+        ...key,
+      };
   }
   throw new StudyError("Lựa chọn không hợp lệ.");
 }

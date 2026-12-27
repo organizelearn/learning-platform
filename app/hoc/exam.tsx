@@ -12,7 +12,7 @@ import {
 } from "@/lib/study/exam";
 import type { ExamInput, OpenRun } from "@/lib/study/exam-store";
 import { titles } from "@/lib/study/plan";
-import { fold, type Dashboard, type Summary } from "@/lib/study/types";
+import { fold, questionCountOf, questionsIn, type Dashboard, type Summary } from "@/lib/study/types";
 import { stamp } from "./device";
 import { request } from "./request";
 import { useSubmit } from "./use-submit";
@@ -52,9 +52,10 @@ function PartEditor({
         )
         .slice(0, 6)
     : [];
-  const quizzes = data.items.filter(
-    (i) => i.quiz && part.topics.includes(i.id),
-  ).length;
+  // Gaps to fill in and questions to listen to are not part of a mock exam.
+  const quizzes = data.items
+    .filter((i) => part.topics.includes(i.id))
+    .reduce((sum, i) => sum + questionCountOf(i) - questionsIn(i, "fill") - questionsIn(i, "listening"), 0);
   const add = (ids: string[]) =>
     change({ ...part, topics: [...new Set([...part.topics, ...ids])] });
   return (
@@ -102,7 +103,7 @@ function PartEditor({
         </label>
       </div>
       <p>
-        {part.topics.length} bài, {quizzes} bài có câu trắc nghiệm
+        {part.topics.length} bài, {quizzes} câu trắc nghiệm
         {part.questions > quizzes && `. Thi thử sẽ chỉ có ${quizzes} câu`}.
       </p>
       {part.topics.length > 0 && (

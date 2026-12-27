@@ -17,6 +17,9 @@ Theo nguyên tắc [kiểm quyền từng yêu cầu của OWASP](https://cheats
 4. HTTPS, cookie HttpOnly, Secure và SameSite phù hợp luồng cùng origin. Kiểm origin và chống CSRF cho ghi. Không lưu token trong localStorage. Tắt cache chia sẻ, đặt no-store cho dữ liệu riêng và kiểm Back sau logout. Che nội dung trong log, không log signed URL, cookie, email hoặc đáp án.
 5. Tệp ở bucket riêng, khóa đọc từ DB, cấp quyền ngắn hạn sau kiểm chủ, xác nhận kích thước và MIME thực trước hoàn tất. URL đã cấp có thể còn hiệu lực tới hạn, không dựa vào logout để thu hồi. Chặn nội dung thực thi khi render Markdown. Chỉ cho phép truy cập nguồn metadata đã duyệt, kiểm từng chuyển hướng và giới hạn byte, tắt fetch ngoài nếu chưa bảo đảm.
 
+6. **Gợi ý bằng AI.** Mặc định tắt. Yêu cầu chỉ gồm đoạn người học thấy trong ô xem trước và sửa được. Không gửi đường dẫn Windows, tên tệp nguồn, tệp đầy đủ hay lịch sử học. Khóa chỉ nằm ở máy chủ. Kết quả là nháp, người học phải tự thêm. Khi model từ chối, dịch vụ có thể chuyển yêu cầu sang một model Claude khác.
+7. **Chuyển và dọn thư viện cũ.** `/api/library-move` chỉ nhận chủ kho, từ chối ở bản demo. Danh sách bảng được phép nằm cố định trong mã, không có bảng tài khoản và bảng `Study*`.
+
 | Chế độ | Chính sách đích và giới hạn |
 | --- | --- |
 | Máy lạ mặc định | Phiên tạm, hết sau 15 phút không hoạt động theo đề xuất, không lưu bài, outbox, mật khẩu, bản xuất hay gói offline. Xóa trạng thái khi rời phiên, kiểm lại khi khôi phục tab |

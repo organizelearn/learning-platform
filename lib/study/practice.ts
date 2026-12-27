@@ -2,30 +2,67 @@ import {
   normalizeTyping,
   shuffle,
   termPattern,
-  type Lesson,
+  type Card,
   type PracticeDetail,
   type PracticeMode,
   type Receipt,
 } from "./types";
 
-type Card = NonNullable<Lesson["card"]>;
 // A missed card comes back after at most three others, at most three times.
 const GAP = 3;
 const MAX_RETRIES = 3;
 
+export const typedModes = ["recall", "cloze", "listen", "pinyin"] as const satisfies PracticeMode[];
+export const isTyped = (mode: PracticeMode) => (typedModes as readonly string[]).includes(mode);
 export const modeNames: Record<PracticeMode, string> = {
   recall: "Nhớ từ nghĩa",
   cloze: "Điền vào câu",
   listen: "Nghe rồi gõ",
   pinyin: "Gõ Pinyin",
+  meaning: "Đoán nghĩa theo câu",
+  wordFamily: "Từ cùng họ",
+  synonyms: "Từ đồng nghĩa",
+  collocations: "Cụm từ hay đi cùng",
 };
 
 const pinyin = (s: string) =>
   s.normalize("NFC").toLowerCase().replace(/[\s'’\-·]/g, "");
-export const answerOf = (card: Card, mode: PracticeMode) =>
-  mode === "pinyin" ? card.pronunciation : card.term;
+// Everything that counts as right.
+const answersOf = (card: Card, mode: PracticeMode): string[] => {
+  if (mode === "pinyin") return card.pronunciation ? [card.pronunciation] : [];
+  if (mode === "meaning") return [card.meaning];
+  return mode === "wordFamily" || mode === "synonyms" || mode === "collocations" ? (card[mode] ?? []) : [card.term];
+};
+export const answerOf = (card: Card, mode: PracticeMode) => answersOf(card, mode).join(" · ");
+export const fits = (card: Card, mode: PracticeMode) =>
+  answersOf(card, mode).length > 0 && (mode !== "meaning" || termPattern(card.term).test(card.context));
+
+/**
+ * Up to three wrong choices, taken only from what was approved for other cards. Nothing is made up,
+ * and a word that belongs with this card on either side is never offered as wrong.
+ */
+export function choicesFor(card: Card, mode: PracticeMode, others: Card[], seed: string): string[] | undefined {
+  if (isTyped(mode)) return undefined;
+  const own = answersOf(card, mode);
+  if (!own.length) return undefined;
+  const plain = (s: string) => normalizeTyping(s);
+  const words = (c: Card) => [c.term, ...(c.synonyms ?? []), ...(c.wordFamily ?? [])].map(plain);
+  const mine = new Set([...own, ...(mode === "meaning" ? [] : words(card))].map(plain));
+  const wrong: string[] = [];
+  for (const other of shuffle(others, seed + card.id)) {
+    if (other.id === card.id || words(other).includes(plain(card.term)) || words(card).includes(plain(other.term))) continue;
+    const next = answersOf(other, mode).find((a) => !mine.has(plain(a)));
+    if (!next) continue;
+    mine.add(plain(next));
+    if (wrong.push(next) === 3) break;
+  }
+  if (!wrong.length) return undefined;
+  return shuffle([shuffle(own, seed + card.id)[0], ...wrong], seed + "o" + card.id);
+}
 
 export function checkTyping(card: Card, detail: PracticeDetail, typed: string) {
+  if (!isTyped(detail.mode))
+    return answersOf(card, detail.mode).some((a) => normalizeTyping(a) === normalizeTyping(typed));
   const answer = answerOf(card, detail.mode);
   // Dictionary Pinyin: tones and ü count, spacing does not. “ní hǎo” is not “nǐ hǎo”.
   if (detail.mode === "pinyin") return pinyin(answer) === pinyin(typed);
@@ -75,11 +112,15 @@ export const diff = (expected: string, typed: string): Piece[] =>
 export const matched = (pieces: Piece[]) =>
   pieces.reduce((n, p) => n + (p.type === "ok" ? [...p.text].length : 0), 0);
 
-type Slot = { topicId: string; phase: "copy" | "test"; retries: number };
+// `cardId` is missing in sessions from before a lesson could have several cards.
+type Slot = { topicId: string; cardId?: string; phase: "copy" | "test"; retries: number };
+// Names a card inside a session: by itself, or by its lesson in an older session.
+export const slotKey = (s: { topicId: string; cardId?: string }) => s.cardId ?? s.topicId;
 export type SessionState = {
   id: string;
   mode: PracticeMode;
   topics: string[];
+  cards?: string[];
   startedAt: string;
   queue: Slot[];
   // The card whose right answer must be typed once before going on.
@@ -93,9 +134,11 @@ export function startSession(
   topics: string[],
   copy: boolean,
   startedAt: string,
+  cards?: string[],
 ): SessionState {
-  const slot = (phase: Slot["phase"]) => (topicId: string) => ({
-    topicId,
+  const all = topics.map((topicId, i) => ({ topicId, ...(cards ? { cardId: cards[i] } : {}) }));
+  const slot = (phase: Slot["phase"]) => (card: (typeof all)[number]) => ({
+    ...card,
     phase,
     retries: 0,
   });
@@ -103,21 +146,27 @@ export function startSession(
     id,
     mode,
     topics,
+    ...(cards ? { cards } : {}),
     startedAt,
     queue: [
-      ...(copy ? topics.map(slot("copy")) : []),
-      ...shuffle(topics, id).map(slot("test")),
+      ...(copy ? all.map(slot("copy")) : []),
+      ...shuffle(all, id).map(slot("test")),
     ],
     answered: [],
   };
 }
 
+// The card of an answer, named the way this session names its cards.
+export const keyIn = (state: Pick<SessionState, "cards">, e: Receipt) =>
+  state.cards ? slotKey(e) : e.topicId;
+
 // The queue is never stored. It follows from the first answer and every one after it.
 export function advance(state: SessionState, receipt: Receipt): SessionState {
   const { phase } = receipt.practice!;
+  const card = keyIn(state, receipt);
   const answered = [...state.answered, receipt];
   if (phase === "correction")
-    return state.correcting === receipt.topicId
+    return state.correcting === card
       ? {
           ...state,
           answered,
@@ -126,13 +175,14 @@ export function advance(state: SessionState, receipt: Receipt): SessionState {
       : { ...state, answered };
   const [current, ...rest] = state.queue;
   // Two machines answered the same step: both answers stay, the position moves once.
-  if (current?.topicId !== receipt.topicId || current.phase !== phase)
+  if (!current || slotKey(current) !== card || current.phase !== phase)
     return { ...state, answered };
   if (phase === "copy" || receipt.correct)
     return { ...state, answered, queue: rest, correcting: undefined };
   if (current.retries < MAX_RETRIES)
     rest.splice(GAP, 0, { ...current, retries: current.retries + 1 });
-  return { ...state, answered, queue: rest, correcting: receipt.topicId };
+  // A word that was only chosen has nothing to type again.
+  return { ...state, answered, queue: rest, correcting: isTyped(receipt.practice!.mode) ? card : undefined };
 }
 
 export function sessions(events: Receipt[]): SessionState[] {
@@ -149,7 +199,7 @@ export function sessions(events: Receipt[]): SessionState[] {
     const { mode, start } = first.practice!;
     return list.reduce(
       advance,
-      startSession(id, mode, start!.topics, start!.copy, first.at),
+      startSession(id, mode, start!.topics, start!.copy, first.at, start!.cards),
     );
   });
 }
@@ -167,7 +217,10 @@ export type SessionReport = {
 export function report(state: SessionState, chinese: boolean): SessionReport {
   const tests = state.answered.filter((e) => e.practice!.phase === "test");
   const first = new Map<string, Receipt>();
-  for (const e of tests) if (!first.has(e.topicId)) first.set(e.topicId, e);
+  for (const e of tests) {
+    const card = keyIn(state, e);
+    if (!first.has(card)) first.set(card, e);
+  }
   const ms = state.answered.reduce((n, e) => n + e.practice!.ms, 0);
   // Characters that were right, copying and retries included: this is typing speed only.
   const chars = state.answered.reduce(
@@ -180,24 +233,24 @@ export function report(state: SessionState, chinese: boolean): SessionReport {
     hinted: tests.filter((e) => e.practice!.hinted).length,
     ms,
     speed:
-      ms >= 1000 && chars
+      isTyped(state.mode) && ms >= 1000 && chars
         ? Math.round((chars / (chinese ? 1 : 5) / ms) * 60_000)
         : null,
-    hard: [...first.values()].filter((e) => !e.correct).map((e) => e.topicId),
+    hard: [...first].filter(([, e]) => !e.correct).map(([card]) => card),
   };
 }
 
-// Cards whose most recent first try was wrong.
-export function weakTopics(events: Receipt[]) {
+// Cards whose most recent first try was wrong, by card ID.
+export function weakCards(events: Receipt[]) {
   const last = new Map<string, boolean>();
   for (const s of sessions(events).sort((a, b) =>
     a.startedAt.localeCompare(b.startedAt),
   )) {
     const seen = new Set<string>();
     for (const e of s.answered)
-      if (e.practice!.phase === "test" && !seen.has(e.topicId)) {
-        seen.add(e.topicId);
-        last.set(e.topicId, !!e.correct);
+      if (e.practice!.phase === "test" && !seen.has(slotKey(e))) {
+        seen.add(slotKey(e));
+        last.set(slotKey(e), !!e.correct);
       }
   }
   return new Set([...last].filter(([, ok]) => !ok).map(([id]) => id));
@@ -205,6 +258,7 @@ export function weakTopics(events: Receipt[]) {
 
 // The sentence with every form of the answer hidden, or nothing if it is not there.
 export function mask(card: Card) {
+  if (card.cloze && /_{3,}/.test(card.cloze)) return card.cloze;
   const hidden = card.context.replace(termPattern(card.term), "______");
   return hidden === card.context || hidden === "______" ? undefined : hidden;
 }

@@ -1,7 +1,7 @@
 import { labStatus, type Blueprint, type LabStatus } from "./exam";
 import { addDays, buildDeck, dayFormatter, recallsByCard } from "./review";
-import { sessions } from "./practice";
-import { completedTopics, type Dashboard, type Summary } from "./types";
+import { isTyped, sessions, slotKey } from "./practice";
+import { completedTopics, questionCountOf, type Dashboard, type Receipt, type Summary } from "./types";
 
 // `total` 0 means there is nothing to divide by: shown as “Chưa có dữ liệu”, never as 0%.
 export type Ratio = { value: number; total: number };
@@ -77,10 +77,16 @@ export function buildReport(
     .filter((r) => dayOf(r.at) >= from && dayOf(r.at) <= to);
   // The first graded attempt ever, so a retry in this period stays a retry.
   const first = new Map<string, string>();
+  // Each question of a lesson has its own first attempt. With one question the lesson says enough,
+  // which also joins older answers that did not name it.
+  const asked = (e: Receipt) => {
+    const item = byId.get(e.topicId);
+    const several = item && questionCountOf(item) > 1;
+    return [e.topicId, several ? (e.questionId ?? "") : "", e.version].join(":");
+  };
   for (const e of settled.toReversed())
     if (e.kind === "quiz") {
-      const key = e.topicId + ":" + e.version;
-      if (!first.has(key)) first.set(key, e.id);
+      if (!first.has(asked(e))) first.set(asked(e), e.id);
     }
   const quizzes = inside.filter(
     (e) => e.kind === "quiz" && e.correct !== undefined,
@@ -90,12 +96,12 @@ export function buildReport(
     total: list.length,
   });
   const isFirst = (e: (typeof quizzes)[number]) =>
-    first.get(e.topicId + ":" + e.version) === e.id;
+    first.get(asked(e)) === e.id;
   const typed = sessions(settled).flatMap((s) => {
     const seen = new Set<string>();
     return s.answered.filter((e) => {
-      if (e.practice!.phase !== "test" || seen.has(e.topicId)) return false;
-      seen.add(e.topicId);
+      if (e.practice!.phase !== "test" || !isTyped(e.practice!.mode) || seen.has(slotKey(e))) return false;
+      seen.add(slotKey(e));
       return dayOf(e.at) >= from && dayOf(e.at) <= to;
     });
   });

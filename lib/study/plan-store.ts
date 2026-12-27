@@ -19,7 +19,8 @@ import {
   todayIn,
 } from "./personal-store";
 import { agendaKeys, buildAgenda } from "./schedule";
-import { catalogFor, historyFor, type Actor } from "./store";
+import { studyCatalog } from "./deck-store";
+import { historyFor, type Actor } from "./store";
 import type { Dashboard, Receipt, Summary } from "./types";
 import { wordCardOf } from "./words";
 
@@ -211,7 +212,7 @@ export async function savePlan(
         ? (await planRevisions(actor)).find((r) => r.version === input.version)
         : undefined;
     const [catalog, { value: settings }, words] = await Promise.all([
-      catalogFor(actor),
+      studyCatalog(actor),
       settingsFor(actor),
       activeWords(actor),
     ]);

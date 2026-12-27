@@ -22,6 +22,8 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   await page.getByLabel("Lấy dòng 2").check();
   await page.screenshot({ path: "test-results/words-preview.png", fullPage: true });
   await page.getByRole("button", { name: "Thêm 2 từ" }).click();
+  // The meaning is in the preview too, so wait until that is gone: the demo writes one word after the other.
+  await expect(page.getByRole("button", { name: "Thêm 2 từ" })).toHaveCount(0);
   await expect(page.getByText("bờ sông")).toBeVisible();
   const { words, items } = await data(page);
   expect(new Set(words.map((w: { item: { id: string } }) => w.item.id)).size).toBe(2);

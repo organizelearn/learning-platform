@@ -9,9 +9,10 @@ import {
   type RunSummary,
 } from "./exam";
 import { docVersions, latestDoc, listDocs, saveDoc, type Doc } from "./docs";
-import { StudyError, type Catalog } from "./logic";
-import { catalogFor, type Actor } from "./store";
-import { shuffle } from "./types";
+import { keyOf, StudyError, type Catalog } from "./logic";
+import { studyCatalog } from "./deck-store";
+import { type Actor } from "./store";
+import { questionsOf, shuffle } from "./types";
 
 const id = z.uuid();
 const answers = z.record(z.uuid(), z.string().min(1).max(1000));
@@ -62,23 +63,31 @@ export function drawQuestions(
   const key: Stored["key"] = {};
   const used = new Set<string>();
   for (const part of value.parts) {
-    const pool = part.topics
-      .map((t) => byTopic.get(t))
-      .filter((e) => e?.lesson.question && e.key && !used.has(e.lesson.question.id));
-    for (const entry of shuffle(pool, seed + part.id).slice(0, part.questions)) {
-      const q = entry!.lesson.question!;
+    const pool = part.topics.flatMap((t) => {
+      const entry = byTopic.get(t);
+      // A mock exam only has questions with choices that need no sound.
+      return entry
+        ? questionsOf(entry.lesson)
+            .filter((q) => q.type !== "fill" && !q.listen && !used.has(q.id))
+            .flatMap((q) => {
+              const key = keyOf(entry, q.id);
+              return key ? [{ topicId: entry.lesson.item.id, q, answer: key }] : [];
+            })
+        : [];
+    });
+    for (const { topicId, q, answer } of shuffle(pool, seed + part.id).slice(0, part.questions)) {
       used.add(q.id);
       const own = randomUUID();
       questions.push({
         id: own,
-        topicId: entry!.lesson.item.id,
+        topicId,
         quizId: q.id,
         version: q.version,
         partId: part.id,
         prompt: q.prompt,
         choices: q.choices,
       });
-      key[own] = entry!.key!;
+      key[own] = answer;
     }
   }
   return { questions, key };
@@ -171,7 +180,7 @@ export async function saveExam(actor: Actor, input: ExamInput) {
   const now = new Date();
   switch (input.op) {
     case "blueprint": {
-      const { entries } = await catalogFor(actor);
+      const { entries } = await studyCatalog(actor);
       const issues = checkBlueprint(
         input.value,
         entries.map((e) => e.lesson.item),
@@ -190,7 +199,7 @@ export async function saveExam(actor: Actor, input: ExamInput) {
         (d) => d.version === input.version,
       );
       if (!doc) throw new StudyError("Không tìm thấy đề cương.", 404);
-      const catalog = await catalogFor(actor);
+      const catalog = await studyCatalog(actor);
       const drawn = drawQuestions(doc.value, catalog, input.id);
       if (!drawn.questions.length)
         throw new StudyError("Các phần của đề cương chưa có câu trắc nghiệm.");
