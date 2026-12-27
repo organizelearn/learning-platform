@@ -60,6 +60,28 @@
 
 Chọn câu/đoạn có thứ tự, ngôn ngữ và nguồn. Hiển thị từng câu, nghe nếu có giọng, cho gõ hoặc dịch, lưu vị trí theo revision. Chép so với văn bản gốc, hiển thị thêm, thiếu, thay thế và độ chính xác. Không dùng cách tách theo khoảng trắng của tiếng Anh cho chữ Hán. Dịch và nói có thể có nhiều câu đúng, chỉ tự so với mẫu và checklist. Câu đọc hiểu xác định mới chấm theo quiz. IELTS giữ riêng branch academic/general trong lượt, chung contentId của topic. HSK có hai chiều dịch. Thiếu ghi âm không cấp điểm nghe. Offline chỉ dùng văn bản, giọng và đáp án được phép trong gói.
 
+## Luyện theo kỹ năng
+
+> Đã chạy trên máy phát triển 26/12/2026 bằng dữ liệu thử, chưa nghiệm thu. Dùng chung US-20, US-21 và US-24.
+
+Mở từ **Hôm nay** hoặc **Ôn thẻ**. Trang lọc theo tiếng Anh, tiếng Trung hoặc kiến thức. Mỗi dạng cho biết số thẻ hoặc câu của bài **đã học**. Khi chưa có, trang chỉ ra bài cần học trước hoặc nói rằng chưa bài nào có dữ liệu.
+
+| Nhóm | Dạng | Dữ liệu cần |
+| --- | --- | --- |
+| Từ vựng | Lật thẻ, ghép cặp, đoán nghĩa theo câu, từ cùng họ, đồng nghĩa, cụm từ | Thẻ. Ba dạng cuối cần `x-family`, `x-synonyms`, `x-collocations` |
+| Gõ | Gõ mẫu rồi gõ nhớ, Pinyin, thử thách 60 giây, từ hay sai | Thẻ. Thử thách cần bật trò chơi trong Cài đặt |
+| Nghe | Nghe rồi gõ, nghe chép câu, nghe hiểu | Giọng đọc của máy. Nghe hiểu cần `x-skill: listening` và `x-listen` |
+| Đọc và ngữ pháp | Đọc hiểu, điền khuyết, xếp câu, tìm lỗi, ngữ pháp | Câu hỏi. `x-skill` cho biết dạng, bỏ trống là đọc hiểu |
+| Ôn tập và động lực | Câu sai theo dạng, bài yếu 30 ngày, thẻ đến hạn, chuỗi ngày, mục tiêu, thử thách tuần | Lượt học đã lưu |
+
+- **Đáp án.** Lựa chọn sai chỉ lấy từ thẻ khác đã duyệt. Từ đồng nghĩa hoặc cùng họ với thẻ đang hỏi không bị đưa vào làm lựa chọn sai. Không đủ lựa chọn thì chuyển sang gõ, và mục nào trong danh sách đã duyệt cũng được tính đúng.
+- **Câu hỏi.** Mỗi phiên tối đa 20 câu từ 10 bài. Câu chưa làm đứng trước, rồi tới câu sai lần gần nhất. Mỗi câu có kết quả riêng, có đoạn gốc và nút mở bài. Tra được các từ là thẻ của bài.
+- **Nghe hiểu.** Nghe lại bao nhiêu lần cũng được. Lời đọc hiện sau khi trả lời. Máy thiếu giọng đọc thì trang nói rõ và các dạng khác vẫn dùng được. Câu nghe không vào đề thi thử.
+- **Thử thách tốc độ.** Enter chọn chữ của bộ gõ không nộp. Điểm và kỷ lục lưu riêng. Phần luyện lại từ sai là phiên gõ nhớ bình thường.
+- **Động lực.** Ngày tính theo múi giờ tài khoản. Làm lại cùng một thẻ hoặc câu trong ngày chỉ tính một lần. Hôm nay chưa học thì chuỗi tới hôm qua còn nguyên. Thử thách tuần là đạt mục tiêu 5 trong 7 ngày gần nhất.
+
+Nói và viết hiện chỉ là chủ đề để đọc.
+
 ## F-22 · Lịch luyện nâng cao M3
 
 Thử trên bản sao các ca trong [srs.test.ts](https://github.com/organizelearn/learning-platform/blob/e69809c/LearnAndType-main/src/renderer/src/core/srs.test.ts). Thẻ cũ giữ nguyên hạn cho tới khi chọn thuật toán. Chỉ một bộ lập lịch được quyền ghi cho mỗi thẻ. Ghim phiên bản thuật toán, hiển thị chênh lệch trước khi chuyển và khôi phục snapshot khi hủy. Xem [luật kế thừa](../../engineering/learning-engine.md).

@@ -29,9 +29,12 @@ import {
 import { studiedTopics } from "@/lib/study/review";
 import { makeCopy } from "@/lib/study/backup";
 import { checkDraft } from "@/lib/study/draft";
-import { catalogFor, historyFor, submit } from "@/lib/study/store";
+import { listDecks, ownerOf, readDeck, studyCatalog } from "@/lib/study/deck-store";
+import { historyFor, submit } from "@/lib/study/store";
+import { suggest, suggestInput, suggestReady } from "@/lib/study/suggest";
 import { studyRows } from "@/lib/study/copy";
 import { requireRoom, usageFor } from "@/lib/study/usage";
+import { cardsOf } from "@/lib/study/types";
 import { wordCardOf } from "@/lib/study/words";
 
 // Everything under /hoc uses this one route. In development, compiling another route
@@ -63,9 +66,14 @@ export function GET(request: Request) {
       return { words: words.filter((w) => !w.value.archived), notes };
     }
     if (params.has("copy")) return makeCopy(await studyRows(actor), actor.demo);
+    // For the library on Windows, which writes the decks. Only the owner ever reads the answers.
+    if (params.has("decks"))
+      return { owner: ownerOf(actor), demo: actor.demo, ai: suggestReady(actor), decks: await listDecks(actor) };
+    const deck = params.get("deck");
+    if (deck) return readDeck(actor, deck);
     const run = params.get("run");
     if (run) return readRun(actor, run);
-    const catalog = await catalogFor(actor);
+    const catalog = await studyCatalog(actor);
     const sheet = params.get("sheet");
     if (sheet) {
       const found = catalog.entries.find((x) => x.lesson.item.id === sheet);
@@ -81,8 +89,8 @@ export function GET(request: Request) {
     const events = await historyFor(actor);
     if (params.has("review")) {
       const studied = studiedTopics(events);
-      const lessons = catalog.entries.flatMap(({ lesson: { item, card } }) =>
-        card && studied.has(item.id) ? [{ item, card }] : [],
+      const lessons = catalog.entries.flatMap(({ lesson }) =>
+        studied.has(lesson.item.id) ? cardsOf(lesson).map((card) => ({ item: lesson.item, card })) : [],
       );
       const words = (await activeWords(actor)).map(wordCardOf);
       return {
@@ -90,6 +98,7 @@ export function GET(request: Request) {
         cards: [...lessons, ...words].map(({ item, card }) => ({
           topicId: item.id,
           title: item.title,
+          deckVersion: item.deckVersion,
           card,
         })),
       };
@@ -149,6 +158,11 @@ export function POST(request: Request) {
       const input = z.object({ text: z.string().max(262144) }).strict().safeParse(body);
       if (!input.success) throw new StudyError("Bản nháp quá dài hoặc trống.");
       return checkDraft(input.data.text);
+    }
+    if (params.has("suggest")) {
+      const input = suggestInput.safeParse(body);
+      if (!input.success) throw new StudyError("Đoạn gửi để gợi ý tối đa 4.000 ký tự.");
+      return suggest(actor, input.data.text, request.signal);
     }
     // Opening a lock and noting a finished copy must work while everything else is stopped.
     const op = params.has("my") && (body as { op?: unknown } | null)?.op;

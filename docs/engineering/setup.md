@@ -15,6 +15,8 @@ Từ gốc learning-platform. Đọc [AGENTS](../../AGENTS.md) trước khi lậ
 | STUDY_TIMEZONE | Múi giờ IANA quyết định ngày đến hạn của thẻ. Bỏ trống thì dùng Asia/Ho_Chi_Minh |
 | STUDY_OWNER_ID | ID chủ có sẵn. Thiếu hoặc sai thì mọi truy cập bị chặn |
 | STUDY_DB_LIMIT_MB, STUDY_FILES_LIMIT_MB | Hạn mức đã kiểm của gói miễn phí. Bỏ trống thì app khóa ghi phần đó |
+| STUDY_AI_KEY | Khóa Claude API cho **Gợi ý bằng AI**. Bỏ trống thì tắt nút này. Model mặc định Claude Opus 5.6 yêu cầu tài khoản cho phép giữ dữ liệu 30 ngày |
+| STUDY_AI_MODEL, STUDY_AI_URL | Đổi model hoặc địa chỉ dịch vụ. Để trống nếu không cần |
 | STORAGE_DRIVER | Dùng local với đĩa lưu bền hoặc r2 với bucket riêng đã cấu hình CORS cho PUT |
 | R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET | Chỉ khi driver R2 được duyệt. Không cần cho học Markdown |
 
@@ -31,9 +33,10 @@ Nếu thiếu client, rà postinstall và DIRECT_URL. Nếu lỗi extension, ki�
 | Lệnh | Việc làm |
 | --- | --- |
 | `npm run preview` sau build | Chạy website và thư viện bằng dữ liệu mẫu trên localhost:3161. Chỉ dùng với dữ liệu giả, không lưu DB qua lần khởi động lại |
-| `npm run desktop`, `npm run desktop:pack` | Mở ứng dụng Windows hoặc tạo ZIP sau khi cài phụ thuộc trong desktop |
+| `npm run desktop`, `npm run desktop:pack` | Dựng giao diện thư viện vào `desktop/dist`, rồi mở ứng dụng Windows hoặc tạo ZIP. Cần cài phụ thuộc trong desktop trước |
+| `npm run desktop:ui` rồi `npm run test:helper` | Kiểm thử ứng dụng Windows thật. Chạy lại lệnh đầu mỗi khi sửa giao diện thư viện |
 | `$env:STUDY_PACKAGED='build/StudyHub-…/StudyHub.exe'` | Đặt trong PowerShell trước `npm run test:helper` và `npm run test:account` để kiểm tra bản đóng gói cùng web |
-| `npm run typecheck`, `npm run lint`, `npm test` | Kiểu, quy tắc mã và test quy tắc. `npm test` tự dựng PostgreSQL trong bộ nhớ, không đọc DATABASE_URL của bạn |
+| `npm run typecheck`, `npm run lint`, `npm test` | Kiểu, quy tắc mã và test quy tắc. `npm test` tự dựng PostgreSQL trong bộ nhớ, không đọc DATABASE_URL của bạn. Cần `kowledge-base` đặt cạnh repo này vì `deck.test.ts` kiểm Markdown xuất ra bằng bộ kiểm của kho đó |
 | `npm run test:e2e` | Mở Edge với bản thử ở cổng 3159, mỗi ca một kho riêng |
 | `npm run build` rồi `npm run test:account` | Đăng nhập, thu hồi, offline và khóa ghi trên bản build với DB trong bộ nhớ |
 | `npm run study:preview -- --scope content/languages/zh/hsk/01` | So kho Git với bản đang học. Không ghi. Bỏ `--scope` để xem tất cả |

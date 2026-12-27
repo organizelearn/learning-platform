@@ -3,7 +3,7 @@
 > Đề xuất · Rà soát 26/12/2026 · Import, lượt học, lịch, xóa và hàng đợi
 > Căn cứ từ [dữ liệu](data-model.md), [hợp đồng nhập](https://github.com/organizelearn/kowledge-base/blob/main/docs/import-contract.md) và [quyền](security.md). Cập nhật khi đổi API, schema, xử lý lỗi hoặc nền desktop.
 
-Hiện có GET/POST [Better Auth](../../app/api/auth/%5B...all%5D/route.ts) và POST [presign](../../app/api/upload/presign/route.ts) nhận ids từ 1–50 UUID, trả targets đọc từ Item. Các thao tác mới dưới đây là hợp đồng logic cho server actions và truy vấn cùng origin. Chưa có REST API học tập.
+Hiện có GET/POST [Better Auth](../../app/api/auth/%5B...all%5D/route.ts) và POST [presign](../../app/api/upload/presign/route.ts) nhận ids từ 1–50 UUID, trả targets đọc từ Item. Các thao tác mới dưới đây là hợp đồng logic cho server actions và truy vấn cùng origin. Phần đang chạy dùng `/api/study` và `/api/library-move`.
 
 | Thao tác dự kiến | Vào | Thành công và bất biến |
 | --- | --- | --- |
@@ -64,6 +64,14 @@ M2 lưu payload và ID vào outbox trước khi thông báo đã lưu trên máy
 ## Phiên luyện LearnAndType kế thừa
 
 Dùng cùng Receipt và outbox cho thao tác ghi PracticeAttempt. Tạo clientOpId bằng ID lượt, ghi trước khi gửi. Máy chủ kiểm quyền phiên luyện, phase, subjectId và revision, chấm lại câu xác định, ghi lượt, biên nhận và vị trí tiến tới trong một transaction. Hai máy nộp hai lượt khác nhau thì giữ cả hai. Không lùi cursor vì gói tin đến muộn. Khi hai thiết bị cùng sửa thứ tự queue, giữ hai bản và yêu cầu chọn. Chỉ tính lại lịch cho lần kiểm tra có quyền cập nhật theo [bộ lập lịch](../engineering/learning-engine.md). Không ghi lại lượt cũ từ snapshot.
+
+## Đã có · Bộ bài và chuyển thư viện
+
+**Bộ bài.** Ứng dụng Windows ghi nháp ra đĩa trước, rồi gửi `{op: "deck", id, key, baseVersion, owner, value}` tới `POST /api/study?my`. Gửi lại cùng `id` thì nhận lại kết quả cũ. Sai `baseVersion` thì trả 409 để người học ghép. `owner` khác chủ phiên thì từ chối. Lượt học trên bộ bài mang `deckVersion`, nên câu làm offline ở bản 1 vẫn chấm theo bản 1 khi đã có bản 2.
+
+**Trò chơi.** `op: "speed"` và `op: "game"` cũng gửi lại được theo `id`, không cộng điểm hai lần.
+
+**Chuyển thư viện.** `GET /api/library-move` trả ảnh chụp nhất quán của 7 bảng thư viện kèm dấu đối chiếu từng mục. `?file=` trả tệp, `?check=` xem lại một mục. `POST` với `op: "clean"` dọn một mục theo dấu đối chiếu. Mục đã đổi thì trả `changed` và giữ nguyên. Còn lại thì xóa tệp gốc, ảnh thu nhỏ rồi tới bản ghi, trả `done` hoặc `partial`. `op: "groups"` dọn nhãn và bộ sưu tập không còn mục nào dùng. Lỗi ở giữa thì bản ghi còn lại để dọn tiếp.
 
 ## Xung đột và xóa
 

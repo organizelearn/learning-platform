@@ -6,13 +6,29 @@ on:
     tags: ["v*"]
     paths:
       - "desktop/**"
-      - "scripts/desktop-pack.mjs"
+      - "scripts/desktop-*.mjs"
+      # The library window is built from these too.
+      - "components/detail/**"
+      - "components/ui/**"
+      - "app/globals.css"
+      - "app/hoc/markdown.tsx"
+      - "app/hoc/study.css"
+      - "lib/**"
+      - "package-lock.json"
       - "tests/helper/**"
       - ".github/workflows/desktop-windows.yml"
   pull_request:
     paths:
       - "desktop/**"
-      - "scripts/desktop-pack.mjs"
+      - "scripts/desktop-*.mjs"
+      # The library window is built from these too.
+      - "components/detail/**"
+      - "components/ui/**"
+      - "app/globals.css"
+      - "app/hoc/markdown.tsx"
+      - "app/hoc/study.css"
+      - "lib/**"
+      - "package-lock.json"
       - "tests/helper/**"
       - ".github/workflows/desktop-windows.yml"
   workflow_dispatch:

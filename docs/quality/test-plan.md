@@ -34,6 +34,8 @@ Dùng DB trống tách biệt, kho blob giả, bộ [5 ví dụ](https://github.
 | TC-23 | Tích hợp | Có hai nghĩa của một từ, thêm một dòng lặp hệt | xem trước, chọn hai nghĩa và gắn một ghi chú | hai ID khác nhau, liên kết đúng một nghĩa, không tự xuất bản hoặc gọi AI | M3 |
 | TC-24 | Windows | Đã tắt tích hợp Windows và clipboard có văn bản | mở ứng dụng, luyện trò chơi rồi thoát | không đọc clipboard, không chạy nền, không đổi điểm thi hay lịch ôn | M4 |
 
+Các phần thêm sau 24 story có test riêng, không dùng mã TC: thư viện Windows, nhiều thẻ và câu, bộ bài, chuyển thư viện, luyện theo kỹ năng. Tên tệp và kết quả nằm ở [biên bản](../engineering/first-release.md#thư-viện-windows-bộ-bài-và-luyện-theo-kỹ-năng--27122026).
+
 ## Ca biên bắt buộc
 
 - TC-01. [BackupFile v1](../architecture/legacy-desktop.md) thiếu bốn mảng tùy chọn vẫn giữ dữ liệu đích. Giả lập wordId dựng sẵn, pack vắng và sessionId trùng số với attemptId. Phải cách ly tham chiếu thiếu, giữ snapshot đúng hạn và không chạy khôi phục đè nguồn.

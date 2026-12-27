@@ -225,6 +225,17 @@ function SettingsForm({
             />
           </label>
         </div>
+        <label>
+          Mục tiêu mỗi ngày
+          <select
+            className="sh-input"
+            value={value.dailyGoal ?? 0}
+            onChange={(e) => change({ dailyGoal: Number(e.target.value) || undefined })}
+          >
+            <option value={0}>Không đặt</option>
+            {[5, 10, 20, 30, 50].map((n) => <option key={n} value={n}>{n} mục học hoặc luyện</option>)}
+          </select>
+        </label>
         <p>Múi giờ quyết định lúc nào thẻ đến hạn. Đổi múi giờ không sửa lượt cũ.</p>
         <label className="sh-check">
           <input
@@ -232,7 +243,7 @@ function SettingsForm({
             checked={value.games}
             onChange={(e) => change({ games: e.target.checked })}
           />{" "}
-          Trò chơi ghép cặp, điểm chơi tách khỏi kết quả học
+          Trò chơi ghép cặp và thử thách tốc độ, điểm chơi tách khỏi kết quả học
         </label>
         <label className="sh-check">
           <input

@@ -250,6 +250,7 @@ test("Ôn thẻ bằng bàn phím, mất phản hồi, xem hạn và sửa lư�
       digest,
       kind: "recall",
       response: fix.response,
+      cardId: fix.cardId,
       replaces,
     },
   });

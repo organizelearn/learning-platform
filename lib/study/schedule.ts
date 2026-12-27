@@ -1,4 +1,4 @@
-import { addDays, buildDeck, dayFormatter } from "./review";
+import { addDays, buildDeck, dayFormatter, type DeckItem } from "./review";
 import type { Agenda, Plan, Step } from "./plan";
 import {
   cardItems,
@@ -11,6 +11,8 @@ import {
 // Deterministic: the same plan, history and day always give the same agenda.
 export const ALGORITHM = "v1";
 const CARD_MINUTES = 5;
+// Each further card of the same lesson, which is already open by then.
+const NEXT_CARD_MINUTES = 1;
 
 export const weekday = (day: string) =>
   (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7;
@@ -120,18 +122,16 @@ export function buildAgenda({
   left = Math.max(0, left - lockedMinutes);
 
   // 2. Due cards, most overdue first. 3. New lessons by priority, exam, then manual order.
-  const due = buildDeck(
-    cardItems({ items, words }),
-    events,
-    today,
-    timezone,
-    rules,
-  ).due.map((d) => ({
+  // One task per lesson, however many of its cards are due.
+  const byLesson = new Map<string, DeckItem[]>();
+  for (const d of buildDeck(cardItems({ items, words }), events, today, timezone, rules).due)
+    byLesson.set(d.item.id, [...(byLesson.get(d.item.id) ?? []), d]);
+  const due = [...byLesson].map(([id, [first, ...more]]) => ({
     kind: "review" as const,
-    id: d.item.id,
-    minutes: CARD_MINUTES,
+    id,
+    minutes: CARD_MINUTES + NEXT_CARD_MINUTES * more.length,
     reason:
-      d.state!.dueOn === today ? "Đến hạn hôm nay" : "Quá hạn, cần ôn trước",
+      first.state!.dueOn === today ? "Đến hạn hôm nay" : "Quá hạn, cần ôn trước",
   }));
   const rank = new Map(
     plan.steps.map((s, order) => {

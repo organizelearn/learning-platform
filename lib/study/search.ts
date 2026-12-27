@@ -10,7 +10,7 @@ export function searchLessons(items: Summary[], { query, track, level, tag }: Fi
       (!track || i.track === track) &&
       (!level || i.level === level) &&
       (!tag || i.tags?.includes(tag)) &&
-      fold([i.title, i.keyword, i.track, i.level, ...(i.tags ?? [])].join(" ")).includes(wanted),
+      fold([i.title, i.keyword, i.track, i.level, ...(i.tags ?? []), ...(i.terms ?? [])].join(" ")).includes(wanted),
   );
   // Without words to look for, the order of the programme is the useful one.
   if (!wanted) return kept;

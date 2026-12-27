@@ -42,7 +42,9 @@ export async function serve(
         throw new StudyError("Phiên hết hạn hoặc không phải chủ kho.", 401);
       actor = { demo: false, owner: session.user.id };
     }
-    return respond(await work(actor));
+    const value = await work(actor);
+    // A file goes out as it is.
+    return value instanceof Response ? value : respond(value);
   } catch (error) {
     if (error instanceof StudyError)
       return respond({ error: error.message }, error.status);

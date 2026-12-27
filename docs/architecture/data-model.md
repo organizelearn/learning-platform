@@ -74,6 +74,19 @@ Các bảng đề xuất này tách phiên luyện khỏi phiên đăng nhập. 
 
 subjectId tham chiếu nội dung theo loại đã kiểm, ID cá nhân được ánh xạ qua LegacyMap. ID nguồn phải có namespace theo loại để phân biệt word và text. Không dùng PracticeAttempt thay Attempt loại complete, quiz hoặc tự đánh giá. Ghi chú cá nhân dùng Item và Note như [bảng chuyển đổi](legacy-desktop.md). Chưa có migration cho các bảng mới.
 
+## Đã có · Bộ bài, kỹ năng và dữ liệu trên máy
+
+| Nơi lưu | Nội dung | Quy tắc |
+| --- | --- | --- |
+| `StudyDoc`, khóa `deck:<uuid>` | Bộ bài cá nhân theo phiên bản. Mỗi lần duyệt thêm một bản | Máy chủ dựng bài và chấm từ đúng phiên bản. Không cần catalog Git |
+| `StudyEvent.payload` | Thêm `deckVersion`, `cardId`, `questionId` và `skill` | Tùy chọn. Lượt cũ không có `skill` được tính là câu đọc hiểu |
+| `StudyDoc`, khóa `game` | Số lần chơi, điểm chơi và kỷ lục tốc độ từng ngôn ngữ | Tách khỏi lịch ôn, điểm thi và báo cáo |
+| `StudyDoc`, khóa `settings` | Thêm `dailyGoal` từ 1 đến 200 | Bỏ trống là không đặt mục tiêu |
+| `.study-hub/drafts/` | Mỗi tệp là một bản nháp, bản đã duyệt và mã lần gửi | Tên tệp nguồn chỉ nằm ở đây |
+| `.study-hub/move.json`, `.study-hub/moved/` | Sổ chuyển thư viện cũ và bản ghi gốc từng mục | Giữ để đối chiếu, làm tiếp và phục hồi |
+
+Thẻ có thêm `wordFamily`, `synonyms`, `collocations` và `cloze`. Câu hỏi có thêm `skill` (`reading`, `grammar`, `error`, `listening`) và `listen`. Tất cả là tùy chọn. Tên khóa trong Markdown nằm ở [hợp đồng nội dung](https://github.com/organizelearn/kowledge-base/blob/main/docs/import-contract.md). Không có migration mới. Chuỗi ngày, số mục trong ngày, câu sai và bài yếu được tính lại từ lượt học, không lưu riêng.
+
 ## Ví dụ giả · bản ghi sau ACK
 
 ```json

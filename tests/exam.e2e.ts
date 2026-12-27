@@ -36,7 +36,7 @@ test("TC-14, TC-15 · Tạo đề cương, thi thử, hết giờ một điểm,
   await expect(page.getByText("cần đúng 100%")).toBeVisible();
   await expect(page.getByRole("button", { name: "Xem thay đổi" })).toBeDisabled();
   await page.getByLabel("Trọng số %").fill("100");
-  await expect(page.getByText("4 bài có câu trắc nghiệm")).toBeVisible();
+  await expect(page.getByText("4 câu trắc nghiệm")).toBeVisible();
   await page.screenshot({ path: "test-results/outline.png", fullPage: true });
   await page.getByRole("button", { name: "Xem thay đổi" }).click();
   await expect(page.getByText("Tạo đề cương “Kiểm tra tổng hợp”")).toBeVisible();

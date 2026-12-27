@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { _electron, test, expect, type Page } from "@playwright/test";
 import path from "node:path";
+import { MANY } from "./lessons";
 import { OTHER, OWNER, PASSWORD } from "./people";
 
 const CODE = "ma-mo-may-nay";
@@ -22,14 +23,16 @@ test("TC-02 · Không phiên hoặc sai chủ thì không đọc, ghi được g
   baseURL,
 }) => {
   const headers = { Origin: baseURL! };
-  const paths = ["", "?topic=topic-queue", "?review=1", "?plan", "?notebook=1", "?copy=1", "?sheet=topic-queue"];
+  const paths = ["", "?topic=topic-queue", "?review=1", "?plan", "?notebook=1", "?copy=1", "?sheet=topic-queue", "?decks", "?deck=x"];
+  const moves = ["", "?file=x", "?check=x"];
   const denied = async (r: typeof request) => {
     for (const p of paths) {
       const res = await r.get("/api/study" + p);
       expect(res.status(), p).toBe(401);
       expect(res.headers()["cache-control"]).toContain("no-store");
     }
-    for (const p of ["/api/study", "/api/study?plan", "/api/study?exam", "/api/study?my", "/api/study?draft=1", "/api/upload/presign"])
+    for (const p of moves) expect((await r.get("/api/library-move" + p)).status(), p).toBe(401);
+    for (const p of ["/api/library-move", "/api/study", "/api/study?plan", "/api/study?exam", "/api/study?my", "/api/study?draft=1", "/api/study?suggest", "/api/upload/presign"])
       expect((await r.post(p, { headers, data: {} })).status(), p).toBe(401);
   };
   await denied(request);
@@ -312,6 +315,83 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   await expect(page.locator("summary").first()).toContainText("Xếp câu");
 });
 
+test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng, gõ và học khi mất mạng", async ({ page, context, baseURL }) => {
+  await signIn(page);
+  await ready(page);
+  const mine = async () => (await read(page)).events.filter((e: { topicId: string }) => e.topicId === MANY.id);
+  const lesson = async () => {
+    await page.getByRole("button", { name: "Kho bài học" }).first().click();
+    await page.getByRole("searchbox").fill("nhieu the");
+    await page.locator(".sh-list .sh-row").filter({ hasText: MANY.title }).click();
+  };
+  await lesson();
+  await page.getByRole("button", { name: "Xác nhận đã học" }).click();
+  const steps = page.getByRole("group", { name: "Chọn câu" });
+  await expect(steps.getByRole("button")).toHaveCount(3);
+  await steps.getByRole("button", { name: "Câu 3" }).click();
+  await expect(page.getByText("Câu hỏi thử c?")).toBeVisible();
+  await page.getByRole("button", { name: "Đáp án c" }).click();
+  await page.getByRole("button", { name: "Nộp đáp án" }).click();
+  await expect(page.getByText(/Chính xác!/)).toBeVisible();
+  await expect(steps.getByRole("button", { name: "Câu 3, đúng" })).toBeVisible();
+  await steps.getByRole("button", { name: "Câu 1" }).click();
+  await page.getByRole("button", { name: "Đáp án b" }).click();
+  await page.getByRole("button", { name: "Nộp đáp án" }).click();
+  await expect(steps.getByRole("button", { name: "Câu 1, chưa đúng" })).toBeVisible();
+  await page.getByRole("button", { name: "Câu tiếp theo" }).click();
+  await expect(page.getByText("Câu hỏi thử b?")).toBeVisible();
+  await page.getByRole("button", { name: "Luyện gõ" }).click();
+  await page.getByRole("group", { name: "Chọn thẻ" }).getByRole("button", { name: "Thẻ 2" }).click();
+  await expect(page.getByRole("heading", { name: "nghĩa của LIFO" })).toBeVisible();
+  await page.screenshot({ path: "test-results/many.png", fullPage: true });
+  expect((await mine()).map((e: { questionId?: string; correct?: boolean }) => [e.questionId, e.correct])).toEqual([
+    ["quiz-thu-a", false], ["quiz-thu-c", true], [undefined, undefined],
+  ]);
+
+  // Two cards of one lesson, answered differently through the same API the review page uses.
+  const { digest } = await read(page);
+  const recall = (cardId: string, response: string) =>
+    page.request.post("/api/study", { headers: { Origin: baseURL! }, data: { id: randomUUID(), topicId: MANY.id, digest, kind: "recall", cardId, response } });
+  expect((await recall("vocab-thu-khong", "remember")).status()).toBe(409);
+  const deck = await (await page.request.get("/api/study?review=1")).json();
+  expect(deck.cards.filter((c: { topicId: string }) => c.topicId === MANY.id).map((c: { card: { id: string } }) => c.card.id)).toEqual(["vocab-thu-fifo", "vocab-thu-lifo"]);
+
+  // The pack holds every card and question, and the answer names the one that was open.
+  await page.reload();
+  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await page.getByLabel("Mã mở mới").fill(CODE);
+  await page.getByLabel("Nhập lại mã mở").fill(CODE);
+  await page.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
+  await page.getByRole("button", { name: "Tin cậy máy này" }).click();
+  await page.getByLabel("Phần muốn tải").selectOption("FIFO Demo");
+  await page.getByRole("button", { name: "Tải về máy" }).click();
+  await expect(page.getByText(/Đã sẵn sàng dùng khi mất mạng/)).toBeVisible();
+  await context.setOffline(true);
+  await lesson();
+  await page.getByRole("group", { name: "Chọn câu" }).getByRole("button", { name: /Câu 2/ }).click();
+  await page.getByRole("button", { name: "Đáp án b" }).click();
+  await page.getByRole("button", { name: "Nộp đáp án" }).click();
+  await expect(page.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
+  await page.getByRole("button", { name: "Ôn thẻ" }).first().click();
+  await page.getByRole("button", { name: /^Ôn \d+ thẻ mới/ }).click();
+  // Cards from the other tests may stand between these two.
+  const terms = new Set<string>();
+  while (!(terms.has("FIFO") && terms.has("LIFO"))) {
+    const term = await page.locator(".sh-card h2").innerText();
+    terms.add(term);
+    await page.getByRole("button", { name: "Lật thẻ" }).click();
+    await page.keyboard.press(term === "LIFO" ? "1" : "2");
+    await page.getByRole("button", { name: /Thẻ tiếp theo|Xem kết quả/ }).click();
+  }
+  await context.setOffline(false);
+  await expect.poll(async () => (await mine()).length, { timeout: 20000 }).toBe(6);
+  const sent = await mine();
+  expect(sent.find((e: { questionId?: string }) => e.questionId === "quiz-thu-b")).toMatchObject({ correct: true, answer: "Đáp án b" });
+  const recalls = sent.filter((e: { kind: string }) => e.kind === "recall");
+  expect(recalls.map((e: { cardId: string }) => e.cardId).sort()).toEqual(["vocab-thu-fifo", "vocab-thu-lifo"]);
+  expect(recalls.map((e: { response: string }) => e.response).sort()).toEqual(["forget", "remember"]);
+});
+
 test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas và khôi phục tệp", async ({ page, request }) => {
   await page.goto("/gioi-thieu");
   await expect(page.getByRole("heading", { name: /Hôm nay bạn/ })).toBeVisible();
@@ -331,12 +411,18 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
     await btn("Lưu vào thư viện").click();
     await expect(dialog).toHaveCount(0);
   };
+  // Nothing in the older library: the front page is the lessons, and adding is still possible.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/hoc$/);
+  await ready(page);
   await link("Thư viện").click();
   await navigate("Bộ sưu tập");
   await add("Kỹ năng");
   await expect(btn("Kỹ năng · 0")).toBeVisible();
-  await navigate("Hôm nay");
+  await navigate("Ghi chú");
   await add("Bài đọc mới\nHọc cách ghi chú");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Bài đọc mới/ }).click();
   await expect(dialog.getByText(/Học cách ghi chú/)).toBeVisible();
   await dialog.getByLabel("Kỹ năng").click();
@@ -584,36 +670,108 @@ test("Thư viện · Trang chi tiết PDF, sách, canvas, bộ sưu tập, chỉ
   expect(outside).toEqual([]);
 });
 
-test("Windows và web · Ghi chú tạo trong Electron đọc được từ Edge", async ({ page, baseURL }, info) => {
+test("Windows và điện thoại · Tệp trên máy thành bộ bài, học khi mất mạng rồi sửa lên v2 vẫn chấm theo v1", async ({ browser, baseURL }, info) => {
   test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
+  test.setTimeout(120_000);
+  const profile = mkdtempSync(path.join(tmpdir(), "study-")), root = info.outputPath("Thư viện riêng");
+  mkdirSync(root, { recursive: true });
+  writeFileSync(path.join(root, "tệp riêng.md"), "# Kho\n\nFIFO — nhập trước, xuất trước\n\nLIFO — nhập sau, xuất trước\n");
+  // Before the first start: the app never asks another server on this machine.
+  writeFileSync(path.join(profile, "helper.json"), JSON.stringify({ address: baseURL }));
   const desktop = await _electron.launch({
     executablePath: path.resolve(process.env.STUDY_PACKAGED!),
-    env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: info.outputPath("desktop") },
+    env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: profile },
   });
+  // A session of its own with the size of a phone.
+  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await context.newPage();
   try {
     const launch = await desktop.firstWindow();
-    const address = launch.getByLabel("Địa chỉ Study Hub");
-    await expect(address).toHaveValue("http://127.0.0.1:3147");
-    await address.fill(baseURL!);
-    await address.blur();
-    const popup = desktop.waitForEvent("window");
+    let popup = desktop.waitForEvent("window");
     await launch.getByRole("button", { name: "Vào học" }).click();
+    const study = await popup;
+    await study.getByLabel(/email/i).fill(OWNER.email);
+    await study.getByLabel(/mật khẩu/i).fill(PASSWORD);
+    await study.locator("button[type=submit]").click();
+    await ready(study);
+    await desktop.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as never;
+    }, root);
+    popup = desktop.waitForEvent("window");
+    void launch.evaluate(() => (window as unknown as { helper: { study: (s: string) => unknown } }).helper.study("library"));
     const win = await popup;
-    await win.getByLabel(/email/i).fill(OWNER.email);
-    await win.getByLabel(/mật khẩu/i).fill(PASSWORD);
-    await win.locator("button[type=submit]").click();
-    await ready(win);
-    await win.getByRole("link", { name: "Thư viện" }).click();
-    await win.getByRole("button", { name: "Thêm mục" }).click();
-    await win.getByLabel("Nội dung").fill("Từ ứng dụng Windows");
-    await win.getByRole("button", { name: "Lưu vào thư viện" }).click();
-    await expect(win.getByRole("button", { name: /^Từ ứng dụng Windows/ })).toBeVisible();
-    await signIn(page);
-    await ready(page);
-    await page.goto("/ghi-chu");
-    await expect(page.getByRole("button", { name: /^Từ ứng dụng Windows/ })).toBeVisible();
+    await win.getByRole("button", { name: "Chọn thư mục" }).click();
+    await win.getByRole("main").getByRole("button", { name: /tệp riêng/ }).click();
+    await expect(win.getByText("FIFO — nhập trước, xuất trước")).toBeVisible();
+    await win.evaluate(() => getSelection()!.selectAllChildren(document.querySelector("article")!));
+    await win.getByRole("button", { name: "Tạo bộ bài" }).click();
+    await win.getByLabel("Tên bộ bài").fill("Bộ từ Windows");
+    await win.getByRole("button", { name: "Trắc nghiệm từ thẻ" }).click();
+    // The real route, with a service that is only a stand-in.
+    await win.getByRole("button", { name: "Gợi ý bằng AI" }).click();
+    const shown = await win.getByLabel("Nội dung sẽ gửi").inputValue();
+    await win.getByRole("button", { name: "Gửi đoạn này" }).click();
+    await win.getByRole("button", { name: "Thêm 2 mục vào bản nháp" }).click();
+    const asked: string[] = await (await phone.request.get("http://127.0.0.1:3162")).json();
+    expect(asked.length).toBe(1);
+    expect(JSON.parse(asked[0]).messages).toEqual([{ role: "user", content: shown }]);
+    expect(asked[0]).not.toMatch(/tệp riêng|Thư viện riêng|Bộ từ Windows|[A-Z]:\\\\|owner|@/);
+    await win.getByRole("button", { name: "Duyệt bộ bài" }).click();
+    await expect(win.getByText("Đã đồng bộ", { exact: true })).toBeVisible();
+
+    await signIn(phone);
+    await ready(phone);
+    const lesson = async () => {
+      await phone.getByRole("button", { name: /Kho bài/ }).first().click();
+      await phone.getByRole("searchbox").fill("bo tu windows");
+      await phone.locator(".sh-list .sh-row").filter({ hasText: "Bộ từ Windows" }).click();
+    };
+    const deck = async () => (await read(phone)).items.filter((i: { title: string }) => i.title === "Bộ từ Windows");
+    const [item] = await deck();
+    expect(item).toMatchObject({ deckVersion: 1, questionCount: 3, fills: 1 });
+    const mine = async () => (await read(phone)).events.filter((e: { topicId: string }) => e.topicId === item.id);
+    await phone.getByRole("button", { name: /^Thiết bị/ }).first().click();
+    await phone.getByLabel("Mã mở mới").fill(CODE);
+    await phone.getByLabel("Nhập lại mã mở").fill(CODE);
+    await phone.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
+    await phone.getByRole("button", { name: "Tin cậy máy này" }).click();
+    await phone.getByLabel("Phần muốn tải").selectOption("Kiến thức Bộ của tôi");
+    await phone.getByRole("button", { name: "Tải về máy" }).click();
+    await expect(phone.getByText(/Đã sẵn sàng dùng khi mất mạng/)).toBeVisible();
+    await context.setOffline(true);
+    await lesson();
+    await phone.getByRole("button", { name: "Xác nhận đã học" }).click();
+    await phone.getByRole("button", { name: "nhập trước, xuất trước" }).click();
+    await phone.getByRole("button", { name: "Nộp đáp án" }).click();
+    await expect(phone.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
+    await phone.screenshot({ path: "test-results/deck-phone.png", fullPage: true });
+
+    // Meanwhile the right answer changes on Windows.
+    await win.getByRole("radio", { name: "Đáp án đúng là lựa chọn 2 của câu 1", exact: true }).check();
+    await win.getByRole("button", { name: "Duyệt bộ bài" }).click();
+    await expect.poll(async () => (await (await study.request.get(baseURL + "/api/study?decks")).json()).decks[0].version).toBe(2);
+    await context.setOffline(false);
+    await expect.poll(async () => (await mine()).length, { timeout: 20_000 }).toBe(2);
+    expect((await mine()).find((e: { kind: string }) => e.kind === "quiz")).toMatchObject({ deckVersion: 1, correct: true, answer: "nhập trước, xuất trước" });
+    // The same deck again, now with the new answer, and the result is on Windows too.
+    await phone.reload();
+    await phone.getByLabel("Mã mở của máy này").fill(CODE);
+    await phone.getByRole("button", { name: "Mở khóa" }).click();
+    await lesson();
+    await phone.getByRole("button", { name: "nhập trước, xuất trước" }).click();
+    await phone.getByRole("button", { name: "Nộp đáp án" }).click();
+    await expect(phone.getByText(/Chưa đúng/)).toBeVisible();
+    expect((await deck()).length).toBe(1);
+    await study.reload();
+    await ready(study);
+    expect((await (await study.request.get(baseURL + "/api/study")).json()).events.filter((e: { topicId: string }) => e.topicId === item.id).length).toBe(3);
+    const denied = await browser.newContext({ baseURL });
+    expect((await denied.request.get("/api/study?decks")).status()).toBe(401);
+    await denied.close();
   } finally {
     await desktop.close();
+    await context.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
 });
 
@@ -739,6 +897,89 @@ test("PWA · Đủ điều kiện cài, đăng xuất ở thư viện rồi Back
     workers: (await navigator.serviceWorker.getRegistrations()).length,
   }));
   expect(left).toEqual({ databases: [], caches: [], workers: 0 });
+});
+
+test("Windows · Chuyển thư viện cũ về thư mục, hủy thì không mất gì, dọn xong trang chủ mở Kho bài học", async ({ page, baseURL }, info) => {
+  test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
+  test.setTimeout(120_000);
+  await signIn(page);
+  await ready(page);
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const bytes = Buffer.from("Tệp của thư viện cũ\n".repeat(30_000));
+  await page.goto("/tai-lieu");
+  await btn("Thêm mục").click();
+  await btn("Tệp").click();
+  await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "Giáo trình cũ.txt", mimeType: "text/plain", buffer: bytes });
+  await btn("Lưu vào thư viện").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const old = async () => (await page.request.get("/api/library-move")).json();
+  const before = await old();
+  expect(before.items.length).toBeGreaterThan(0);
+  const study = async () => {
+    const { events, items } = await read(page);
+    return { events, items: items.length, decks: (await (await page.request.get("/api/study?decks")).json()).decks };
+  };
+  const learned = await study();
+  expect(learned.events.length).toBeGreaterThan(0);
+
+  const profile = mkdtempSync(path.join(tmpdir(), "study-")), root = info.outputPath("Thư viện mới");
+  mkdirSync(root, { recursive: true });
+  writeFileSync(path.join(profile, "helper.json"), JSON.stringify({ address: baseURL }));
+  const desktop = await _electron.launch({
+    executablePath: path.resolve(process.env.STUDY_PACKAGED!),
+    env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: profile },
+  });
+  try {
+    const launch = await desktop.firstWindow();
+    let popup = desktop.waitForEvent("window");
+    await launch.getByRole("button", { name: "Vào học" }).click();
+    const lessons = await popup;
+    await lessons.getByLabel(/email/i).fill(OWNER.email);
+    await lessons.getByLabel(/mật khẩu/i).fill(PASSWORD);
+    await lessons.locator("button[type=submit]").click();
+    await ready(lessons);
+    await desktop.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as never;
+    }, root);
+    popup = desktop.waitForEvent("window");
+    void launch.evaluate(() => (window as unknown as { helper: { study: (s: string) => unknown } }).helper.study("library"));
+    const win = await popup;
+    await win.getByRole("button", { name: "Chọn thư mục" }).click();
+    await win.getByRole("button", { name: "Chuyển từ máy chủ" }).click();
+    await win.getByRole("button", { name: "Xem danh sách" }).click();
+    const total = before.items.length;
+    await expect(win.getByText("Từ thư viện cũ/Tài liệu/Giáo trình cũ.txt")).toBeVisible();
+    expect(existsSync(path.join(root, "Từ thư viện cũ"))).toBe(false);
+    await win.getByRole("button", { name: `Chuyển ${total} mục` }).click();
+    await expect(win.getByText(`${total}/${total} mục`)).toBeVisible({ timeout: 60_000 });
+    expect(readFileSync(path.join(root, "Từ thư viện cũ/Tài liệu/Giáo trình cũ.txt")).equals(bytes)).toBe(true);
+    expect(readdirSync(path.join(root, ".study-hub/moved")).length).toBe(total + 1);
+    await win.screenshot({ path: "test-results/move.png" });
+    const same = await old();
+    expect([same.items, same.tags, same.collections]).toEqual([before.items, before.tags, before.collections]);
+
+    // Cancelled: nothing happens on the server.
+    const clean = win.getByRole("button", { name: "Dọn trên máy chủ" });
+    await clean.click();
+    await expect(win.getByRole("dialog").getByRole("button", { name: "Dọn trên máy chủ" })).toBeDisabled();
+    await win.getByRole("dialog").getByRole("button", { name: "Hủy" }).click();
+    expect((await old()).items.length).toBe(total);
+    await clean.click();
+    await win.getByRole("dialog").getByLabel(/^Gõ số/).fill(String(total));
+    await win.getByRole("dialog").getByRole("button", { name: "Dọn trên máy chủ" }).click();
+    await expect(win.getByText(`Thư viện cũ trên máy chủ đã trống. Đã dọn ${total} mục.`)).toBeVisible({ timeout: 60_000 });
+    const after = await old();
+    expect([after.items, after.tags]).toEqual([[], []]);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/hoc$/);
+    await ready(page);
+    expect(await study()).toEqual(learned);
+    await win.getByRole("button", { name: /^Tất cả/ }).first().click();
+    await expect(win.getByRole("main").getByRole("button", { name: /Giáo trình cũ/ })).toBeVisible();
+  } finally {
+    await desktop.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  }
 });
 
 test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {

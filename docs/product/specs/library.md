@@ -3,6 +3,8 @@
 > Một phần · Rà soát 26/12/2026 · M1 · P0 · Cả hai · Đã chạy ở bản thử local, chưa nghiệm thu
 > Căn cứ từ [FR-06](../PRD.md), [US-06](../../delivery/backlog.md) và [khảo sát](../../current-state.md). Cập nhật khi đổi quy tắc hoặc TC-06.
 
+> Thư viện tài liệu cá nhân nay nằm trong thư mục trên Windows theo [ADR-004](../../architecture/decisions/004-desktop-library.md). Đặc tả này chỉ nói về kho bài học. Trang `/` mở `/hoc` khi thư viện cũ trên máy chủ đã trống.
+
 **Vấn đề.** Trang thư viện chưa cho mở lại bài và thẻ từ một chủ đề. Là chủ tài khoản, tôi muốn tìm lại bài kể cả khi gõ không dấu.
 
 **Điều kiện trước.** Có revision đã công bố. Chủ có quyền đọc.

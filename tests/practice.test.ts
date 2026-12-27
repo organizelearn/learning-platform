@@ -11,7 +11,7 @@ import {
   report,
   sessions,
   startSession,
-  weakTopics,
+  weakCards,
   type SessionState,
 } from "../lib/study/practice";
 import type { PracticeDetail, Receipt, Submission } from "../lib/study/types";
@@ -93,7 +93,7 @@ test("Thẻ luôn sai kết thúc sau lượt gốc và ba lần luyện lại, 
   // Rebuilt from the saved answers alone, in any order.
   const events = s.answered.toReversed();
   assert.ok(isDone(sessions(events)[0]));
-  assert.deepEqual([...weakTopics(events)], [bad]);
+  assert.deepEqual([...weakCards(events)], [bad]);
   const half = sessions(s.answered.slice(0, 3).toReversed())[0];
   assert.equal(half.queue.length, 5);
   assert.deepEqual(half.queue, s.answered.slice(0, 3).reduce(advance, startSession("s", "recall", topics, false, "")).queue);

@@ -7,28 +7,35 @@ import {
   Pause,
   Volume2,
 } from "lucide-react";
-import { buildDeck, type ReviewCard } from "@/lib/study/review";
+import { buildDeck, type DeckItem, type ReviewCard } from "@/lib/study/review";
 import { titles } from "@/lib/study/plan";
 import {
   advance,
   answerOf,
   checkTyping,
+  choicesFor,
   diff,
   hint,
   isDone,
+  isTyped,
   mask,
   modeNames,
   report,
   sessions,
+  slotKey,
   startSession,
-  weakTopics,
+  typedModes,
+  weakCards,
   type Piece,
   type SessionState,
 } from "@/lib/study/practice";
 import {
   cardItems,
   isChinese,
+  langOf,
+  termPattern,
   type Dashboard,
+  type Lang,
   type PracticeDetail,
   type PracticeMode,
   type Receipt,
@@ -37,9 +44,8 @@ import { request } from "./request";
 import { useSubmit } from "./use-submit";
 
 type Save = (r: Receipt) => void;
-type Deck = { digest: string; cards: ReviewCard[] };
-type Lang = "en" | "zh";
-const langs = { en: "Tiếng Anh", zh: "Tiếng Trung" };
+export type Deck = { digest: string; cards: ReviewCard[] };
+export const langNames = { en: "Tiếng Anh", zh: "Tiếng Trung", vi: "Tiếng Việt" };
 
 // A voice for the language, or nothing when this machine has none.
 export function useVoice(lang: Lang) {
@@ -113,7 +119,7 @@ export function useTypingTime() {
   };
 }
 
-function Session({
+export function Session({
   initial,
   exact,
   copy,
@@ -130,7 +136,7 @@ function Session({
   data: Dashboard;
   save: Save;
   exit: () => void;
-  again: (topics: string[]) => void;
+  again: (cards: ReviewCard[]) => void;
 }) {
   const [state, setState] = useState(initial);
   const [mode, setMode] = useState(initial.mode);
@@ -143,7 +149,11 @@ function Session({
   const time = useTypingTime();
   const composing = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const byTopic = new Map(deck.cards.map((c) => [c.topicId, c]));
+  // A session from before lessons had several cards names the lesson, which means its first card.
+  const byKey = new Map([
+    ...deck.cards.toReversed().map((c) => [c.topicId, c] as const),
+    ...deck.cards.map((c) => [c.card.id, c] as const),
+  ]);
   const items = cardItems(data);
   const trackOf = (id: string) => items.find((i) => i.id === id)?.track;
   const chinese = isChinese(trackOf(state.topics[0]));
@@ -151,20 +161,21 @@ function Session({
   const speak = useVoice(lang);
   const title = titles(items);
 
-  const topicId = state.correcting ?? state.queue[0]?.topicId;
+  const key = state.correcting ?? (state.queue[0] && slotKey(state.queue[0]));
   const phase = state.correcting ? "correction" : state.queue[0]?.phase;
-  const current = topicId ? byTopic.get(topicId) : undefined;
+  const current = key ? byKey.get(key) : undefined;
   // A wrong answer stays on screen above the correction. A right one waits for Enter.
   const waiting = !!feedback && !state.correcting;
   const total = state.topics.length;
   const passed = new Set(
     state.answered
       .filter((e) => e.practice!.phase === "test" && e.correct)
-      .map((e) => e.topicId),
+      .map(slotKey),
   ).size;
 
-  async function submit() {
-    if (composing.current || !current || !phase || !(pending || text.trim()))
+  async function submit(chosen?: string) {
+    const typed = chosen ?? text;
+    if (composing.current || !current || !phase || !(pending || typed.trim()))
       return;
     const detail: PracticeDetail = {
       session: state.id,
@@ -175,13 +186,15 @@ function Session({
       ...(exact ? { exact } : {}),
       ...(state.answered.length
         ? {}
-        : { start: { topics: state.topics, copy } }),
+        : { start: { topics: state.topics, ...(state.cards ? { cards: state.cards } : {}), copy } }),
     };
     const saved = await send({
       topicId: current.topicId,
+      cardId: current.card.id,
+      deckVersion: current.deckVersion,
       digest: deck.digest,
       kind: "practice",
-      response: text,
+      response: typed,
       practice: detail,
     });
     if (!saved) return;
@@ -209,7 +222,7 @@ function Session({
     const r = report(state, chinese);
     return (
       <section className="sh-box sh-card">
-        <h2>Tổng kết phiên gõ</h2>
+        <h2>Tổng kết phiên {isTyped(mode) ? "gõ" : "luyện"}</h2>
         <dl className="sh-facts">
           <div>
             <dt>Đúng ngay lần đầu</dt>
@@ -228,14 +241,14 @@ function Session({
               {String(Math.round(r.ms / 1000) % 60).padStart(2, "0")}
             </dd>
           </div>
-          <div>
+          {isTyped(mode) && <div>
             <dt>Tốc độ</dt>
             <dd>
               {r.speed === null
                 ? "Thiếu mẫu"
                 : r.speed + (chinese ? " chữ/phút" : " WPM")}
             </dd>
-          </div>
+          </div>}
         </dl>
         {r.hard.length > 0 && (
           <>
@@ -243,26 +256,23 @@ function Session({
             <ul className="sh-changes">
               {r.hard.map((id) => (
                 <li key={id}>
-                  <strong lang={lang}>{byTopic.get(id)?.card.term}</strong> ·{" "}
-                  {title(id)}
+                  <strong lang={lang}>{byKey.get(id)?.card.term}</strong> ·{" "}
+                  {title(byKey.get(id)?.topicId ?? id)}
                 </li>
               ))}
             </ul>
           </>
         )}
         <p>
-          {state.topics.some((id) =>
-            ["leitner", "fsrs"].includes(
-              data.rules[items.find((i) => i.id === id)?.cardId ?? ""]
-                ?.algorithm,
-            ),
+          {isTyped(mode) && (state.cards ?? state.topics).some((id) =>
+            ["leitner", "fsrs"].includes(data.rules[byKey.get(id)?.card.id ?? ""]?.algorithm),
           )
             ? "Thẻ đang tính lịch theo cách gõ dùng lần gõ đầu của phiên này. Thẻ khác không đổi lịch."
-            : "Kết quả gõ không đổi lịch ôn thẻ. Lịch chỉ đổi khi bạn tự chấm Nhớ hoặc Quên."}
+            : "Kết quả này không đổi lịch ôn thẻ. Lịch chỉ đổi khi bạn tự chấm Nhớ hoặc Quên."}
         </p>
         <div className="sh-start">
           {r.hard.length > 0 && (
-            <button className="sh-primary" onClick={() => again(r.hard)}>
+            <button className="sh-primary" onClick={() => again(r.hard.flatMap((id) => byKey.get(id) ?? []))}>
               Luyện lại {r.hard.length} từ khó
             </button>
           )}
@@ -286,11 +296,18 @@ function Session({
         </button>
       </section>
     );
-  const card = (waiting ? byTopic.get(feedback.topicId) : current)?.card;
+  const card = (waiting ? byKey.get(slotKey(feedback)) : current)?.card;
   if (!card) return null;
   const showAnswer = phase !== "test";
   const sentence = mode === "cloze" ? mask(card) : undefined;
   const answer = answerOf(card, mode);
+  // Words are asked by choosing. With too little to choose from, any approved answer can be typed.
+  const word = !isTyped(mode);
+  const choices = choicesFor(
+    card, mode,
+    deck.cards.flatMap((c) => (langOf(trackOf(c.topicId)) === langOf(trackOf(current?.topicId ?? "")) ? [c.card] : [])),
+    state.id,
+  );
   return (
     <section
       className="sh-box sh-card"
@@ -342,7 +359,7 @@ function Session({
                 {feedback.correct ? "Chính xác" : "Chưa đúng"} ·{" "}
                 <span lang={lang}>{feedback.answer}</span>
               </strong>
-              {!feedback.correct && (
+              {!feedback.correct && isTyped(feedback.practice!.mode) && (
                 <Diff pieces={diff(feedback.answer!, feedback.response!)} />
               )}
             </div>
@@ -367,8 +384,13 @@ function Session({
               {showAnswer && (
                 <h2 lang={mode === "pinyin" ? undefined : lang}>{answer}</h2>
               )}
-              {phase === "test" && mode === "pinyin" && (
-                <h2 lang="zh">{card.term}</h2>
+              {phase === "test" && (mode === "pinyin" || word) && (
+                <h2 lang={mode === "pinyin" ? "zh" : lang}>{card.term}</h2>
+              )}
+              {mode === "meaning" && (
+                <p className="sh-context" lang={lang}>
+                  {card.context.split(termPattern(card.term)).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}
+                </p>
               )}
               {phase === "test" &&
                 (sentence ? (
@@ -381,7 +403,7 @@ function Session({
               {(phase !== "test" ||
                 mode === "recall" ||
                 (mode === "cloze" && !sentence) ||
-                help.meaning) && (
+                (help.meaning && mode !== "meaning")) && (
                 <p className="sh-context">{card.meaning}</p>
               )}
               {card.pronunciation &&
@@ -389,13 +411,19 @@ function Session({
                 (help.sound || showAnswer) && <p>{card.pronunciation}</p>}
               {phase === "test" && mode === "listen" && !speak && (
                 <p role="alert">
-                  Máy này chưa có giọng đọc {langs[lang].toLowerCase()}.{" "}
+                  Máy này chưa có giọng đọc {langNames[lang].replace("T", "t")}.{" "}
                   <button className="sh-link" onClick={() => setMode("recall")}>
                     Đổi sang nhớ từ nghĩa
                   </button>
                 </p>
               )}
-              <input
+              {choices?.map((choice, i) => (
+                <button key={choice} className="sh-option" disabled={busy || !!pending} onClick={() => { setText(choice); void submit(choice); }}>
+                  <b>{String.fromCharCode(65 + i)}</b>
+                  {choice}
+                </button>
+              ))}
+              {!choices && <input
                 // A new field for every step, so an old composition can never leak into it.
                 key={state.answered.length}
                 ref={input}
@@ -436,17 +464,17 @@ function Session({
                   )
                     void submit();
                 }}
-              />
+              />}
               {error && <p role="alert">{error}</p>}
               <div className="sh-start">
-                <button
+                {(!choices || pending) && <button
                   className="sh-primary"
                   disabled={busy || (!pending && !text.trim())}
-                  onClick={submit}
+                  onClick={() => submit()}
                 >
                   {busy ? "Đang lưu…" : pending ? "Gửi lại" : "Nộp"}
-                </button>
-                {phase === "test" && (
+                </button>}
+                {phase === "test" && !word && (
                   <button
                     className="sh-search"
                     disabled={!!pending}
@@ -467,7 +495,7 @@ function Session({
                     <Volume2 size={16} /> Nghe
                   </button>
                 )}
-                {phase === "test" && mode !== "recall" && !help.meaning && (
+                {phase === "test" && mode !== "recall" && mode !== "meaning" && !help.meaning && (
                   <button
                     className="sh-link"
                     onClick={() => setHelp({ ...help, meaning: true })}
@@ -514,9 +542,9 @@ export default function Practice({
     timezone,
     data.rules,
   );
-  const all = [...fresh, ...due, ...later].map((d) => d.item);
+  const all = [...fresh, ...due, ...later];
   const available = (["en", "zh"] as const).filter((l) =>
-    all.some((i) => isChinese(i.track) === (l === "zh")),
+    all.some((d) => isChinese(d.item.track) === (l === "zh")),
   );
   const [chosenLang, setLang] = useState<Lang>();
   const lang = chosenLang ?? available[0];
@@ -535,14 +563,14 @@ export default function Practice({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const chinese = lang === "zh";
-  const fits = (i: (typeof all)[number]) =>
-    isChinese(i.track) === chinese &&
-    (!group || i.track + " " + i.level === group);
-  const weak = weakTopics(events);
-  const pools: Record<string, typeof all> = {
-    learn: [...fresh, ...due].map((d) => d.item),
-    due: due.map((d) => d.item),
-    weak: all.filter((i) => weak.has(i.id)),
+  const fits = ({ item }: DeckItem) =>
+    isChinese(item.track) === chinese &&
+    (!group || item.track + " " + item.level === group);
+  const weak = weakCards(events);
+  const pools: Record<string, DeckItem[]> = {
+    learn: [...fresh, ...due],
+    due,
+    weak: all.filter((d) => weak.has(d.cardId)),
     all,
   };
   const pool = pools[scope].filter(fits);
@@ -553,14 +581,14 @@ export default function Practice({
   const unfinished = last && !isDone(last) ? last : undefined;
   const usable = mode === "pinyin" && !chinese ? "recall" : mode;
 
-  async function open(topics: string[], old?: SessionState, only?: PracticeMode) {
+  async function open(ids: string[], old?: SessionState, only?: PracticeMode) {
     setLoading(true);
     setError("");
     try {
       const deck = await request<Deck>("?review=1");
-      const have = new Set(deck.cards.map((c) => c.topicId));
-      const ready = topics.filter((id) => have.has(id));
-      if (!ready.length)
+      const byId = new Map(deck.cards.map((c) => [c.card.id, c]));
+      const ready = ids.flatMap((id) => byId.get(id) ?? []);
+      if (!(old ? deck.cards.some((c) => old.topics.includes(c.topicId)) : ready.length))
         throw Error("Các thẻ này chưa có trên máy. Hãy nối mạng hoặc tải thêm bài.");
       const withCopy = copy && !only;
       setActive({
@@ -574,9 +602,10 @@ export default function Practice({
           startSession(
             crypto.randomUUID(),
             only ?? usable,
-            ready,
+            ready.map((c) => c.topicId),
             withCopy,
             new Date().toISOString(),
+            ready.map((c) => c.card.id),
           ),
       });
       window.scrollTo(0, 0);
@@ -600,14 +629,14 @@ export default function Practice({
           setActive(undefined);
           refresh();
         }}
-        again={(topics) => void open(topics, undefined, active.state.mode)}
+        again={(cards) => void open(cards.map((c) => c.card.id), undefined, active.state.mode)}
       />
     );
   const groups = [
     ...new Set(
       all
-        .filter((i) => isChinese(i.track) === chinese)
-        .map((i) => i.track + " " + i.level),
+        .filter((d) => isChinese(d.item.track) === chinese)
+        .map((d) => d.item.track + " " + d.item.level),
     ),
   ];
   return (
@@ -629,7 +658,7 @@ export default function Practice({
             <button
               className="sh-due"
               disabled={loading}
-              onClick={() => open(unfinished.topics, unfinished)}
+              onClick={() => open([], unfinished)}
             >
               <Keyboard size={19} />
               <span>
@@ -646,7 +675,7 @@ export default function Practice({
             className="sh-box sh-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void open(pool.slice(0, size).map((i) => i.id));
+              void open(pool.slice(0, size).map((d) => d.cardId));
             }}
           >
             <div className="sh-fields">
@@ -662,7 +691,7 @@ export default function Practice({
                 >
                   {available.map((l) => (
                     <option key={l} value={l}>
-                      {langs[l]}
+                      {langNames[l]}
                     </option>
                   ))}
                 </select>
@@ -700,11 +729,11 @@ export default function Practice({
                   value={usable}
                   onChange={(e) => setMode(e.target.value as PracticeMode)}
                 >
-                  {Object.entries(modeNames)
-                    .filter(([m]) => m !== "pinyin" || chinese)
-                    .map(([m, name]) => (
+                  {typedModes
+                    .filter((m) => m !== "pinyin" || chinese)
+                    .map((m) => (
                       <option key={m} value={m}>
-                        {name}
+                        {modeNames[m]}
                       </option>
                     ))}
                 </select>

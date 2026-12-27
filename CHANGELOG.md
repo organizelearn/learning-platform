@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Luyện theo kỹ năng** ở Hôm nay và Ôn thẻ, gồm 5 nhóm: từ vựng, gõ, nghe, đọc và ngữ pháp, ôn tập và động lực. Mỗi dòng cho biết có bao nhiêu dữ liệu hoặc cần học bài nào trước. Mới có đoán nghĩa theo câu, từ cùng họ, đồng nghĩa, cụm từ, nghe hiểu, tìm lỗi, thử thách tốc độ, luyện lại câu sai, chuỗi ngày và mục tiêu mỗi ngày. Các dạng chọn từ và chép không đổi lịch ôn. Bài hiện có trong kho chưa có dữ liệu cho họ từ, đồng nghĩa, cụm từ, nghe hiểu, tìm lỗi và ngữ pháp, xem [đặc tả](docs/product/specs/desktop-practice.md#luyện-theo-kỹ-năng).
+- **Bộ bài cá nhân** soạn từ tài liệu trong ứng dụng Windows, không cần AI hay mạng. Duyệt xong thì gửi lên máy chủ và học được trên web, điện thoại. Có thể xuất sang Markdown chuẩn v1.
+- Nút **Gợi ý bằng AI** tắt cho tới khi đặt `STUDY_AI_KEY`. Chỉ gửi đoạn hiện trong ô xem trước. Thêm phụ thuộc `@anthropic-ai/sdk`.
+- Một chủ đề học được với nhiều thẻ và nhiều câu, có câu điền khuyết. Lượt học cũ giữ nguyên.
+- **Chuyển từ máy chủ** trong thư viện Windows chép thư viện cũ về thư mục, đối chiếu từng mục rồi mới cho dọn. Khi thư viện trên máy chủ đã trống, trang `/` mở thẳng `/hoc`.
+- Xóa hẳn một mục nay báo lỗi nếu không xóa được tệp gốc hoặc ảnh thu nhỏ, và giữ mục đó trong thùng rác. Trước đây lỗi này bị bỏ qua.
+- **Thư viện Windows đọc thư mục trên máy**, không cần máy chủ: xem PDF, Markdown, ảnh, video và âm thanh, thêm ghi chú gắn với trang hoặc phút, nhãn, bộ sưu tập, liên kết và Canvas. Đổi tên trong Explorer không làm mất ghi chú. Nút **Thư viện** không còn mở trang `/` của máy chủ, xem [ADR-004](docs/architecture/decisions/004-desktop-library.md).
+
 - Tài liệu, sách, video, canvas và bộ sưu tập có trang chi tiết riêng. PDF đọc ngay trong ứng dụng và nhớ trang. Thùng rác có xóa hẳn tất cả, phải gõ số mục để xác nhận.
 - Ứng dụng Windows báo trạng thái máy chủ: đang kết nối, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Đã thử lượt học offline còn nguyên sau khi đóng hẳn ứng dụng và không bị trùng khi gửi lại.
 - `npm run desktop:pack` tự tải đúng bản Electron có kiểm mã và luôn tạo ZIP hợp lệ, kể cả khi chạy từ Git Bash.

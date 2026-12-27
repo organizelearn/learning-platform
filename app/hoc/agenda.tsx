@@ -47,10 +47,16 @@ export default function Agenda({
       .filter((e) => e.kind === "recall" && dayOf(e.at) === today)
       .map((e) => e.topicId),
   );
-  const done = (t: Task) =>
-    t.kind === "review" ? reviewed.has(t.id) : completed.has(t.id);
   const budget = minutes ?? minutesOn(plan, today);
   const next = buildAgenda({ ...data, plan, minutes: budget });
+  // A lesson with several cards is done when none of them is due any more.
+  const left = new Set(
+    [...next.agenda.items, ...next.agenda.deferred]
+      .filter((t) => t.kind === "review" && items.some((i) => i.id === t.id && i.cardIds))
+      .map((t) => t.id),
+  );
+  const done = (t: Task) =>
+    t.kind === "review" ? reviewed.has(t.id) && !left.has(t.id) : completed.has(t.id);
   const preview = !saved || minutes !== undefined;
   const shown = preview ? next.agenda : saved;
   const kept = new Set(next.agenda.items.map((t) => t.kind + t.id));

@@ -11,20 +11,29 @@ import {
   nativeImage,
   net,
   Notification,
+  protocol,
   session,
   shell,
   Tray,
 } from "electron";
+import { deckCalls } from "./drafts.mjs";
+import { joinCalls, moveCalls } from "./move.mjs";
 import { createHelper, describeServer } from "./helper.mjs";
+import { createLibraryWindow } from "./library-window.mjs";
+import { SCHEME } from "./protocol.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Tests use a folder of their own.
 if (process.env.STUDY_HELPER_DATA) app.setPath("userData", process.env.STUDY_HELPER_DATA);
+// Has to be known before the app is ready. Files are streamed, so a long film never sits in memory.
+protocol.registerSchemesAsPrivileged([
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
 const page = path.join(here, "index.html");
-const file = () => path.join(app.getPath("userData"), "helper.json");
-const stored = () => {
+const file = (name = "helper.json") => path.join(app.getPath("userData"), name);
+const stored = (name) => {
   try {
-    return JSON.parse(readFileSync(file(), "utf8"));
+    return JSON.parse(readFileSync(file(name), "utf8"));
   } catch {
     return {};
   }
@@ -36,10 +45,53 @@ let workspace;
 let tray;
 let quitting = false;
 let term = "";
-// The study window never receives the local helper's preload or its IPC bridge.
+const menu = () =>
+  Menu.buildFromTemplate([
+    { label: "Học tập", click: () => void study() },
+    { label: "Thư viện", click: () => void library.open() },
+    { label: "Tiện ích", click: openWindow },
+    { role: "editMenu" }, { role: "viewMenu" },
+  ]);
+// The launcher comes back when the last large window closes.
+const back = () => {
+  if (!quitting && !workspace && !library.alive) openWindow();
+};
+// Asks the study server as the account that is signed in in the study window. Only this process can do
+// that: the library page has no network, and the study page has no way to the files.
+function request(route, body, signal) {
+  const { address } = helper.settings;
+  return session.defaultSession.fetch(address + route, {
+    cache: "no-store", redirect: "error", credentials: "include", signal,
+    ...(body ? { method: "POST", headers: { "content-type": "application/json", origin: address }, body: JSON.stringify(body) } : {}),
+  });
+}
+const asking = (route, wait) => async (query, body, signal) => {
+  const limit = AbortSignal.timeout(query === "?suggest" ? 120_000 : wait);
+  const response = await request(route + query, body, signal ? AbortSignal.any([limit, signal]) : limit);
+  return { status: response.status, body: await response.json().catch(() => undefined) };
+};
+const send = asking("/api/study", 20_000);
+const library = createLibraryWindow({
+  here, icon, menu, closed: back,
+  more: joinCalls(
+    deckCalls({ send, folder: () => library.pickFolder("Chọn nơi đặt thư mục Markdown"), changed: () => library.tell() }),
+    // The server reads whole files to compare them, which takes a while for a film.
+    moveCalls({ ask: asking("/api/library-move", 600_000), download: (query, signal) => request("/api/library-move" + query, undefined, signal), changed: () => library.tell() }),
+  ),
+  store: {
+    get: () => stored("library.json").folder,
+    set: (folder) => writeFileSync(file("library.json"), JSON.stringify({ folder })),
+  },
+});
+// The study window never receives a preload or an IPC bridge.
 async function study(section) {
+  if (section === "library") {
+    await library.open();
+    window?.hide();
+    return;
+  }
   const origin = helper.settings.address;
-  const target = origin + (section === "library" ? "/" : "/hoc");
+  const target = origin + "/hoc";
   if (!workspace || workspace.isDestroyed()) {
     const win = new BrowserWindow({
       width: 1280, height: 840, minWidth: 360, minHeight: 520,
@@ -58,14 +110,9 @@ async function study(section) {
     });
     win.on("closed", () => {
       workspace = undefined;
-      if (!quitting) openWindow();
+      back();
     });
-    win.setMenu(Menu.buildFromTemplate([
-      { label: "Học tập", click: () => void study("study") },
-      { label: "Thư viện", click: () => void study("library") },
-      { label: "Tiện ích", click: openWindow },
-      { role: "editMenu" }, { role: "viewMenu" },
-    ]));
+    win.setMenu(menu());
   }
   const win = workspace;
   try {
@@ -116,7 +163,7 @@ function openWindow() {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (e) => e.preventDefault());
   window.on("close", (e) => {
-    if (quitting || (!workspace && !helper.staysOnClose())) return;
+    if (quitting || (!workspace && !library.alive && !helper.staysOnClose())) return;
     e.preventDefault();
     window.hide();
   });
@@ -177,7 +224,13 @@ else {
   app.on("second-instance", openWindow);
   app.on("before-quit", () => (quitting = true));
   app.on("window-all-closed", () => app.quit());
-  app.on("will-quit", () => helper.stop());
+  app.on("will-quit", (e) => {
+    helper.stop();
+    if (!library.library) return;
+    // Lets the last note reach the disk before the process ends, but never hangs on a drive that is gone.
+    e.preventDefault();
+    void Promise.race([library.stop(), new Promise((done) => setTimeout(done, 3000))]).finally(() => app.exit());
+  });
   // Not awaited here: Electron only becomes ready once this module has finished loading.
   void app.whenReady().then(ready);
 }

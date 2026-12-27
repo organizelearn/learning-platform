@@ -6,13 +6,16 @@ import { buildDeck, toSrs } from "./review";
 import {
   defaults,
   gameXp,
+  typingSpeed,
   validTimezone,
   type BackupMark,
   type Game,
   type Settings,
 } from "./settings";
 import { SRS_VERSION, type Rules } from "./srs";
-import { catalogFor, historyFor, type Actor } from "./store";
+import { deckInput } from "./deck-input";
+import { saveDeck, studyCatalog } from "./deck-store";
+import { historyFor, type Actor } from "./store";
 import { setLock } from "./usage";
 import { dayFormatter } from "./review";
 import { cardItems } from "./types";
@@ -77,6 +80,7 @@ export const personalInput = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("undo-rules"), ...base }).strict(),
+  deckInput,
   z
     .object({
       op: z.literal("backup"),
@@ -102,6 +106,19 @@ export const personalInput = z.discriminatedUnion("op", [
       misses: z.number().int().min(0).max(500),
     })
     .strict(),
+  // The speed challenge. Copying says nothing about memory, so no card is named here.
+  z
+    .object({
+      op: z.literal("speed"),
+      ...base,
+      lang: z.enum(["en", "zh"]),
+      right: z.number().int().min(0).max(300),
+      wrong: z.number().int().min(0).max(300),
+      chars: z.number().int().min(0).max(5000),
+      ms: z.number().int().min(1000).max(600_000),
+    })
+    .strict()
+    .refine((x) => x.right + x.wrong > 0),
   z
     .object({
       op: z.literal("settings"),
@@ -113,6 +130,7 @@ export const personalInput = z.discriminatedUnion("op", [
           studyAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
           games: z.boolean(),
           drafts: z.boolean(),
+          dailyGoal: z.number().int().min(1).max(200).optional(),
         })
         .strict(),
     })
@@ -230,9 +248,11 @@ export async function savePersonal(actor: Actor, input: PersonalInput) {
           ...(old?.legacy ? { legacy: old.legacy } : {}),
         })),
       );
+    case "deck":
+      return saveDeck(actor, input);
     case "rules": {
       const [catalog, words, events, { value: settings }] = await Promise.all([
-        catalogFor(actor),
+        studyCatalog(actor),
         activeWords(actor),
         historyFor(actor),
         settingsFor(actor),
@@ -249,7 +269,7 @@ export async function savePersonal(actor: Actor, input: PersonalInput) {
         rules,
       );
       const states = new Map(
-        [...deck.due, ...deck.fresh, ...deck.later].map((d) => [d.item.cardId!, d.state]),
+        [...deck.due, ...deck.fresh, ...deck.later].map((d) => [d.cardId, d.state]),
       );
       if (input.cards.some((c) => !states.has(c)))
         throw new StudyError("Có thẻ không còn trong danh sách ôn.", 409);
@@ -290,9 +310,23 @@ export async function savePersonal(actor: Actor, input: PersonalInput) {
       return setLock(actor, input.service, input.locked);
     case "game": {
       const doc = await saveDoc<Game>(actor, "game", input, (old) => ({
+        ...old,
         plays: (old?.plays ?? 0) + 1,
         xp: (old?.xp ?? 0) + gameXp(input.pairs, input.misses),
       }));
+      return { version: doc.version, ...doc.value };
+    }
+    case "speed": {
+      const { lang, right, wrong, chars, ms } = input;
+      const now = { speed: typingSpeed(chars, ms, lang), accuracy: Math.round((100 * right) / (right + wrong)) };
+      const doc = await saveDoc<Game>(actor, "game", input, (old) => {
+        const before = old?.best?.[lang];
+        return {
+          plays: (old?.plays ?? 0) + 1,
+          xp: (old?.xp ?? 0) + (right ? gameXp(right, wrong) : 0),
+          best: { ...old?.best, [lang]: before && before.speed >= now.speed ? before : now },
+        };
+      });
       return { version: doc.version, ...doc.value };
     }
     case "settings": {

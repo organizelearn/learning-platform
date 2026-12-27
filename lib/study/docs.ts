@@ -55,6 +55,18 @@ export async function docVersions<T>(
 export const latestDoc = async <T>(actor: Actor, key: string) =>
   (await docVersions<T>(actor, key, 1))[0] as Doc<T> | undefined;
 
+export async function docVersion<T>(actor: Actor, key: string, version: number): Promise<Doc<T> | undefined> {
+  if (actor.demo) {
+    const raw = await readFile(path.join(folder(actor, key), file(version)), "utf8").catch(() => undefined);
+    return raw ? JSON.parse(raw) : undefined;
+  }
+  const row = await getDbUnfiltered().studyDoc.findUnique({
+    where: { ownerId_key_version: { ownerId: actor.owner, key, version } },
+    select: { doc: true },
+  });
+  return row ? owned<T>(row) : undefined;
+}
+
 // The latest version of every document whose key starts with "prefix:".
 export async function listDocs<T>(actor: Actor, prefix: string) {
   if (!actor.demo) {

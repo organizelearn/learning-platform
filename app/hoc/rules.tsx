@@ -117,8 +117,8 @@ export default function RulesPanel({
               const old = after(d, current(d) === "keep" ? "keep" : current(d), data.today);
               const next = after(d, algorithm, data.today);
               return (
-                <li key={d.item.cardId}>
-                  <strong>{d.item.keyword}</strong>{" "}
+                <li key={d.cardId}>
+                  <strong>{d.term}</strong>{" "}
                   {d.state
                     ? `hạn ${shortDay(d.state.dueOn)}, lần sau ${current(d) === "keep" ? "chưa tính" : shortDay(old!)} → ${shortDay(next!)}`
                     : "thẻ mới, chưa có hạn"}
@@ -141,7 +141,7 @@ export default function RulesPanel({
                   op: "rules",
                   baseVersion: data.rulesVersion,
                   algorithm,
-                  cards: chosen.map((d) => d.item.cardId!),
+                  cards: chosen.map((d) => d.cardId),
                 })
               }
             >

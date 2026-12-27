@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { ArrowRight, BookOpenCheck, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
-import { termPattern, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
+import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Link } from "@/lib/study/words";
 import LabRun from "./lab";
 import Text from "./markdown";
 import PassagePractice from "./passage";
+import { QuestionView } from "./question";
 import { request } from "./request";
 import { useSubmit } from "./use-submit";
 
@@ -21,6 +22,33 @@ type Props = {
   order: () => void;
 };
 
+// Which question or card of the lesson, with what became of each one.
+function Steps({ label, ids, index, results, disabled, pick }: {
+  label: string;
+  ids: string[];
+  index: number;
+  results: Map<string, boolean>;
+  disabled: boolean;
+  pick: (index: number) => void;
+}) {
+  if (ids.length < 2) return null;
+  return (
+    <div className="sh-steps" role="group" aria-label={"Chọn " + label.toLowerCase()}>
+      {ids.map((id, i) => {
+        const result = results.get(id);
+        return (
+          <button key={id} disabled={disabled} aria-pressed={i === index}
+            aria-label={`${label} ${i + 1}${result === undefined ? "" : result ? ", đúng" : ", chưa đúng"}`}
+            className={result === undefined ? "" : result ? "right" : "wrong"}
+            onClick={() => pick(i)}>
+            {i + 1}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Practice({
   lesson,
   digest,
@@ -32,7 +60,12 @@ function Practice({
   note,
   order,
 }: Props) {
-  const { question, card, item, labs = [], passages = [] } = lesson;
+  const { item, labs = [], passages = [] } = lesson;
+  const questions = questionsOf(lesson),
+    cards = cardsOf(lesson);
+  const [at, setAt] = useState({ quiz: 0, typing: 0 });
+  const question = questions[at.quiz],
+    card = cards[at.typing];
   const [mode, setMode] = useState<"quiz" | "typing" | "passage" | "lab">(
     question ? "quiz" : card ? "typing" : passages.length ? "passage" : "lab",
   );
@@ -45,13 +78,26 @@ function Practice({
     setResponse("");
     reset();
   }
+  // The latest answer to each question of this version, newest first in `events`.
+  const latest = (kind: "quiz" | "typing", version: (id: string) => number | undefined) => {
+    const found = new Map<string, boolean>();
+    for (const e of events) {
+      const id = kind === "quiz" ? e.questionId : e.cardId;
+      if (e.kind === kind && e.topicId === item.id && id && !found.has(id) && e.correct !== undefined && e.version === version(id))
+        found.set(id, e.correct);
+    }
+    return found;
+  };
   async function send() {
     if (composing.current) return;
     const saved = await submit({
       topicId: item.id,
       digest,
       kind: done ? (mode === "quiz" ? "quiz" : "typing") : "complete",
-      ...(done ? { response } : {}),
+      deckVersion: item.deckVersion,
+      ...(done
+        ? { response, ...(mode === "quiz" ? { questionId: question?.id } : { cardId: card?.id }) }
+        : {}),
     });
     if (!saved) return;
     clear();
@@ -80,6 +126,16 @@ function Practice({
       </button>
     </>
   );
+  // Enter that only picks a Chinese character must not hand the answer in.
+  const typing = {
+    onCompositionStart: () => { composing.current = true; },
+    onCompositionEnd: () => { composing.current = false; },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && response.trim()) void send();
+    },
+  };
+  const step = mode === "quiz" ? "quiz" : "typing";
+  const more = (step === "quiz" ? questions : cards).length - 1 - at[step];
   const masked = card?.context.replace(termPattern(card.term), "______");
   return (
     <section className="sh-box sh-practice">
@@ -185,24 +241,19 @@ function Practice({
             ))}
           {mode === "quiz" && question ? (
             <>
-              <h2>{question.prompt}</h2>
-              {question.choices.map((choice, i) => (
-                <button
-                  key={choice}
-                  className="sh-option"
-                  aria-pressed={response === choice}
-                  disabled={!!pending || !!receipt}
-                  onClick={() => setResponse(choice)}
-                >
-                  <b>{String.fromCharCode(65 + i)}</b>
-                  {choice}
-                </button>
-              ))}
+              <Steps label="Câu" ids={questions.map((q) => q.id)} index={at.quiz} disabled={!!pending || busy}
+                results={latest("quiz", (id) => questions.find((q) => q.id === id)?.version)}
+                pick={(quiz) => { clear(); setAt({ ...at, quiz }); }} />
+              <QuestionView question={question} lang={langOf(item.track)} value={response} change={setResponse}
+                locked={!!pending || !!receipt} answered={!!receipt} submit={typing} />
             </>
           ) : (
             mode === "typing" &&
             card && (
               <>
+                <Steps label="Thẻ" ids={cards.map((c) => c.id)} index={at.typing} disabled={!!pending || busy}
+                  results={latest("typing", () => item.version)}
+                  pick={(typing) => { clear(); setAt({ ...at, typing }); }} />
                 <h2>{card.meaning}</h2>
                 <p>{masked}</p>
                 <input
@@ -215,21 +266,7 @@ function Practice({
                   value={response}
                   disabled={!!pending || !!receipt}
                   onChange={(e) => setResponse(e.target.value)}
-                  onCompositionStart={() => {
-                    composing.current = true;
-                  }}
-                  onCompositionEnd={() => {
-                    composing.current = false;
-                  }}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.nativeEvent.isComposing &&
-                      e.nativeEvent.keyCode !== 229 &&
-                      response.trim()
-                    )
-                      void send();
-                  }}
+                  {...typing}
                 />
               </>
             )
@@ -252,7 +289,12 @@ function Practice({
                   <p>{receipt.explanation || card?.pronunciation}</p>
                 </div>
               )}
-              <button className="sh-primary" onClick={clear}>
+              {more > 0 && (
+                <button className="sh-primary" onClick={() => { clear(); setAt({ ...at, [step]: at[step] + 1 }); }}>
+                  {step === "quiz" ? "Câu tiếp theo" : "Thẻ tiếp theo"} <ArrowRight size={16} />
+                </button>
+              )}
+              <button className={more > 0 ? "sh-search" : "sh-primary"} onClick={clear}>
                 <RotateCcw size={16} /> Làm lại
               </button>
             </div>
@@ -280,7 +322,7 @@ export default function LessonView(props: Props) {
               <i className="sh-subject-color" style={{ backgroundColor: lesson.item.color }} />
               {lesson.item.level}{lesson.item.draft && " · Bản nháp"}
             </>
-          ) : `${lesson.item.track} ${lesson.item.level} · Bài ${String(lesson.item.number).padStart(2, "0")}`}
+          ) : placeOf(lesson.item)}
         </div>
         <h1>{lesson.item.title}</h1>
         {lesson.item.difficulty && (

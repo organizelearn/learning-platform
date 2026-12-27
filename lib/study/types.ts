@@ -16,6 +16,15 @@ export type Track =
   | "Tiếng Trung";
 export const isChinese = (track?: Track) =>
   track === "HSK" || track === "Tiếng Trung";
+/** The language that is practised. Subjects are read in Vietnamese. */
+export type Lang = "en" | "zh" | "vi";
+export const langOf = (track?: Track): Lang =>
+  isChinese(track) ? "zh" : track === "Kiến thức" || track === "FIFO" ? "vi" : "en";
+// What a question trains. The first two need nothing special, the others are marked by the author.
+export type QuestionKind = "reading" | "fill" | "grammar" | "error" | "listening";
+export type Skill = Exclude<QuestionKind, "fill">;
+// Lists on a card that an author approved. Each one opens its own exercise.
+export type WordList = "wordFamily" | "synonyms" | "collocations";
 export type Summary = {
   id: string;
   title: string;
@@ -28,6 +37,15 @@ export type Summary = {
   quiz: boolean;
   revision: string;
   cardId?: string;
+  // Only when there are several. The lists have the same order, `cardId` is the first card.
+  cardIds?: string[];
+  terms?: string[];
+  // Left out for one or none, as in older catalogs. `quiz` says whether there is a choice question.
+  questionCount?: number;
+  // How many of them are typed instead of chosen.
+  fills?: number;
+  // How many questions or cards have something extra. Left out when there is none.
+  skills?: Partial<Record<Skill | WordList, number>>;
   prerequisites?: string[];
   tags?: string[];
   difficulty?: "beginner" | "intermediate" | "advanced";
@@ -37,6 +55,8 @@ export type Summary = {
   // Sentences that can be typed or translated.
   lines?: number;
   personal?: boolean;
+  // Only for a deck of the owner. An answer names this version, and is graded with it.
+  deckVersion?: number;
 };
 export type Lab = {
   id: string;
@@ -46,20 +66,54 @@ export type Lab = {
   steps: string[];
   checks: string[];
 };
+export type Card = {
+  id: string;
+  version: number;
+  term: string;
+  meaning: string;
+  pronunciation: string;
+  context: string;
+  wordFamily?: string[];
+  synonyms?: string[];
+  collocations?: string[];
+  // A sentence with ____ to use instead of hiding the term in the context.
+  cloze?: string;
+};
+export type Question = {
+  id: string;
+  prompt: string;
+  // Empty for a gap to fill in.
+  choices: string[];
+  version: number;
+  type?: "fill";
+  skill?: Skill;
+  // Read aloud by the machine. Shown only after the answer.
+  listen?: string;
+};
+export const kindOfQuestion = (q: Pick<Question, "type" | "skill">): QuestionKind =>
+  q.type === "fill" ? "fill" : (q.skill ?? "reading");
+export const wordLists = ["wordFamily", "synonyms", "collocations"] as const;
+/** What a lesson can say about its extras before it is opened. */
+export function skillsOf(cards: Partial<Record<WordList, string[]>>[], questions: Pick<Question, "type" | "skill">[]): Pick<Summary, "skills"> {
+  const skills: NonNullable<Summary["skills"]> = {};
+  for (const key of wordLists) {
+    const n = cards.filter((c) => c[key]?.length).length;
+    if (n) skills[key] = n;
+  }
+  for (const q of questions)
+    if (q.skill && q.type !== "fill") skills[q.skill] = (skills[q.skill] ?? 0) + 1;
+  return Object.keys(skills).length ? { skills } : {};
+}
 export type Lesson = {
   item: Summary;
   reading: string;
   academic?: string;
   general?: string;
-  card?: {
-    id: string;
-    version: number;
-    term: string;
-    meaning: string;
-    pronunciation: string;
-    context: string;
-  };
-  question?: { id: string; prompt: string; choices: string[]; version: number };
+  // The first one. All of them are in `cards` and `questions`, which older catalogs do not have.
+  card?: Card;
+  question?: Question;
+  cards?: Card[];
+  questions?: Question[];
   source?: string;
   reviewedAt?: string;
   labs?: Lab[];
@@ -67,7 +121,8 @@ export type Lesson = {
   // An answer sheet exists. It is only sent when the reader asks for it.
   sheet?: boolean;
 };
-export type PracticeMode = "recall" | "cloze" | "listen" | "pinyin";
+// The first four are typed. The others ask about the word itself and never move its schedule.
+export type PracticeMode = "recall" | "cloze" | "listen" | "pinyin" | "meaning" | WordList;
 export type PracticeDetail = {
   session: string;
   mode: PracticeMode;
@@ -79,7 +134,8 @@ export type PracticeDetail = {
   // Upper and lower case count.
   exact?: boolean;
   // On the first answer of a session: enough to rebuild its queue anywhere.
-  start?: { topics: string[]; copy: boolean };
+  // `cards` names one card per topic in the list. Older sessions had one card per lesson.
+  start?: { topics: string[]; cards?: string[]; copy: boolean };
 };
 export type Submission = {
   id: string;
@@ -87,6 +143,11 @@ export type Submission = {
   digest: string;
   kind: "complete" | "quiz" | "typing" | "recall" | "practice" | "passage" | "lab";
   response?: string;
+  // Which card or question of the lesson. Older answers left it out: the lesson had one.
+  cardId?: string;
+  questionId?: string;
+  // Only for a deck of the owner: the version that was open.
+  deckVersion?: number;
   // Only for recall: the earlier self-assessment this one corrects.
   replaces?: string;
   // Set when the answer was first written on a trusted machine, maybe hours before sending.
@@ -106,7 +167,10 @@ export type Receipt = Submission & {
   accuracy?: number;
   explanation?: string;
   answer?: string;
-  cardId?: string;
+  // Of a question, to practise mistakes of one kind later.
+  skill?: QuestionKind;
+  // The answer itself named its card or question. Otherwise the server filled it in.
+  named?: boolean;
   receivedAt?: string;
   // Only on this machine: not confirmed by the server yet.
   pending?: boolean;
@@ -124,7 +188,7 @@ export type Dashboard = {
   paths: Path[];
   plan: Revision | null;
   // The owner's own words. They are cards without a lesson.
-  words: { item: Summary; card: NonNullable<Lesson["card"]> }[];
+  words: { item: Summary; card: Card }[];
   rules: Rules;
   rulesVersion: number;
   settings: Settings;
@@ -141,6 +205,20 @@ export const cardItems = (data: Pick<Dashboard, "items" | "words">) => [
   ...data.items,
   ...data.words.map((w) => w.item),
 ];
+
+export const cardIdsOf = (item: Pick<Summary, "cardId" | "cardIds">) =>
+  item.cardIds ?? (item.cardId ? [item.cardId] : []);
+export const cardsOf = (lesson: Pick<Lesson, "card" | "cards">) =>
+  lesson.cards ?? (lesson.card ? [lesson.card] : []);
+export const questionsOf = (lesson: Pick<Lesson, "question" | "questions">) =>
+  lesson.questions ?? (lesson.question ? [lesson.question] : []);
+export const questionCountOf = (item: Summary) =>
+  item.questionCount ?? (item.quiz ? 1 : 0);
+export function questionsIn(item: Summary, kind: QuestionKind): number {
+  if (kind === "fill") return item.fills ?? 0;
+  if (kind !== "reading") return item.skills?.[kind] ?? 0;
+  return questionCountOf(item) - (["fill", "grammar", "error", "listening"] as const).reduce((n, k) => n + questionsIn(item, k), 0);
+}
 
 export function completedTopics(items: Summary[], events: Receipt[]) {
   const current = new Map(items.map((item) => [item.id, item.revision]));
@@ -208,3 +286,6 @@ export function shuffle<T>(list: T[], seed: string) {
   }
   return out;
 }
+/** Where a lesson belongs, as shown next to its title. */
+export const placeOf = (i: Summary) =>
+  i.track === "Kiến thức" ? i.level : `${i.track} ${i.level}` + (i.deckVersion ? "" : " · Bài " + String(i.number).padStart(2, "0"));

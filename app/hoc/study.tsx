@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock3,
   Download,
+  Dumbbell,
   Gamepad2,
   GraduationCap,
   Keyboard,
@@ -35,6 +36,7 @@ import { signOutAction } from "@/app/actions/auth";
 import {
   cardItems,
   completedTopics,
+  placeOf,
   type Dashboard,
   type Lesson,
   type Receipt,
@@ -65,6 +67,7 @@ import Game from "./game";
 import { Notes, Words } from "./notebook";
 import ReportView from "./report";
 import Practice from "./practice";
+import Skills from "./skills";
 import SentenceOrder from "./order";
 import { Reminders } from "./settings";
 import { DevicePanel, kindNames, LockScreen, stamp, SyncBar, useDevice } from "./device";
@@ -92,6 +95,7 @@ type View =
   | "plan"
   | "review"
   | "practice"
+  | "skills"
   | "order"
   | "report"
   | "exams"
@@ -115,7 +119,6 @@ const names: Partial<Record<Track, string>> = {
   FIFO: "Ví dụ kỹ thuật",
 };
 const shelves: View[] = ["library", "words", "notes", "drafts"];
-const number = (n: number) => String(n).padStart(2, "0");
 
 // The encrypted pack survives signing out, everything readable does not.
 async function leave() {
@@ -552,7 +555,7 @@ export default function Study({ demo }: { demo: boolean }) {
           <strong>{i.title}</strong>
           <small>
             {i.color && <i className="sh-subject-color" style={{ backgroundColor: i.color }} />}
-            {i.track === "Kiến thức" ? i.level : `${i.track} ${i.level} · Bài ${number(i.number)}`}
+            {placeOf(i)}
             {i.keyword && i.keyword !== i.title && " · " + i.keyword}
             {i.draft && " · Bản nháp"}
           </small>
@@ -581,7 +584,7 @@ export default function Study({ demo }: { demo: boolean }) {
                 aria-current={
                   view === id ||
                   (view === "lesson" && id === origin) ||
-                  ((view === "practice" || view === "game" || view === "order") && id === "review") ||
+                  ((view === "practice" || view === "skills" || view === "game" || view === "order") && id === "review") ||
                   (shelves.includes(view) && id === "library") ||
                   ((view === "history" || view === "exams") && id === "report")
                     ? "page"
@@ -613,7 +616,7 @@ export default function Study({ demo }: { demo: boolean }) {
               <span className="sh-demo">Bản thử</span>
             ) : (
               <>
-                <Link href="/">Thư viện</Link>
+                <Link href="/tai-lieu">Thư viện</Link>
                 <button
                   aria-label="Đăng xuất"
                   onClick={() =>
@@ -699,7 +702,7 @@ export default function Study({ demo }: { demo: boolean }) {
               </div>
               <h2>{hero.title}</h2>
               <p>
-                {hero.track === "Kiến thức" ? hero.level : `${hero.track} ${hero.level} · Bài ${number(hero.number)}`}
+                {placeOf(hero)}
                 <span>·</span> <Clock3 size={15} />{" "}
                 {hero.minutes} phút
               </p>
@@ -737,6 +740,14 @@ export default function Study({ demo }: { demo: boolean }) {
                 <ArrowRight size={18} />
               </button>
             )}
+              <button className="sh-due" onClick={() => go("skills")}>
+                <Dumbbell size={19} />
+                <span>
+                  <strong>Luyện theo kỹ năng</strong>
+                  <small>Từ vựng, gõ, nghe, đọc và ôn lỗi sai</small>
+                </span>
+                <ArrowRight size={18} />
+              </button>
               {studied && (
                 <button className="sh-due" onClick={() => go("practice")}>
                   <Keyboard size={19} />
@@ -968,6 +979,14 @@ export default function Study({ demo }: { demo: boolean }) {
             refresh={refresh}
             open={open}
           />
+        )}
+        {view === "review" && data && (
+          <button className="sh-back" onClick={() => go("skills")}>
+            <Dumbbell size={16} /> Luyện theo kỹ năng
+          </button>
+        )}
+        {view === "skills" && data && (
+          <Skills data={data} save={save} refresh={refresh} open={open} go={go} />
         )}
         {view === "review" && data?.settings.games && (
           <button className="sh-back" onClick={() => go("game")}>

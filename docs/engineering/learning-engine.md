@@ -37,6 +37,8 @@ Hai chế độ cần tách rõ. Quy tắc Nhớ/Quên phía trên áp dụng ch
 - gradeForAccuracy cho bài chép cũ dùng dưới 85% là Again, dưới 98% hoặc đã gợi ý là Hard sau khi qua ngưỡng 85%, từ 98% đến dưới 100% là Good, 100% không gợi ý là Easy. Bài dịch tự do tự đánh giá. Điểm thi thử tách riêng.
 - Phiên M2 không đưa lượt copy, correction và thử lại có đáp án sẵn vào tử số nhớ. M3 thử các ranh giới 84/85/97/98/100, nhập hai lần, đổi timezone, so hạn trước và sau rồi cho chủ chọn giữ hoặc chuyển. Nếu phục hồi snapshot sau khi đã phát sinh lượt mới, giữ lượt sau mốc để tính lại theo thuật toán đã chọn.
 
+**Đã có.** Chỉ bốn dạng gõ (nhớ từ nghĩa, điền câu, nghe rồi gõ, Pinyin) đưa kết quả vào lịch Leitner hoặc FSRS và trục gõ của báo cáo. Đoán nghĩa, từ cùng họ, đồng nghĩa, cụm từ và thử thách tốc độ không đổi lịch.
+
 ## Báo cáo theo mục tiêu và phiên bản
 
 | Trục | Tử số và mẫu số | Cách đọc |
