@@ -65,6 +65,9 @@ test("TC-02 · Thu hồi phiên từ máy khác, đăng xuất rồi Back không
   await other.context().close();
   expect((await page.request.get("/api/study")).status()).toBe(200);
   await page.getByRole("button", { name: "Đăng xuất" }).click();
+  const ask = page.getByRole("dialog", { name: /^Đăng xuất khỏi Study Hub/ });
+  await expect(ask.getByRole("button", { name: "Ở lại" })).toBeFocused();
+  await ask.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/dang-nhap/);
   await page.goBack();
   await expect(page).toHaveURL(/dang-nhap/);
@@ -440,6 +443,11 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await btn("Sửa ghi chú").click();
   await dialog.getByLabel("Nội dung ghi chú").fill("Một ví dụ mới");
   await btn("Lưu ghi chú").click();
+  // Saving a note leaves the item open, with the note in it and an empty field for the next one.
+  await expect(dialog.locator("p", { hasText: "Một ví dụ mới" })).toBeVisible();
+  await expect(dialog.getByLabel("Nội dung ghi chú")).toHaveValue("");
+  await expect(btn("Thêm ghi chú")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await navigate("Bộ sưu tập");
   await btn("Kỹ năng · 1").click();
@@ -478,6 +486,9 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await dialog.getByLabel("Trang hiện tại").fill("12");
   await dialog.getByLabel("Tổng số trang").fill("48");
   await btn("Lưu thông tin").click();
+  await expect(page.getByText("Đã lưu", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Trang hiện tại")).toHaveValue("12");
+  await page.keyboard.press("Escape");
   await expect(lesson).toContainText("25%");
   await page.screenshot({ path: "test-results/library.png", fullPage: true });
   await navigate("Tài liệu");
@@ -495,8 +506,9 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await btn("Chuyển vào thùng rác").click();
   await expect(lesson).toHaveCount(0);
   await page.goto("/thung-rac");
-  page.once("dialog", (prompt) => void prompt.accept());
   await btn("Xóa hẳn").click();
+  await expect(dialog.getByRole("button", { name: "Giữ lại" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Xóa hẳn" }).click();
   await expect(btn("Xóa hẳn")).toHaveCount(0);
 });
 
@@ -673,7 +685,7 @@ test("Thư viện · Trang chi tiết PDF, sách, canvas, bộ sưu tập, chỉ
   await expect(btn("Xóa hẳn tất cả")).toBeDisabled();
   await dialog.getByLabel(/^Gõ số/).fill("1");
   await btn("Xóa hẳn tất cả").click();
-  await expect(page.getByText("Thùng rác trống.")).toBeVisible();
+  await expect(page.getByText("Thùng rác trống", { exact: true })).toBeVisible();
   expect(outside).toEqual([]);
 });
 

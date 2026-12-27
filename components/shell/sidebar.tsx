@@ -24,7 +24,7 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
         <span className="font-display text-[15px] font-bold tracking-tight">Study Hub</span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
+      <nav aria-label="Thư viện" className="flex-1 overflow-y-auto px-2.5 pb-4">
         <ul className="space-y-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);

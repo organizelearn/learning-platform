@@ -20,7 +20,7 @@ import { historyFor, type Actor } from "./store";
 import { setLock } from "./usage";
 import { dayFormatter } from "./review";
 import { cardItems } from "./types";
-import { senseKey, wordCard, wordCardOf, type Note, type Saved, type Word } from "./words";
+import { LIST_LIMIT, senseKey, wordCard, wordCardOf, type Note, type Saved, type Word } from "./words";
 
 const defaultZone = () => process.env.STUDY_TIMEZONE || "Asia/Ho_Chi_Minh";
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -35,6 +35,7 @@ const imageUrlSchema = z
   )
   .optional();
 const cefrSchema = z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]).optional();
+const related = z.array(text(120)).max(LIST_LIMIT).optional();
 const word = z
   .object({
     lang: z.enum(["en", "zh"]),
@@ -49,6 +50,10 @@ const word = z
     imageUrl: imageUrlSchema,
     cefr: cefrSchema,
     tags: z.array(text(40)).max(20).optional(),
+    wordFamily: related,
+    synonyms: related,
+    collocations: related,
+    cloze: optional(600).refine((s) => !s || /_{3,}/.test(s), "Câu điền khuyết cần chỗ trống viết bằng ____."),
     archived: z.boolean().optional(),
   })
   .strict();

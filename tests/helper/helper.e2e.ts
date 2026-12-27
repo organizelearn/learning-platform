@@ -155,6 +155,15 @@ test("Tra nhanh · Phím tắt mở cửa sổ nổi từ kho có sẵn, không 
     await expect(quick.getByText("Nghĩa tiếng Việt")).toBeVisible();
     expect(await quick.locator("label input").first().inputValue()).toBe("đàm phán");
     expect(await quick.evaluate(() => "helper" in window || "library" in window || "require" in window)).toBe(false);
+    // It looks like the rest of the app and follows Windows between light and dark.
+    expect(await quick.evaluate(() => document.fonts.load('14px "Be Vietnam Pro"').then((f) => f.length > 0 && getComputedStyle(document.body).fontFamily))).toContain("Be Vietnam Pro");
+    const paper = () => quick.evaluate(() => getComputedStyle(document.querySelector("#root > div")!).backgroundColor);
+    await quick.emulateMedia({ colorScheme: "light" });
+    await expect.poll(paper).toBe("rgb(245, 246, 248)");
+    await quick.screenshot({ path: info.outputPath("quick-light.png") });
+    await quick.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(paper).toBe("rgb(15, 18, 22)");
+    await quick.screenshot({ path: info.outputPath("quick-dark.png") });
     // The bridge must never end up in the hands of another page.
     const home = quick.url();
     await quick.evaluate(() => { location.href = "https://example.com/"; });

@@ -1,5 +1,11 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ExternalLink, Keyboard, Lightbulb, Plus, Sparkles, StickyNote, TriangleAlert, Volume2, X } from "lucide-react";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import { lookupBuiltInWord, lookupCefr, lookupExamWord } from "../../lib/study/packs";
 import {
   buildGroupClassifier,
@@ -24,6 +30,7 @@ import {
   type WordnetTopics,
 } from "../../lib/study/vocab/wordnet";
 import type { Saved, Word } from "../../lib/study/words";
+import { useDark } from "./dark";
 
 type QuickConfig = { geminiApiKey: string; speechRate: number };
 type QuickBridge = {
@@ -41,6 +48,12 @@ type QuickBridge = {
 
 const api = (window as unknown as { quickApi: QuickBridge }).quickApi;
 const CUSTOM_GROUP = "__custom__";
+
+const ring = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+const field = "rounded-lg border border-input bg-background px-2.5 py-1.5 " + ring;
+const main = "inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-50 " + ring;
+const plain = "inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-input px-2.5 py-1.5 hover:bg-accent disabled:cursor-default disabled:opacity-50 " + ring;
+const ghost = "inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground " + ring;
 
 function pickTerm(raw: string): string {
   return raw
@@ -66,6 +79,10 @@ function speakWord(text: string, rate = 0.95) {
 }
 
 function QuickPopup() {
+  const dark = useDark();
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   const [term, setTerm] = useState("");
   const [row, setRow] = useState<LookupRow>({ term: "", meaning: "" });
   const [definitions, setDefinitions] = useState<string[]>([]);
@@ -297,25 +314,26 @@ function QuickPopup() {
   const cefr = row.cefr ?? examEntry?.cefr ?? lookupCefr(row.term);
 
   return (
-    <div className="flex h-full flex-col bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <div className="drag-bar flex items-center justify-between border-b border-slate-200 px-3.5 py-2 text-sm dark:border-slate-800">
-        <span className="font-semibold">⌨️ Tra nhanh · Study Hub</span>
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <div className="drag-bar flex items-center justify-between border-b bg-card px-3.5 py-2 text-sm">
+        <span className="flex items-center gap-2 font-semibold"><Keyboard className="size-4 text-primary" aria-hidden /> Tra nhanh · Study Hub</span>
         <div className="no-drag flex items-center gap-1">
           <button
             type="button"
-            className="cursor-pointer rounded px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className={ghost}
             onClick={() => void api.openStudy(`#tra=${encodeURIComponent(row.term || term)}`)}
             title="Mở trong Study Hub"
           >
-            Mở app ↗
+            Mở app <ExternalLink className="size-3.5" aria-hidden />
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded px-2 py-0.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className={ghost}
             onClick={() => void api.hide()}
             title="Đóng (Esc)"
+            aria-label="Đóng"
           >
-            ✕
+            <X className="size-4" aria-hidden />
           </button>
         </div>
       </div>
@@ -333,21 +351,24 @@ function QuickPopup() {
             autoFocus
             value={term}
             onChange={(e) => setTerm(e.target.value)}
+            aria-label="Từ cần tra"
             placeholder="Copy từ tiếng Anh rồi nhấn phím tắt, hoặc gõ…"
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
+            className={field + " min-w-0 flex-1 text-sm"}
           />
           <button
             type="submit"
-            className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            className={main + " text-sm"}
           >
             Tra
           </button>
           {row.term && (
             <button
               type="button"
-              className="cursor-pointer rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              className={plain}
               title="Ghi chú nhanh"
+              aria-label="Ghi chú nhanh"
+              aria-expanded={noteOpen}
               onClick={() => {
                 setNoteBody(
                   `[[${row.term}]] — ${row.meaning}${row.context ? `\n\n> ${row.context}` : ""}\n`,
@@ -355,30 +376,31 @@ function QuickPopup() {
                 setNoteOpen((v) => !v);
               }}
             >
-              🗒️
+              <StickyNote className="size-4" aria-hidden />
             </button>
           )}
         </form>
 
         {noteOpen && (
-          <div className="mt-2.5 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+          <div className="mt-2.5 rounded-lg border bg-card p-2.5">
             <textarea
               rows={3}
+              aria-label="Nội dung ghi chú"
               value={noteBody}
               onChange={(e) => setNoteBody(e.target.value)}
-              className="w-full rounded border border-slate-300 p-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+              className={field + " w-full text-xs"}
             />
             <div className="mt-1.5 flex justify-end gap-1.5">
               <button
                 type="button"
-                className="cursor-pointer rounded border border-slate-300 px-2.5 py-1 text-xs"
+                className={plain + " text-xs"}
                 onClick={() => setNoteOpen(false)}
               >
                 Hủy
               </button>
               <button
                 type="button"
-                className="cursor-pointer rounded bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white"
+                className={main + " text-xs"}
                 onClick={() => void saveQuickNote()}
               >
                 Lưu ghi chú
@@ -386,24 +408,24 @@ function QuickPopup() {
             </div>
           </div>
         )}
-        {noteMsg && <p className="mt-1.5 text-xs text-emerald-600">{noteMsg}</p>}
+        {noteMsg && <p role="status" className={"mt-1.5 text-xs " + (noteOpen ? "text-destructive" : "text-success")}>{noteMsg}</p>}
 
         {status === "idle" && (
-          <p className="mt-8 text-center text-sm text-slate-500">
+          <p className="mt-8 text-center text-sm text-muted-foreground">
             Bôi đen từ tiếng Anh ở bất kỳ ứng dụng nào, nhấn <b>Ctrl+C</b> rồi bấm phím tắt tra nhanh.
           </p>
         )}
         {status === "loading" && (
-          <p className="mt-6 text-center text-sm text-slate-500">Đang tra “{row.term}”…</p>
+          <p className="mt-6 text-center text-sm text-muted-foreground">Đang tra “{row.term}”…</p>
         )}
 
         {(status === "done" || status === "notfound" || status === "offline") && (
           <div className="mt-3 space-y-2.5">
             <div className="flex flex-wrap items-baseline gap-2">
               {row.emoji && <span className="text-xl">{row.emoji}</span>}
-              <span className="text-2xl font-bold">{row.term}</span>
-              {row.pronunciation && <span className="text-sm text-slate-500">{row.pronunciation}</span>}
-              {row.partOfSpeech && <span className="text-xs text-slate-500">({row.partOfSpeech})</span>}
+              <span className="font-display text-2xl font-bold">{row.term}</span>
+              {row.pronunciation && <span className="text-sm text-muted-foreground">{row.pronunciation}</span>}
+              {row.partOfSpeech && <span className="text-xs text-muted-foreground">({row.partOfSpeech})</span>}
               <div className="ml-auto flex items-center gap-1">
                 {(["us", "uk"] as const).map((acc) =>
                   dict?.audio[acc] ? (
@@ -411,7 +433,7 @@ function QuickPopup() {
                       key={acc}
                       type="button"
                       onClick={() => void new Audio(dict.audio[acc]!).play().catch(() => undefined)}
-                      className="cursor-pointer rounded border border-slate-200 px-1.5 py-0.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      className={ghost + " border font-semibold"}
                       title={`Nghe giọng ${acc.toUpperCase()} thật`}
                     >
                       {acc.toUpperCase()}
@@ -421,10 +443,11 @@ function QuickPopup() {
                 <button
                   type="button"
                   onClick={() => speakWord(row.term, config.speechRate)}
-                  className="cursor-pointer rounded px-1.5 py-0.5 text-base hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className={ghost}
                   title="Nghe phát âm"
+                  aria-label="Nghe phát âm"
                 >
-                  🔊
+                  <Volume2 className="size-4" aria-hidden />
                 </button>
               </div>
             </div>
@@ -432,68 +455,68 @@ function QuickPopup() {
             {(cefr || examEntry?.exams.length || builtinEntry) && (
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {cefr && (
-                  <span className="rounded bg-sky-100 px-1.5 py-0.5 font-semibold text-sky-700 dark:bg-sky-900/50 dark:text-sky-300">
+                  <span className="rounded bg-accent px-1.5 py-0.5 font-semibold text-accent-foreground">
                     {cefr}
                   </span>
                 )}
                 {examEntry?.exams.map((ex) => (
                   <span
                     key={ex}
-                    className="rounded bg-violet-100 px-1.5 py-0.5 font-semibold text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"
+                    className="rounded bg-muted px-1.5 py-0.5 font-semibold text-muted-foreground"
                   >
                     {ex.toUpperCase()}
                   </span>
                 ))}
                 {builtinEntry && (
-                  <span className="text-slate-500">· Cơ bản: {builtinEntry.topicName}</span>
+                  <span className="text-muted-foreground">· Cơ bản: {builtinEntry.topicName}</span>
                 )}
               </div>
             )}
 
             {existing.length > 0 && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                ✅ Đã có trong Từ của tôi:{" "}
+              <div className="rounded-lg border border-success/40 bg-success/10 p-2 text-xs">
+                <Check className="mr-1 inline size-3.5 text-success" aria-hidden />Đã có trong Từ của tôi:{" "}
                 {existing.map((w) => `${w.value.meaning}${w.value.group ? ` (${w.value.group})` : ""}`).join(" · ")}
               </div>
             )}
 
             {status === "notfound" && (
-              <p className="text-xs text-amber-600">Không thấy trong từ điển. Bạn có thể tự nhập nghĩa bên dưới.</p>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><TriangleAlert className="size-3.5 shrink-0" aria-hidden /> Không thấy trong từ điển. Bạn có thể tự nhập nghĩa bên dưới.</p>
             )}
             {status === "offline" && (
-              <p className="text-xs text-amber-600">Đang mất mạng hoặc hết lượt dịch. Tự nhập nghĩa để lưu.</p>
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><TriangleAlert className="size-3.5 shrink-0" aria-hidden /> Đang mất mạng hoặc hết lượt dịch. Tự nhập nghĩa để lưu.</p>
             )}
 
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-slate-500">Nghĩa tiếng Việt</span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Nghĩa tiếng Việt</span>
               <input
                 value={row.meaning}
                 onChange={(e) => setRow({ ...row, meaning: e.target.value })}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800"
+                className={field + " w-full text-sm"}
               />
             </label>
 
             {row.context && (
-              <div className="rounded-lg bg-slate-50 p-2.5 text-xs dark:bg-slate-800/70">
-                <div className="font-medium text-slate-700 dark:text-slate-200">{row.context}</div>
-                {row.contextVi && <div className="mt-0.5 text-slate-500">{row.contextVi}</div>}
+              <div className="rounded-lg bg-muted p-2.5 text-xs">
+                <div className="font-medium">{row.context}</div>
+                {row.contextVi && <div className="mt-0.5 text-muted-foreground">{row.contextVi}</div>}
               </div>
             )}
 
             {dict && dict.senses.length > 0 && (
-              <details className="rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-800">
+              <details className="rounded-lg border bg-card p-2 text-xs">
                 <summary className="cursor-pointer font-medium">Nghĩa tiếng Anh ({dict.senses.length} loại từ)</summary>
                 <div className="mt-1.5 space-y-1.5">
                   {dict.senses.map((s, i) => (
                     <div key={i}>
-                      <strong className="uppercase text-indigo-600 dark:text-indigo-400">{s.pos}</strong>
-                      <ul className="ml-4 list-disc space-y-0.5 text-slate-600 dark:text-slate-300">
+                      <strong className="text-primary uppercase">{s.pos}</strong>
+                      <ul className="ml-4 list-disc space-y-0.5">
                         {s.definitions.slice(0, 2).map((d, j) => (
                           <li key={j}>{d.definition}</li>
                         ))}
                       </ul>
                       {s.synonyms.length > 0 && (
-                        <div className="mt-0.5 text-slate-500">Đồng nghĩa: {s.synonyms.slice(0, 5).join(", ")}</div>
+                        <div className="mt-0.5 text-muted-foreground">Đồng nghĩa: {s.synonyms.slice(0, 5).join(", ")}</div>
                       )}
                     </div>
                   ))}
@@ -507,15 +530,15 @@ function QuickPopup() {
                   type="button"
                   disabled={aiBusy}
                   onClick={() => void runAi()}
-                  className="cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
+                  className={plain + " text-xs font-medium text-primary"}
                 >
-                  {aiBusy ? "Đang giải thích…" : "✨ Giải thích sâu bằng Gemini"}
+                  <Sparkles className="size-3.5" aria-hidden /> {aiBusy ? "Đang giải thích…" : "Giải thích sâu bằng Gemini"}
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => setShowKeyForm((v) => !v)}
-                className="cursor-pointer text-xs text-slate-500 underline"
+                className={ghost + " underline"}
               >
                 {config.geminiApiKey ? "Đổi Gemini key" : "Nhập Gemini key để giải thích AI"}
               </button>
@@ -527,8 +550,9 @@ function QuickPopup() {
                   type="password"
                   value={keyDraft}
                   onChange={(e) => setKeyDraft(e.target.value)}
+                  aria-label="Gemini API key"
                   placeholder="Gemini API key (chỉ lưu trên máy này)…"
-                  className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  className={field + " min-w-0 flex-1 text-xs"}
                 />
                 <button
                   type="button"
@@ -537,15 +561,15 @@ function QuickPopup() {
                     setConfig(next);
                     setShowKeyForm(false);
                   }}
-                  className="cursor-pointer rounded bg-slate-800 px-2.5 py-1 text-xs text-white dark:bg-slate-200 dark:text-slate-900"
+                  className={main + " text-xs"}
                 >
                   Lưu
                 </button>
               </div>
             )}
-            {aiError && <p className="text-xs text-rose-600">{aiError}</p>}
+            {aiError && <p className="text-xs text-destructive">{aiError}</p>}
             {ai && (
-              <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
+              <div className="space-y-1.5 rounded-lg border bg-card p-2.5 text-xs">
                 {ai.senses.map((s, i) => (
                   <div key={i}>
                     <b>
@@ -577,13 +601,13 @@ function QuickPopup() {
       </div>
 
       {row.term && status !== "loading" && (
-        <div className="border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="border-t bg-card p-3">
           {savedGroup ? (
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-emerald-600">✅ Đã thêm vào nhóm “{savedGroup}”</span>
+              <span className="flex items-center gap-1 font-medium text-success"><Check className="size-3.5" aria-hidden /> Đã thêm vào nhóm “{savedGroup}”</span>
               <button
                 type="button"
-                className="cursor-pointer rounded border border-slate-300 px-2 py-1"
+                className={plain}
                 onClick={() => void api.openStudy(`#tra=${encodeURIComponent(row.term)}`)}
               >
                 Xem trong Study Hub
@@ -592,49 +616,51 @@ function QuickPopup() {
           ) : (
             <>
               {suggestion && (
-                <div className="mb-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2.5 py-1.5 text-xs dark:border-indigo-900 dark:bg-indigo-950/30">
-                  💡 Gợi ý: <b>{suggestion.group}</b> {suggestion.isNew ? "(nhóm mới)" : ""} ·{" "}
-                  <span className="text-slate-500">{reasonLabel(suggestion.reason, suggestion.isNew)}</span>
+                <div className="mb-2 rounded-lg bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
+                  <Lightbulb className="mr-1 inline size-3.5" aria-hidden />Gợi ý: <b>{suggestion.group}</b> {suggestion.isNew ? "(nhóm mới)" : ""} ·{" "}
+                  <span className="text-muted-foreground">{reasonLabel(suggestion.reason, suggestion.isNew)}</span>
                 </div>
               )}
               <div className="flex gap-1.5">
                 <select
+                  aria-label="Nhóm"
                   value={selectedGroup || suggestion?.group || FALLBACK_GROUP}
                   onChange={(e) => setSelectedGroup(e.target.value)}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  className={field + " min-w-0 flex-1 text-xs"}
                 >
                   {groupOptions.map((o) => (
                     <option key={o.group} value={o.group}>
                       {o.group}
-                      {o.group === suggestion?.group ? " ★" : ""}
+                      {o.group === suggestion?.group ? " (gợi ý)" : ""}
                       {o.isNew ? " (mới)" : ""}
                     </option>
                   ))}
-                  <option value={CUSTOM_GROUP}>＋ Nhập nhóm mới…</option>
+                  <option value={CUSTOM_GROUP}>Nhập nhóm mới…</option>
                 </select>
                 <button
                   type="button"
                   disabled={saving || !row.meaning.trim() || !activeGroup}
                   onClick={() => void saveWord()}
-                  className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  className={main + " text-xs"}
                 >
-                  {saving ? "Đang lưu…" : "＋ Thêm"}
+                  {saving ? "Đang lưu…" : <><Plus className="size-3.5" aria-hidden /> Thêm</>}
                 </button>
               </div>
               {selectedGroup === CUSTOM_GROUP && (
                 <input
                   value={customGroup}
                   onChange={(e) => setCustomGroup(e.target.value)}
+                  aria-label="Tên nhóm mới"
                   placeholder="Tên nhóm mới…"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                  className={field + " mt-1.5 w-full text-xs"}
                 />
               )}
               {!notebookOnline && (
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   Cần mở Study Hub (và đăng nhập nếu dùng bản có tài khoản) để lưu 1 chạm.
                 </p>
               )}
-              {saveError && <p className="mt-1 text-xs text-rose-600">{saveError}</p>}
+              {saveError && <p className="mt-1 text-xs text-destructive">{saveError}</p>}
             </>
           )}
         </div>

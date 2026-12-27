@@ -165,6 +165,8 @@ test("Chi tiết chủ đề · Bật gói, lọc từ, Chép từ rồi Nhớ t
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   const modes = page.getByRole("region", { name: "Chế độ luyện gõ" });
   await expect(modes.getByRole("button", { name: /^Chép từ/ })).toContainText("10 từ");
+  await expect(modes.getByRole("button", { name: /^Ôn từ đến hạn/ })).toHaveCount(0);
+  await modes.getByText(/^Chưa sẵn sàng/).click();
   await expect(modes.getByRole("button", { name: /^Ôn từ đến hạn/ })).toBeDisabled();
   await expect(modes.getByRole("button", { name: /^Gõ Pinyin/ })).toHaveCount(0);
   await page.screenshot({ path: "test-results/topic-detail.png", fullPage: true });
@@ -172,7 +174,7 @@ test("Chi tiết chủ đề · Bật gói, lọc từ, Chép từ rồi Nhớ t
   const words = page.getByRole("region", { name: "Danh sách từ" });
   await expect(words.getByRole("listitem")).toHaveCount(20);
   const term = (await words.getByRole("listitem").first().locator("strong").textContent())!;
-  await words.getByRole("searchbox").fill(term);
+  await page.getByRole("region", { name: "Lọc từ" }).getByRole("searchbox").fill(term);
   const left = await words.getByRole("listitem").count();
   await expect(modes.getByText(`theo bộ lọc (${left}/20 từ)`)).toBeVisible();
 

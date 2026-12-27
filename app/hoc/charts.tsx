@@ -17,6 +17,13 @@ import { dailySeries, srsBoxDistribution } from "@/lib/study/analytics/series";
 import type { Dashboard } from "@/lib/study/types";
 
 const RANGES = [14, 30, 90] as const;
+// Recharts draws a white box by itself, also in the dark.
+const tooltip = {
+  contentStyle: { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--popover-foreground)" },
+  labelStyle: { color: "var(--muted-foreground)" },
+  itemStyle: { color: "var(--popover-foreground)" },
+  cursor: { fill: "var(--muted)", stroke: "var(--border)" },
+};
 
 export function AnalyticsCharts({ data }: { data: Dashboard }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
@@ -42,16 +49,16 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
       <div className="sh-cards">
         <div className="sh-box">
           <strong>Mục mới mỗi ngày</strong>
-          <small style={{ display: "block", color: "var(--muted-foreground)", marginBottom: 10 }}>
+          <small>
             {totalNew} mục mới trong {range} ngày
           </small>
-          <div style={{ width: "100%", height: 210 }}>
+          <div className="sh-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={xInterval} tickLine={false} axisLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(v) => [`${v ?? 0} mục mới`, "Mới"]} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                <Tooltip {...tooltip} formatter={(v) => [`${v ?? 0} mục mới`, "Mới"]} />
                 <Bar dataKey="newItems" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={20} />
               </BarChart>
             </ResponsiveContainer>
@@ -60,16 +67,16 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
 
         <div className="sh-box">
           <strong>Lượt luyện mỗi ngày</strong>
-          <small style={{ display: "block", color: "var(--muted-foreground)", marginBottom: 10 }}>
+          <small>
             {totalPracticed} lượt trong {range} ngày
           </small>
-          <div style={{ width: "100%", height: 210 }}>
+          <div className="sh-chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={xInterval} tickLine={false} axisLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(v) => [`${v ?? 0} lượt`, "Luyện"]} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                <Tooltip {...tooltip} formatter={(v) => [`${v ?? 0} lượt`, "Luyện"]} />
                 <Bar dataKey="practiced" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={20} />
               </BarChart>
             </ResponsiveContainer>
@@ -78,16 +85,16 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
 
         <div className="sh-box">
           <strong>Độ chính xác gõ (%)</strong>
-          <small style={{ display: "block", color: "var(--muted-foreground)", marginBottom: 10 }}>
+          <small>
             Tỉ lệ gõ đúng theo ngày
           </small>
-          <div style={{ width: "100%", height: 210 }}>
+          <div className="sh-chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series} margin={{ top: 6, right: 12, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={xInterval} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(v) => [v == null ? "Chưa có" : `${v}%`, "Chính xác"]} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                <Tooltip {...tooltip} formatter={(v) => [v == null ? "Chưa có" : `${v}%`, "Chính xác"]} />
                 <Line
                   type="monotone"
                   dataKey="accuracy"
@@ -103,16 +110,16 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
 
         <div className="sh-box">
           <strong>Tốc độ gõ tiếng Anh (WPM)</strong>
-          <small style={{ display: "block", color: "var(--muted-foreground)", marginBottom: 10 }}>
+          <small>
             Số từ (5 ký tự) mỗi phút
           </small>
-          <div style={{ width: "100%", height: 210 }}>
+          <div className="sh-chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series} margin={{ top: 6, right: 12, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={xInterval} tickLine={false} axisLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(v) => [v == null ? "Chưa có" : `${v} WPM`, "Tốc độ"]} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                <Tooltip {...tooltip} formatter={(v) => [v == null ? "Chưa có" : `${v} WPM`, "Tốc độ"]} />
                 <Line
                   type="monotone"
                   dataKey="wpm"
@@ -128,24 +135,24 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
       </div>
 
       <div className="sh-box sh-gap">
-        <div className="sh-heading" style={{ marginBottom: 8 }}>
+        <div className="sh-heading">
           <div>
             <strong>Phân bố thẻ theo 5 hộp ôn tập</strong>
-            <small style={{ display: "block", color: "var(--muted-foreground)" }}>
+            <small>
               Hộp 1–3 đang học · Hộp 4–5 (khoảng ôn từ 14 ngày) tính là đã thuộc
             </small>
           </div>
         </div>
-        <div style={{ width: "100%", height: 210 }}>
+        <div className="sh-chart">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={boxes} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="label" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-              <Tooltip formatter={(v) => [`${v ?? 0} thẻ`, "Số lượng"]} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+              <Tooltip {...tooltip} formatter={(v) => [`${v ?? 0} thẻ`, "Số lượng"]} />
               <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={56}>
                 {boxes.map((b) => (
-                  <Cell key={b.box} fill={b.mastered ? "#10b981" : "var(--primary)"} />
+                  <Cell key={b.box} fill={b.mastered ? "var(--success)" : "var(--primary)"} />
                 ))}
               </Bar>
             </BarChart>

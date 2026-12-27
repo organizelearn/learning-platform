@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTheme } from "next-themes";
 import { ReactFlow, Background, Controls, useEdgesState, useNodesState, addEdge, type Edge } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { editLibrary, type readItem } from "@/app/actions/library";
@@ -14,6 +15,7 @@ type Board = NonNullable<NonNullable<Awaited<ReturnType<typeof readItem>>>["boar
 export default function Diagram({ board, done }: { board: Board; done: () => void }) {
   const [nodes, setNodes, onNodesChange] = useNodesState(board.nodes as unknown as BoardNode[]);
   const [edges, setEdges, onEdgesChange] = useEdgesState(board.edges as unknown as Edge[]);
+  const { resolvedTheme } = useTheme();
   const [label, setLabel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,8 +45,8 @@ export default function Diagram({ board, done }: { board: Board; done: () => voi
         <Button disabled={!label.trim()}>Thêm nút</Button>
       </form>
       <small>Kéo nút để di chuyển. Kéo từ chấm dưới sang chấm trên để nối hai ý.</small>
-      <div className="h-[44dvh] rounded-lg border bg-white text-black">
-        <ReactFlow nodeTypes={boardNodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+      <div className="h-[44dvh] rounded-lg border bg-card text-card-foreground">
+        <ReactFlow colorMode={resolvedTheme === "dark" ? "dark" : "light"} nodeTypes={boardNodeTypes} nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
           onConnect={(connection) => setEdges((old) => addEdge(connection, old))}
           fitView fitViewOptions={{ maxZoom: 1 }} deleteKeyCode={["Delete", "Backspace"]}>
           <Background /><Controls showInteractive={false} />

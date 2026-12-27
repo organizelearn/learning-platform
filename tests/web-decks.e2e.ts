@@ -28,7 +28,7 @@ test("Bộ bài trên web · Tạo, học, ghi nhanh ngay trong bài rồi sang 
   await page.getByRole("button", { name: "Lưu bộ bài" }).click();
   await expect(page.getByText("Đã lưu bộ bài.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Tất cả" }).click();
+  await page.getByRole("button", { name: "Kho bài học" }).click();
   await page.getByRole("button", { name: "Bộ của tôi", exact: true }).click();
   await expect(page.locator(".sh-list .sh-row")).toHaveCount(1);
   await page.getByRole("button", { name: "Bộ bài của tôi" }).click();
@@ -43,6 +43,9 @@ test("Bộ bài trên web · Tạo, học, ghi nhanh ngay trong bài rồi sang 
   // Both are written here, and the graded answer is still on the screen afterwards.
   const panel = page.getByRole("complementary", { name: "Ghi nhanh trong bài" });
   await page.getByRole("button", { name: "Lưu từ", exact: true }).click();
+  // The panel stands next to the exercise and covers none of it.
+  const [side, work] = [(await panel.boundingBox())!, (await page.locator(".sh-practice").boundingBox())!];
+  expect(work.x + work.width).toBeLessThanOrEqual(side.x);
   await panel.getByLabel("Từ", { exact: true }).fill("pier");
   await panel.getByLabel("Nghĩa").fill("cầu tàu");
   await panel.getByRole("button", { name: "Lưu từ này" }).click();
@@ -91,9 +94,19 @@ test("Bộ bài trên web · Máy khác lưu trước thì ghép, không ghi đ�
   const stored = await (await page.request.get("/api/study?deck=" + key)).json();
   expect([stored.version, stored.value.title, stored.value.cards.length]).toEqual([3, "Bộ sửa trên web", 2]);
 
-  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Sửa Bộ sửa trên web" }).click();
+  // The question starts on the safe answer, and Escape is the same as that one.
+  const ask = page.getByRole("dialog", { name: /^Cất bộ này khỏi phần Bài học/ });
+  await page.getByRole("button", { name: "Cất bộ bài" }).click();
+  await expect(ask.getByRole("button", { name: "Giữ lại" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await page.getByLabel("Tên bộ bài").fill("Đổi rồi bỏ");
+  await page.getByRole("button", { name: "Bộ bài của tôi" }).last().click();
+  await page.getByRole("dialog", { name: "Bỏ phần chưa lưu của bộ bài này?" }).getByRole("button", { name: "Bỏ thay đổi" }).click();
   await page.getByRole("button", { name: "Sửa Bộ sửa trên web" }).click();
   await page.getByRole("button", { name: "Cất bộ bài" }).click();
+  await ask.getByRole("button", { name: "Cất bộ này" }).click();
   await expect(page.getByText("Đã cất bộ bài.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Học ngay/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Sửa Bộ sửa trên web" }).click();

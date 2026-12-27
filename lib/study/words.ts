@@ -1,6 +1,6 @@
 import type { Branch } from "./passage";
 import type { Srs } from "./srs";
-import { fold, normalizeTyping, termPattern, type Lesson, type Summary } from "./types";
+import { fold, normalizeTyping, skillsOf, termPattern, wordLists, type Lesson, type Summary, type WordList } from "./types";
 
 export type Word = {
   lang: "en" | "zh";
@@ -15,6 +15,11 @@ export type Word = {
   imageUrl?: string;
   cefr?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
   tags?: string[];
+  // The same lists and gap as on a card of a lesson. Each one opens its own exercise.
+  wordFamily?: string[];
+  synonyms?: string[];
+  collocations?: string[];
+  cloze?: string;
   archived?: boolean;
   // Where an imported word came from, with its old review state untouched.
   legacy?: {
@@ -41,6 +46,13 @@ export const wordTopic = (key: string) => "topic-word-" + key;
 export const wordCard = (key: string) => "word-" + key;
 export const isWordTopic = (topicId: string) => topicId.startsWith("topic-word-");
 
+/** Only the lists that say something. */
+const listsOf = (w: Word) => Object.fromEntries(wordLists.flatMap((k) => (w[k]?.length ? [[k, w[k]]] : []))) as Partial<Record<WordList, string[]>>;
+export const LIST_LIMIT = 12;
+/** "decision; decisive" as typed into one field, or a cell of a table. */
+export const listFrom = (text: string) =>
+  [...new Set(text.split(/[;,，；、\n]/).map((s) => s.trim().slice(0, 120)).filter(Boolean))].slice(0, LIST_LIMIT);
+
 export function wordCardOf({ key, version, value: w }: Saved<Word>): {
   item: Summary;
   card: NonNullable<Lesson["card"]>;
@@ -59,6 +71,7 @@ export function wordCardOf({ key, version, value: w }: Saved<Word>): {
       revision: `word-${key}-${version}`,
       cardId: wordCard(key),
       personal: true,
+      ...skillsOf([w], []),
       ...(w.tags?.length ? { tags: w.tags } : {}),
     },
     card: {
@@ -73,6 +86,8 @@ export function wordCardOf({ key, version, value: w }: Saved<Word>): {
       ...(w.emoji ? { emoji: w.emoji } : {}),
       ...(w.imageUrl ? { imageUrl: w.imageUrl } : {}),
       ...(w.cefr ? { cefr: w.cefr } : {}),
+      ...listsOf(w),
+      ...(w.cloze ? { cloze: w.cloze } : {}),
     },
   };
 }
@@ -94,6 +109,10 @@ for (const [field, names] of Object.entries({
   partOfSpeech: "pos,partOfSpeech,loại từ",
   group: "group,topic,nhóm,chủ đề",
   tags: "tags,nhãn",
+  wordFamily: "family,wordFamily,họ từ,từ cùng họ",
+  synonyms: "synonyms,đồng nghĩa,từ đồng nghĩa",
+  collocations: "collocations,cụm từ",
+  cloze: "cloze,câu điền,câu điền khuyết",
 }))
   for (const name of names.split(",")) columns.set(fold(name), field as keyof Word);
 
@@ -185,6 +204,9 @@ export function parseWords(
       const field = order[i];
       if (!field || !cell) return;
       if (field === "tags") value.tags = cell.split(/[;,]/).map((t) => t.trim()).filter(Boolean);
+      else if (field === "wordFamily" || field === "synonyms" || field === "collocations") value[field] = listFrom(cell);
+      // A sentence without a gap would be refused, so it is left out here.
+      else if (field === "cloze") { if (/_{3,}/.test(cell)) value.cloze = cell; }
       else (value as Record<string, unknown>)[field] = cell;
     });
     return { line, value, ...judge(value) };
@@ -259,6 +281,8 @@ export function wordMarkdown(w: Word, key: string, today: string) {
       'x-contextSource: "authored"',
       ...(w.pronunciation ? [`x-pronunciation: ${quote(w.pronunciation)}`] : []),
       ...(w.contextVi ? [`x-translation: ${quote(w.contextVi)}`] : []),
+      ...wordLists.flatMap((k) => (w[k]?.length ? [`x-${k === "wordFamily" ? "family" : k}: ${JSON.stringify(w[k])}`] : [])),
+      ...(w.cloze ? [`x-cloze: ${quote(w.cloze)}`] : []),
       "---",
       "",
       "# " + w.term,

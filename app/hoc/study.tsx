@@ -29,6 +29,8 @@ import {
   Settings,
   Sparkles,
   X,
+  LibraryBig,
+  Keyboard,
 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
 import {
@@ -47,6 +49,7 @@ import { buildSmartFlow, lessonAfter, nextLesson, type SmartFlow } from "@/lib/s
 import { motivation } from "@/lib/study/skills";
 import { branchNames } from "@/lib/study/passage";
 import { missingBefore, PAGE, searchLessons } from "@/lib/study/search";
+import type { Seed } from "@/lib/study/select";
 import type { Link as NoteLink } from "@/lib/study/words";
 import {
   addGoal,
@@ -60,9 +63,12 @@ import PlanView, { type Draft } from "./plan";
 import Agenda from "./agenda";
 import Activity from "./activity";
 import Drafts from "./draft";
+import { useConfirm } from "./confirm";
+import { Empty } from "./empty";
 import Exams from "./exam";
 import { Notes, Words } from "./notebook";
 import PacksView from "./packs";
+import Palette from "./palette";
 import ReportView from "./report";
 import { WeeklySummary } from "./weekly-summary";
 import { startOfWeek, weeklyReport } from "@/lib/study/analytics/series";
@@ -112,6 +118,16 @@ const names: Partial<Record<Track, string>> = {
 // The level that every deck of the owner has, whatever its language.
 const OWN = "Bộ của tôi";
 const LESSONS: RouteState = { view: "library", tab: "lessons" };
+// What the button that leaves a lesson says.
+const backNames: Record<RouteState["view"], string> = {
+  today: "Hôm nay",
+  practice: "Luyện tập",
+  library: "Bài học",
+  plan: "Lộ trình",
+  report: "Tiến độ",
+  settings: "Cài đặt",
+  lesson: "Bài học",
+};
 // What a click on the main navigation opens.
 const home = {
   today: { view: "today" },
@@ -190,6 +206,7 @@ function Install() {
       <button
         className="sh-install"
         aria-label="Cài ứng dụng"
+        title="Cài ứng dụng"
         onClick={() => dialog.current?.showModal()}
       >
         <Monitor size={17} />
@@ -274,15 +291,16 @@ export default function Study({
       return "";
     }
   });
-  const [noteLink, setNoteLink] = useState<NoteLink>();
   const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<Draft>();
   const [deckDraft, setDeckDraft] = useState<DeckDraft>();
   // Writing something down next to the open lesson.
-  const [panel, setPanel] = useState<{ mode: PanelMode; link?: NoteLink }>();
+  const [panel, setPanel] = useState<{ mode: PanelMode; link?: NoteLink; seed?: Seed }>();
+  // The note that was picked in the search over everything.
+  const [notePicked, setNotePicked] = useState("");
   // Where the open lesson was opened from.
   const [origin, setOrigin] = useState<RouteState>(LESSONS);
-  const [asking, setAsking] = useState(false);
+  const [question, ask] = useConfirm();
   const [loadedAt, setLoadedAt] = useState("");
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -358,6 +376,13 @@ export default function Study({
       new Promise<undefined>((done) => setTimeout(() => done(undefined), 5000)),
     ]);
   }
+  async function signOut() {
+    const { waiting } = device;
+    const message = waiting
+      ? `Còn ${waiting} lượt chưa gửi. Đăng xuất thì các lượt này vẫn nằm trong gói đã mã hóa và gửi khi bạn đăng nhập lại.`
+      : "Đăng xuất khỏi Study Hub trên máy này?";
+    if (await ask(message, { ok: "Đăng xuất", cancel: "Ở lại" })) void leave();
+  }
   const trusted = device.status === "open";
   // Back, Forward, F5 and a link from outside all arrive here.
   useEffect(() => {
@@ -374,7 +399,6 @@ export default function Study({
       }
       ++activity.current;
       setLoading(false);
-      setNoteLink(undefined);
       setSitting(undefined);
       setPanel(undefined);
       setRoute(next);
@@ -418,7 +442,14 @@ export default function Study({
     }
     setSitting(undefined);
     setPanel(undefined);
+    setNotePicked("");
     setRoute(next);
+  }
+  function begin(next: SmartFlow) {
+    ++activity.current;
+    setLoading(false);
+    setSitting(next);
+    window.scrollTo(0, 0);
   }
   function clearFilters() {
     setLimit(PAGE);
@@ -434,7 +465,6 @@ export default function Study({
     setLoading(false);
     setSelected(undefined);
     clearFilters();
-    setNoteLink(undefined);
     navigate(next);
     window.scrollTo(0, 0);
   }
@@ -455,7 +485,7 @@ export default function Study({
       if (version === activity.current) {
         setSelected(next);
         if (view !== "lesson") {
-          setOrigin(view === "plan" || view === "library" ? route : LESSONS);
+          setOrigin(route);
           libraryPosition.current = view === "library" ? window.scrollY : 0;
           setFocused(false);
         }
@@ -472,9 +502,22 @@ export default function Study({
       if (version === activity.current) setLoading(false);
     }
   }
+  // In a row of tabs that scrolls, the chosen one is in sight.
+  useEffect(() => {
+    for (const bar of document.querySelectorAll<HTMLElement>(".sh-choicebar")) {
+      const on = bar.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (on && bar.scrollWidth > bar.clientWidth)
+        bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+    }
+  }, [route]);
   // A lesson that came from the address and not from a click still has to be fetched.
   const wanted = route.view === "lesson" ? route.topicId : undefined;
   const absent = !!wanted && selected?.lesson.item.id !== wanted;
+  // The tab of the browser says which screen or lesson this is.
+  const screen = (wanted && !absent && selected?.lesson.item.title) || backNames[view];
+  useEffect(() => {
+    document.title = screen + " · Study Hub";
+  }, [screen]);
   useEffect(() => {
     if (!data || !wanted || !absent) return;
     let current = true;
@@ -556,7 +599,8 @@ export default function Study({
   const items = data?.items ?? [],
     events = data?.events ?? [];
   const completed = completedTopics(items, events);
-  const byTrack = tracks.filter((t) => items.some((i) => i.track === t));
+  // The FIFO lessons are an example for the trial copy, not a programme to follow.
+  const byTrack = tracks.filter((t) => (demo || t !== "FIFO") && items.some((i) => i.track === t));
   const courses = byTrack.filter((t) => t !== "FIFO");
   const flow = data && buildSmartFlow(data);
   const drive = data && motivation(data);
@@ -604,10 +648,6 @@ export default function Study({
     if (known) await open(known);
     else setError("Chưa mở được bộ bài. Tải lại rồi thử lần nữa.");
   };
-  const takeNote = (link: NoteLink) => {
-    go({ view: "library", tab: "notes" });
-    setNoteLink(link);
-  };
   const today = data && new Date(data.today + "T00:00:00Z").toLocaleDateString("vi-VN", {
     timeZone: "UTC",
     weekday: "long",
@@ -645,7 +685,7 @@ export default function Study({
             <span />
             Study Hub
           </button>
-          <nav>
+          <nav aria-label="Phần học">
             {navigation.map(({ id, label, icon: Icon }) => (
               <button
                 aria-current={(view === "lesson" ? origin.view : view) === id ? "page" : undefined}
@@ -666,6 +706,41 @@ export default function Study({
             ))}
           </nav>
           <aside>
+            {data && !locked && (
+              <Palette
+                data={data}
+                commands={[
+                  ...(flow?.steps.length
+                    ? [{ name: "Bắt đầu phiên hôm nay", icon: Sparkles, about: `~${flow.totalMinutes} phút`, run: () => { go(home.today); begin(flow); } }]
+                    : []),
+                  ...(due.length ? [{ name: "Ôn thẻ đến hạn", icon: Layers, about: due.length + " thẻ", run: () => go(home.practice) }] : []),
+                  { name: "Luyện gõ theo chủ đề", icon: Keyboard, run: () => go({ view: "practice", tab: "typing" }) },
+                ]}
+                screens={[
+                  ...navigation.map(({ id, label, icon }) => ({ name: label, icon, run: () => go(home[id]) })),
+                  { name: "Theo kỹ năng", about: "Luyện tập", icon: Layers, run: () => go({ view: "practice", tab: "skills" }) },
+                  { name: "Xếp câu & Trò chơi", about: "Luyện tập", icon: Layers, run: () => go({ view: "practice", tab: "more" }) },
+                  { name: "Gói có sẵn", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "packs" }) },
+                  { name: "Bộ bài của tôi", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "decks" }) },
+                  { name: "Từ của tôi", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "words" }) },
+                  { name: "Ghi chú", about: "Bài học", icon: FileText, run: () => go({ view: "library", tab: "notes" }) },
+                  { name: "Kỳ thi", about: "Tiến độ", icon: ChartColumn, run: () => go({ view: "report", tab: "exams" }) },
+                  { name: "Lịch sử", about: "Tiến độ", icon: ChartColumn, run: () => go({ view: "report", tab: "history" }) },
+                  { name: "Cài đặt", icon: Settings, run: () => go({ view: "settings", tab: "learning" }) },
+                  { name: "Thiết bị & Dữ liệu", about: "Cài đặt", icon: Settings, run: () => go({ view: "settings", tab: "device" }) },
+                ]}
+                lesson={(item) => void open(item)}
+                practise={(item) => {
+                  if (view !== "lesson") setOrigin(route);
+                  go({ view: "lesson", topicId: item.id, mode: "practice" });
+                }}
+                word={(term) => go({ view: "library", tab: "words", lookup: term })}
+                note={(key) => {
+                  go({ view: "library", tab: "notes" });
+                  setNotePicked(key);
+                }}
+              />
+            )}
             <button
               className="sh-device"
               aria-label={
@@ -684,12 +759,14 @@ export default function Study({
               <span className="sh-demo">Bản thử</span>
             ) : (
               <>
-                {hasLegacyLibrary && <Link href="/tai-lieu">Tài liệu máy chủ</Link>}
+                {hasLegacyLibrary && (
+                  <Link className="sh-docs" href="/tai-lieu" aria-label="Tài liệu máy chủ" title="Tài liệu máy chủ">
+                    <LibraryBig size={18} /> <span>Tài liệu máy chủ</span>
+                  </Link>
+                )}
                 <button
                   aria-label="Đăng xuất"
-                  onClick={() =>
-                    device.waiting ? setAsking(true) : void leave()
-                  }
+                  onClick={() => void signOut()}
                 >
                   <LogOut size={18} />
                 </button>
@@ -699,14 +776,7 @@ export default function Study({
         </div>
       </header>
       <main>
-        {asking && (
-          <div role="alert" className="sh-error">
-            Còn {device.waiting} lượt chưa gửi. Đăng xuất thì các lượt này vẫn
-            nằm trong gói đã mã hóa và gửi khi bạn đăng nhập lại.
-            <button onClick={() => void leave()}>Đăng xuất</button>
-            <button onClick={() => setAsking(false)}>Ở lại</button>
-          </div>
-        )}
+        {question}
         {locked ? (
           <LockScreen
             device={device}
@@ -742,10 +812,13 @@ export default function Study({
           </div>
         )}
         {data && !items.length && (
-          <div className="sh-box">
-            <h2>Chưa có bài đã công bố</h2>
-            <p>Hãy duyệt và nhập một mốc học từ kho Markdown.</p>
-          </div>
+          <Empty icon={BookOpen} title="Chưa có bài đã công bố" action={
+            <button className="sh-primary" onClick={() => go({ view: "library", tab: "decks" })}>
+              Tạo bộ bài của bạn <ArrowRight size={16} />
+            </button>
+          }>
+            Duyệt và nhập một mốc học từ kho Markdown, hoặc tự tạo bộ bài đầu tiên.
+          </Empty>
         )}
         {view === "today" && data && sitting && (
           <SmartSession
@@ -825,12 +898,7 @@ export default function Study({
                   </ol>
                   <button
                     className="sh-primary"
-                    onClick={() => {
-                      ++activity.current;
-                      setLoading(false);
-                      setSitting(flow);
-                      window.scrollTo(0, 0);
-                    }}
+                    onClick={() => begin(flow)}
                   >
                     Bắt đầu phiên hôm nay <ArrowRight size={18} />
                   </button>
@@ -853,6 +921,7 @@ export default function Study({
               <Agenda
                 key={data.today}
                 data={data}
+                quiet={flow.steps.length > 0}
                 save={savePlan}
                 refresh={refresh}
                 open={open}
@@ -885,7 +954,7 @@ export default function Study({
                       </span>
                       <ChevronRight size={18} />
                     </div>
-                    <progress max={set.length} value={n} aria-label={t} />
+                    <progress max={set.length} value={n} data-done={n === set.length || undefined} aria-label={t} />
                     <div>
                       <small>
                         {n}/{set.length} bài
@@ -915,7 +984,7 @@ export default function Study({
           <div className="sh-choicebar" role="group" aria-label="Phần kho">
             {(
               [
-                ["lessons", "Tất cả"],
+                ["lessons", "Kho bài học"],
                 ["packs", "Gói có sẵn"],
                 ["decks", "Bộ bài của tôi"],
                 ["words", "Từ của tôi"],
@@ -950,16 +1019,10 @@ export default function Study({
             data={data}
             refresh={refresh}
             open={openId}
-            note={takeNote}
           />
         )}
         {shelf === "notes" && data && (
-          <Notes
-            key={noteLink?.id ?? ""}
-            data={data}
-            start={noteLink}
-            open={openId}
-          />
+          <Notes key={notePicked} start={notePicked} data={data} open={openId} />
         )}
         {shelf === "lessons" && (
           <>
@@ -1061,10 +1124,11 @@ export default function Study({
             )}
             <div className="sh-list">{listing(filtered.slice(0, limit))}</div>
             {!filtered.length && (
-              <p>
-                Không có bài phù hợp.{" "}
-                <button onClick={() => go(LESSONS)}>Xóa bộ lọc</button>
-              </p>
+              <Empty icon={Search} title="Không có bài phù hợp" action={
+                <button className="sh-search" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>
+              }>
+                Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.
+              </Empty>
             )}
             {filtered.length > limit && (
               <button className="sh-more" onClick={() => setLimit(limit + PAGE)}>
@@ -1241,18 +1305,17 @@ export default function Study({
           </div>
         )}
         {view === "lesson" && selected && !absent && !ordering && !typing && (
-          <div className={focused ? "sh-reader is-focused" : "sh-reader"} style={{ "--reader-size": fontSize + "px" } as React.CSSProperties}>
+          <div className={"sh-reader" + (focused ? " is-focused" : "") + (panel ? " has-panel" : "")} style={{ "--reader-size": fontSize + "px" } as React.CSSProperties}>
             <div className="sh-reader-tools">
             <button
               className="sh-back"
               onClick={() => {
                 navigate(origin);
                 setSelected(undefined);
-                if (origin.view === "library") requestAnimationFrame(() => window.scrollTo(0, libraryPosition.current));
+                requestAnimationFrame(() => window.scrollTo(0, origin.view === "library" ? libraryPosition.current : 0));
               }}
             >
-              <ArrowLeft size={16} />{" "}
-              {origin.view === "plan" ? "Lộ trình" : "Bài học"}
+              <ArrowLeft size={16} /> {backNames[origin.view]}
             </button>
             <div role="group" aria-label="Ghi nhanh">
               {(
@@ -1283,6 +1346,7 @@ export default function Study({
                 data={data}
                 mode={panel.mode}
                 link={panel.link}
+                seed={panel.seed}
                 onMode={(mode) => setPanel({ ...panel, mode })}
                 onClose={() => setPanel(undefined)}
                 refresh={refresh}
@@ -1308,6 +1372,8 @@ export default function Study({
               missing={missingBefore(selected.lesson.item, items, completed)}
               open={open}
               note={(link) => setPanel({ mode: "note", link })}
+              words={data?.words ?? []}
+              take={(mode, seed) => setPanel({ ...panel, mode, seed })}
             />
           </div>
         )}

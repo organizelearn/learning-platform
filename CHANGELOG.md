@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Tìm nhanh** (`Ctrl+K` hoặc nút kính lúp) tìm bài học, từ của tôi, ghi chú, màn hình và chạy lệnh như bắt đầu phiên hôm nay.
+- Chọn chữ trong bài đọc để **Lưu từ** kèm câu, trích vào **Ghi chú** hoặc **Tra nhanh**. Chỉ gửi cụm đã chọn tới dictionaryapi.dev và MyMemory khi bấm **Tra từ điển trên mạng**.
+- Từ của tôi có thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu là luyện được ngay ở **Theo kỹ năng**. Tệp CSV có thêm bốn cột này.
+- Tiến độ có bảng **Dữ liệu cho từng dạng bài**: đang có bao nhiêu, còn thiếu bao nhiêu và mẫu soạn cần dùng.
+- **Xuất Anki** (TSV) cho từ của tôi và từng bộ bài. Câu nghe bị bỏ vì tệp không kèm âm thanh.
+- Mở bài từ đâu thì nút quay lại đưa về đúng nơi đó. **Luyện lại từ sai** ở Tiến độ chạy được với thẻ tiếng Trung. Ghi chú cho một từ mở ngay tại chỗ. Lưu ghi chú trong thư viện dạng danh sách không còn đóng hộp chi tiết.
+- Hôm nay chỉ còn một nút chính, lịch lộ trình thu gọn. Tab đầu của Bài học đổi tên thành **Kho bài học**, ví dụ FIFO chỉ hiện ở bản thử. Tiến độ đưa tổng kết và biểu đồ lên trước danh sách bài chưa học.
+- Hộp xác nhận, màn hình trống, biểu đồ, thanh tiến độ và cửa sổ **Tra nhanh** trên Windows theo đúng [DESIGN.md](DESIGN.md) ở cả nền sáng và tối.
 - **Luyện gõ** thành tab riêng trong **Luyện tập** (`#practice/typing`) và mở sẵn phần **Theo chủ đề**. Tab **Tự chọn & Trò chơi** đổi tên thành **Xếp câu & Trò chơi**.
 - Mỗi chủ đề có trang riêng: số từ đã học, đã thuộc và cần ôn, bộ lọc, danh sách từ có nút nghe, và các chế độ gõ chạy trên đúng những từ đang lọc. Thẻ chủ đề có thanh tiến độ. Nút **Chọn nhiều chủ đề** giữ cách luyện gộp trước đây.
 - Thêm chế độ **Chép từ**, chỉ gõ theo mẫu. Lượt chép không tính là đã nhớ.

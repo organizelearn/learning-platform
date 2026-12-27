@@ -10,7 +10,7 @@
     "study:publish": "tsx scripts/study-content.ts --publish",
     "legacy:check": "tsx scripts/legacy-check.ts",
     "legacy:import": "tsx scripts/legacy-import.ts",
-    "test": "tsx --test tests/study.test.ts tests/plan.test.ts tests/schedule.test.ts tests/sync.test.ts tests/practice.test.ts tests/topics.test.ts tests/exam.test.ts tests/personal.test.ts tests/database.test.ts tests/helper.test.ts tests/library.test.ts tests/multi.test.ts tests/deck.test.ts tests/move.test.ts tests/skills.test.ts tests/route-state.test.ts tests/session-flow.test.ts tests/packs.test.ts tests/vocab.test.ts tests/analytics.test.ts",
+    "test": "tsx --test tests/study.test.ts tests/plan.test.ts tests/schedule.test.ts tests/sync.test.ts tests/practice.test.ts tests/topics.test.ts tests/exam.test.ts tests/personal.test.ts tests/database.test.ts tests/helper.test.ts tests/library.test.ts tests/multi.test.ts tests/deck.test.ts tests/move.test.ts tests/skills.test.ts tests/route-state.test.ts tests/session-flow.test.ts tests/packs.test.ts tests/vocab.test.ts tests/analytics.test.ts tests/tools.test.ts",
     "test:e2e": "playwright test",
     "helper": "npm run desktop",
     "desktop": "npm run desktop:ui && npm --prefix desktop start",

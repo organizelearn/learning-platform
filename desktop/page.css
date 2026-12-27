@@ -9,9 +9,14 @@
   --accent: #e6eeec;
   --primary: #0e6b57;
   --primary-foreground: #ffffff;
+  --muted: #eef0f3;
   --border: #dde1e7;
   --input: #d3d8e0;
-  --warning: #b25e00;
+  --ring: #0e6b57;
+  --progress: #b25e00;
+  --progress-text: #9a5200;
+  --progress-track: #e7e2da;
+  --success: #176b3f;
   --destructive: #b3261e;
   --mark-back: #0a604e;
   --mark-left: #e2f3c4;
@@ -27,9 +32,14 @@
     --accent: #1b2b27;
     --primary: #4fbfa0;
     --primary-foreground: #06231c;
+    --muted: #1e242c;
     --border: #262c34;
     --input: #2f3742;
-    --warning: #e9a23b;
+    --ring: #4fbfa0;
+    --progress: #e9a23b;
+    --progress-text: #e9a23b;
+    --progress-track: #2b2822;
+    --success: #5cc98b;
     --destructive: #f2685c;
   }
 }
@@ -157,11 +167,12 @@ button.main:hover {
   border-left: 3px solid var(--muted-foreground);
 }
 #status[data-kind="ready"] {
-  border-color: var(--primary);
+  border-color: var(--success);
 }
+/* Needs attention, but amber only ever means "in progress". */
 #status[data-kind="tight"],
 #status[data-kind="setup"] {
-  border-color: var(--warning);
+  border-color: var(--foreground);
 }
 #status[data-kind="offline"],
 #status[data-kind="locked"] {
@@ -230,6 +241,16 @@ input:not([type="checkbox"]) {
   border-radius: 10px;
 }
 :focus-visible {
-  outline: 3px solid var(--primary);
+  outline: 3px solid var(--ring);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

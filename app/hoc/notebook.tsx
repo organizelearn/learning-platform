@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BookMarked, Download, FileText, FolderTree, Pencil, Pin, Plus, Sparkles, Upload } from "lucide-react";
 import { SAMPLE_NOTES } from "@/lib/study/data/sample-notes";
 import { CEFR_LEVELS } from "@/lib/study/packs";
 import type { PersonalInput } from "@/lib/study/personal-store";
 import { shortDay } from "@/lib/study/plan";
 import { searchLessons } from "@/lib/study/search";
-import { fold, type Dashboard } from "@/lib/study/types";
+import { ankiTsv, wordNotes } from "@/lib/study/anki";
+import { fold, wordLists, type Dashboard, type WordList } from "@/lib/study/types";
 import { wordsToCsv } from "@/lib/study/vocab/smart-parse";
 import {
+  listFrom,
   mentions,
   noteMarkdown,
   parseWords,
@@ -20,7 +22,10 @@ import {
   type Saved,
   type Word,
 } from "@/lib/study/words";
+import { Empty } from "./empty";
 import Text from "./markdown";
+import { Menu } from "./menu";
+import { WordNotePanel } from "./quick-panel";
 import { request } from "./request";
 import { SmartImport } from "./smart-import";
 import { useSubmit } from "./use-submit";
@@ -28,6 +33,7 @@ import { WordExplain } from "./word-explain";
 import { WordImage, WordImagePicker } from "./word-image";
 import { WordReclassify } from "./word-reclassify";
 
+const listNames: Record<WordList, string> = { wordFamily: "Họ từ", synonyms: "Đồng nghĩa", collocations: "Cụm từ" };
 type Book = { words: Saved<Word>[]; notes: Saved<Note>[] };
 export function saveFile(name: string, text: string, type = "text/markdown") {
   const link = document.createElement("a");
@@ -251,6 +257,21 @@ function WordForm({ word, done }: { word: Saved<Word>; done: () => void }) {
       value: { ...own, ...(archived ? { archived } : {}) },
     });
   };
+  const more = (name: WordList, label: string, example: string) => (
+    <label>
+      {label}
+      <input
+        className="sh-input"
+        lang={value.lang}
+        placeholder={example}
+        defaultValue={word.value[name]?.join("; ")}
+        onChange={(e) => {
+          const list = listFrom(e.target.value);
+          setValue({ ...value, [name]: list.length ? list : undefined });
+        }}
+      />
+    </label>
+  );
   const field = (
     name: "term" | "meaning" | "pronunciation" | "context" | "contextVi" | "group",
     label: string,
@@ -302,6 +323,28 @@ function WordForm({ word, done }: { word: Saved<Word>; done: () => void }) {
         </div>
         {field("context", "Câu ví dụ")}
         {field("contextVi", "Dịch câu")}
+        <details className="sh-extra" open={!!(word.value.cloze || wordLists.some((k) => word.value[k]?.length)) || undefined}>
+          <summary>Dữ liệu luyện thêm</summary>
+          <p>Mỗi ô mở thêm một dạng bài trong Luyện tập. Nhiều mục thì cách nhau bằng dấu chấm phẩy.</p>
+          <div className="sh-fields">
+            {more("wordFamily", "Họ từ", "decision; decisive")}
+            {more("synonyms", "Đồng nghĩa", "choose; determine")}
+            {more("collocations", "Cụm từ", "decide on a plan")}
+            <label>
+              Câu điền khuyết
+              <input
+                className="sh-input"
+                lang={value.lang}
+                maxLength={600}
+                pattern=".*_{3,}.*"
+                title="Câu cần chỗ trống viết bằng ____"
+                placeholder="They ____ today."
+                value={value.cloze ?? ""}
+                onChange={(e) => setValue({ ...value, cloze: e.target.value || undefined })}
+              />
+            </label>
+          </div>
+        </details>
         <WordImagePicker
           emoji={value.emoji ?? ""}
           imageUrl={value.imageUrl ?? ""}
@@ -336,19 +379,20 @@ export function Words({
   lookup,
   refresh,
   open,
-  note,
 }: {
   data: Dashboard;
   // A term handed over by the Windows helper.
   lookup: string;
   refresh: () => void;
   open: (topicId: string) => void;
-  note: (link: Link) => void;
 }) {
   const { book, error, load } = useBook();
   const [adding, setAdding] = useState<false | "basic" | "smart">(false);
   const [reclassifying, setReclassifying] = useState(false);
   const [editing, setEditing] = useState("");
+  // The word a note is being written about, and the button that asked for it.
+  const [noting, setNoting] = useState("");
+  const asked = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState(lookup);
   const [limit, setLimit] = useState(20);
   const done = () => {
@@ -369,20 +413,20 @@ export function Words({
     <>
       <div className="sh-heading">
         <h1>Từ của tôi</h1>
-        <div className="sh-start" style={{ marginTop: 0 }}>
-          <button className="sh-search" onClick={() => setAdding("basic")}>
-            <Plus size={16} /> Thêm từ
-          </button>
+        <div className="sh-start">
           <button className="sh-primary" onClick={() => setAdding("smart")}>
             <Sparkles size={16} /> Nhập thông minh
           </button>
+          <Menu name="Thêm">
+          <button onClick={() => setAdding("basic")}>
+            <Plus size={16} /> Thêm từ
+          </button>
           {(book?.words.length ?? 0) > 0 && (
             <>
-              <button className="sh-search" onClick={() => setReclassifying((v) => !v)}>
+              <button onClick={() => setReclassifying((v) => !v)}>
                 <FolderTree size={16} /> Phân loại lại
               </button>
               <button
-                className="sh-search"
                 onClick={() =>
                   saveFile(
                     `tu-vung-${data.today}.csv`,
@@ -393,8 +437,20 @@ export function Words({
               >
                 <Download size={16} /> Xuất CSV
               </button>
+              <button
+                onClick={() =>
+                  saveFile(
+                    `tu-vung-${data.today}-anki.tsv`,
+                    ankiTsv("Study Hub::Từ của tôi", wordNotes(book?.words ?? [])),
+                    "text/tab-separated-values",
+                  )
+                }
+              >
+                <Download size={16} /> Xuất Anki
+              </button>
             </>
           )}
+          </Menu>
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -422,10 +478,12 @@ export function Words({
         />
       )}
       {book && !book.words.length && !adding && (
-        <p>
+        <Empty icon={BookMarked} title="Chưa có từ nào" action={
+          <button className="sh-search" onClick={() => setAdding("basic")}><Plus size={16} /> Thêm từ đầu tiên</button>
+        }>
           Lưu từ gặp khi đọc để ôn và gõ cùng thẻ trong bài. Từ ở đây chỉ mình bạn
           thấy.
-        </p>
+        </Empty>
       )}
       {book && !adding && (
         <>
@@ -458,16 +516,16 @@ export function Words({
             {words.slice(0, limit).map((w) => (
               <details key={w.key}>
                 <summary className="sh-row">
-                  <span className="sh-word" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span className="sh-word sh-word-line">
                     <WordImage emoji={w.value.emoji} imageUrl={w.value.imageUrl} alt={w.value.term} size="sm" />
                     <span>
                       <strong lang={w.value.lang}>{w.value.term}</strong>
                       {w.value.cefr && (
-                        <span className="sh-demo" style={{ marginLeft: 6, padding: "2px 6px", fontSize: 11 }}>
+                        <span className="sh-tag">
                           {w.value.cefr}
                         </span>
                       )}
-                      <small style={{ display: "block" }}>
+                      <small>
                         {w.value.meaning}
                         {w.value.group && ` · ${w.value.group}`}
                       </small>
@@ -482,6 +540,10 @@ export function Words({
                     <>
                       {w.value.context && <p lang={w.value.lang}>{w.value.context}</p>}
                       {w.value.contextVi && <p>{w.value.contextVi}</p>}
+                      {wordLists.map((k) => !!w.value[k]?.length && (
+                        <p key={k}><small>{listNames[k]}:</small> <span lang={w.value.lang}>{w.value[k].join(" · ")}</span></p>
+                      ))}
+                      {w.value.cloze && <p><small>Câu điền khuyết:</small> <span lang={w.value.lang}>{w.value.cloze}</span></p>}
                       {w.value.legacy && (
                         <small>
                           Chuyển từ LearnAndType
@@ -495,7 +557,11 @@ export function Words({
                         </button>
                         <button
                           className="sh-link"
-                          onClick={() => note({ id: wordTopic(w.key), text: w.value.term })}
+                          aria-expanded={noting === w.key}
+                          onClick={(e) => {
+                            asked.current = e.currentTarget;
+                            setNoting(noting === w.key ? "" : w.key);
+                          }}
                         >
                           <FileText size={14} /> Ghi chú
                         </button>
@@ -509,6 +575,15 @@ export function Words({
                           <Download size={14} /> Xuất bản nháp Markdown
                         </button>
                       </div>
+                      {noting === w.key && (
+                        <WordNotePanel
+                          word={{ id: wordTopic(w.key), title: w.value.term }}
+                          onClose={() => {
+                            setNoting("");
+                            asked.current?.focus();
+                          }}
+                        />
+                      )}
                       {w.value.lang === "en" && (
                         <WordExplain
                           word={w.value.term}
@@ -720,29 +795,22 @@ function NoteForm({
 
 export function Notes({
   data,
-  start,
+  start = "",
   open,
 }: {
   data: Dashboard;
-  // A link to begin a new note with.
-  start?: Link;
+  // The note to open first.
+  start?: string;
   open: (topicId: string) => void;
 }) {
   const { book, error, load } = useBook();
-  const blank = (link?: Link) => ({
+  const blank = () => ({
     key: crypto.randomUUID(),
     version: 0,
-    value: {
-      title: link?.text ? link.text.slice(0, 80) : "",
-      body: "",
-      tags: [],
-      pinned: false,
-      links: link ? [link] : [],
-    } satisfies Note,
+    value: { title: "", body: "", tags: [], pinned: false, links: [] } satisfies Note,
   });
-  const [active, setActive] = useState<{ key: string; version: number; value: Note } | undefined>(
-    () => start && blank(start),
-  );
+  const [first, setFirst] = useState(start);
+  const [active, setActive] = useState<{ key: string; version: number; value: Note }>();
   const [query, setQuery] = useState("");
   const [sampleMsg, setSampleMsg] = useState("");
   const { busy: loadingSamples, error: sampleError, send: sendSamples } = useSubmit<PersonalInput, unknown>(
@@ -753,6 +821,10 @@ export function Notes({
     "?my",
   );
   if (!book) return error ? <p role="alert">{error}</p> : <p>Đang tải ghi chú…</p>;
+  if (first) {
+    setFirst("");
+    setActive(book.notes.find((n) => n.key === first));
+  }
   if (active)
     return (
       <NoteForm
@@ -780,7 +852,7 @@ export function Notes({
     <>
       <div className="sh-heading">
         <h1>Ghi chú</h1>
-        <div className="sh-start" style={{ marginTop: 0 }}>
+        <div className="sh-start">
           {missingSamples.length > 0 && (
             <button
               className="sh-search"
@@ -813,7 +885,17 @@ export function Notes({
         onChange={(e) => setQuery(e.target.value)}
       />
       {!notes.length && (
-        <p>{query ? "Không có ghi chú phù hợp." : "Chưa có ghi chú. Bạn cũng có thể viết từ trang bài học."}</p>
+        query ? (
+          <Empty icon={FileText} title="Không có ghi chú phù hợp" action={
+            <button className="sh-search" onClick={() => setQuery("")}>Xóa từ khóa</button>
+          } />
+        ) : (
+          <Empty icon={FileText} title="Chưa có ghi chú" action={
+            <button className="sh-search" onClick={() => setActive(blank())}><Plus size={16} /> Viết trang đầu tiên</button>
+          }>
+            Ghi lại điều cần nhớ. Bạn cũng có thể viết ngay từ trang bài học.
+          </Empty>
+        )
       )}
       <div className="sh-list sh-gap">
         {notes.map((n) => (

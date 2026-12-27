@@ -29,7 +29,7 @@ export function BottomNav({ addButton }: { addButton?: React.ReactNode }) {
   const overflow = NAV.filter((n) => !n.primary);
 
   return (
-    <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Thư viện" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
       <ul className="grid grid-cols-5 items-end">
         {primary.slice(0, 2).map((item) => (
           <NavCell key={item.href} item={item} active={isActive(pathname, item.href)} />

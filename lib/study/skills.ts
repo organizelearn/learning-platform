@@ -3,6 +3,7 @@ import { weakCards } from "./practice";
 import { addDays, dayFormatter, reviewAccess } from "./review";
 import {
   cardIdsOf,
+  cardItems,
   completedTopics,
   langOf,
   type Dashboard,
@@ -45,6 +46,18 @@ export function mistakes(data: Pick<Dashboard, "items" | "events" | "words">, la
     else lines.add(e.topicId);
   }
   return { cards: [...weakCards(events)].filter((id) => cards.has(id)), questions, lines: [...lines] };
+}
+
+/** The language most of these cards are in. A run is typed in one language, so the others are left for another run. */
+export function langOfCards(data: Pick<Dashboard, "items" | "words">, ids: string[]) {
+  const langs = new Map(cardItems(data).flatMap((i) => cardIdsOf(i).map((id) => [id, langOf(i.track)] as const)));
+  const groups = new Map<Lang, string[]>();
+  for (const id of new Set(ids)) {
+    const lang = langs.get(id);
+    if (lang) groups.set(lang, [...(groups.get(lang) ?? []), id]);
+  }
+  const [most, ...others] = [...groups].sort(([, a], [, b]) => b.length - a.length);
+  return most && { lang: most[0], ids: most[1], left: others.reduce((n, [, list]) => n + list.length, 0) };
 }
 
 /** Lessons where most answers of the last month were wrong. */

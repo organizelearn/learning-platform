@@ -4,6 +4,7 @@ import { missingBefore } from "@/lib/study/search";
 import type { FlowStep, SmartFlow } from "@/lib/study/session-flow";
 import { motivation } from "@/lib/study/skills";
 import { completedTopics, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
+import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
 import LessonView from "./lesson";
 import QuickPanel, { type PanelMode } from "./quick-panel";
@@ -85,19 +86,19 @@ function MistakeStep({ step, data, save, openLesson, after, next }: StepProps<"m
 
 function LessonStep({ step: { item }, data, save, refresh, openLesson, next }: StepProps<"lesson">) {
   const { value, error, retry } = useLoaded<{ lesson: Lesson; digest: string }>("?topic=" + encodeURIComponent(item.id));
-  const [panel, setPanel] = useState<{ mode: PanelMode; link?: Link }>();
+  const [panel, setPanel] = useState<{ mode: PanelMode; link?: Link; seed?: Seed }>();
   if (!value) return <Waiting error={error} retry={retry} />;
   const completed = completedTopics(data.items, data.events);
   const done = completed.has(item.id);
   return (
-    <div className="sh-reader">
+    <div className={panel ? "sh-reader has-panel" : "sh-reader"}>
       {panel && (
-        <QuickPanel lesson={value.lesson} data={data} mode={panel.mode} link={panel.link} refresh={refresh}
+        <QuickPanel lesson={value.lesson} data={data} mode={panel.mode} link={panel.link} seed={panel.seed} refresh={refresh}
           onMode={(mode) => setPanel({ ...panel, mode })} onClose={() => setPanel(undefined)} />
       )}
       <LessonView lesson={value.lesson} digest={value.digest} done={done} events={data.events} save={save}
         missing={missingBefore(value.lesson.item, data.items, completed)}
-        open={openLesson} note={(link) => setPanel({ mode: "note", link })} order={() => openLesson(item, true)}
+        open={openLesson} words={data.words} take={(mode, seed) => setPanel({ ...panel, mode, seed })} note={(link) => setPanel({ mode: "note", link })} order={() => openLesson(item, true)}
         after={
           <div className="sh-next-lesson">
             <span>Bài đã lưu vào tiến độ. Bạn có thể luyện thêm trước khi đi tiếp.</span>
