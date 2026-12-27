@@ -53,8 +53,8 @@ export function Notes({ item, at, jump }: { item: Item; at?: Anchor; jump?: (a: 
 }
 
 /** What the owner adds to an item. All of it is stored in .study-hub beside the files. */
-export default function Info({ item, state, at, jump, removed }: {
-  item: Item; state: Open; at?: Anchor; jump: (a: Anchor) => void; removed: () => void;
+export default function Info({ item, state, at, jump, removed, onClose, className }: {
+  item: Item; state: Open; at?: Anchor; jump: (a: Anchor) => void; removed: () => void; onClose?: () => void; className?: string;
 }) {
   const { id } = item;
   const [tag, setTag] = useState("");
@@ -62,7 +62,15 @@ export default function Info({ item, state, at, jump, removed }: {
   const file = item.kind === "file";
   const tags = item.tags ?? [];
   return (
-    <aside className="grid w-80 shrink-0 content-start gap-5 overflow-y-auto border-l bg-card p-5" aria-label="Thông tin mục">
+    <aside className={className ?? "grid w-72 shrink-0 content-start gap-5 overflow-y-auto border-l border-border/60 bg-sidebar/50 p-4 xl:w-80"} aria-label="Thông tin mục">
+      {onClose && (
+        <div className="-mt-1 flex items-center justify-between border-b border-border/60 pb-2.5">
+          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase">Thông tin mục</span>
+          <Button type="button" size="icon-xs" variant="ghost" aria-label="Đóng thông tin" title="Đóng thông tin" onClick={onClose}>
+            <X className="size-3.5" />
+          </Button>
+        </div>
+      )}
       <form key={titleOf(item)} className="grid gap-2" onSubmit={(e) => {
         e.preventDefault();
         void attempt(() => call("rename", id, String(new FormData(e.currentTarget).get("name"))));

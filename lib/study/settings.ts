@@ -1,3 +1,5 @@
+import type { PackId } from "./packs";
+
 // Personal choices that follow the owner to every device. Every extra is off by default.
 export type Settings = {
   timezone: string;
@@ -9,6 +11,8 @@ export type Settings = {
   drafts: boolean;
   // Different things to practise in a day. Not set means no goal.
   dailyGoal?: number;
+  // Built-in LearnAndType packs turned on by the owner.
+  enabledPacks?: PackId[];
 };
 export const defaults = (timezone: string): Settings => ({
   timezone,

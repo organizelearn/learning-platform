@@ -1,11 +1,11 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { home, test, expect, phone } from "./fixtures";
+import { home, test, expect, phone, nav } from "./fixtures";
 
 const events = async (page: import("@playwright/test").Page) =>
   (await (await page.request.get("/api/study")).json()).events;
 async function learn(page: import("@playwright/test").Page, title: string) {
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("searchbox").fill(title);
   await page.locator(".sh-list .sh-row").first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
@@ -14,7 +14,7 @@ async function learn(page: import("@playwright/test").Page, title: string) {
 
 test("TC-14, TC-15 · Tạo đề cương, thi thử, hết giờ một điểm, xem câu sai", async ({ page, folder }) => {
   await home(page);
-  await page.getByRole("button", { name: "Tiến độ" }).click();
+  await nav(page, "Tiến độ");
   await expect(page.getByText("Chưa có dữ liệu").first()).toBeVisible();
   await page.getByRole("button", { name: "Kỳ thi" }).click();
   await page.getByRole("button", { name: "Thêm đề cương" }).click();
@@ -126,7 +126,7 @@ test("TC-13, TC-16, TC-21 · Lab chưa đạt, hai nhánh câu, báo cáo và đ
   expect(saved.filter((e) => e.passage).map((e) => e.passage!.branch).sort()).toEqual(["academic", "general"]);
   expect(saved.find((e) => e.passage?.branch === "general")!.correct).toBeUndefined();
 
-  await page.getByRole("button", { name: "Tiến độ" }).click();
+  await nav(page, "Tiến độ");
   await page.getByLabel("Phạm vi").selectOption("track:IELTS");
   const axis = (name: string) => page.locator(".sh-axes > div").filter({ hasText: name }).first();
   await expect(axis("Độ phủ")).toContainText("1/");
@@ -144,7 +144,7 @@ test("TC-13, TC-16, TC-21 · Lab chưa đạt, hai nhánh câu, báo cáo và đ
 
   const mobile = await device(phone);
   await home(mobile);
-  await mobile.getByRole("button", { name: "Tiến độ" }).last().click();
+  await nav(mobile, "Tiến độ");
   await expect(mobile.getByText("Độ phủ")).toBeVisible();
   expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await mobile.screenshot({ path: "test-results/report-mobile.png", fullPage: true });

@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
-import { home, test, expect } from "./fixtures";
+import { home, test, expect, openSettings } from "./fixtures";
 
 // Studying without a network is tested on a production build, see tests/account.
 const CODE = "ma-mo-may-nay";
 async function trust(page: Page) {
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill(CODE);
   await page.getByLabel("Nhập lại mã mở").fill(CODE);
   await page.getByRole("button", { name: "Tin cậy máy này" }).click();

@@ -34,8 +34,15 @@ function Player({ item, seek, place }: { item: Item; seek?: number; place: (at: 
     : <audio {...props} className="w-full" />;
 }
 
-export default function Viewer({ item, seek, jumps, place, compose }: {
+export default function Viewer({ item, items, targetHash, hashNonce, tocOpen, setTocOpen, onTocCount, openItem, seek, jumps, place, compose }: {
   item: Item;
+  items?: Item[];
+  targetHash?: string;
+  hashNonce?: number;
+  tocOpen?: boolean;
+  setTocOpen?: (open: boolean) => void;
+  onTocCount?: (count: number, wide: boolean) => void;
+  openItem?: (id: string, hash?: string) => void;
   // Where a note points to.
   seek?: Anchor;
   // How many times a note was followed: the same note can be followed twice.
@@ -56,7 +63,21 @@ export default function Viewer({ item, seek, jumps, place, compose }: {
         <small className="text-muted-foreground">Thư viện không tự tải trang này.</small>
       </div>
     );
-  if (view === "markdown" || view === "text") return <Reader key={id} item={item} compose={compose} />;
+  if (view === "markdown" || view === "text")
+    return (
+      <Reader
+        key={id}
+        item={item}
+        items={items}
+        targetHash={targetHash}
+        hashNonce={hashNonce}
+        tocOpen={tocOpen}
+        setTocOpen={setTocOpen}
+        onTocCount={onTocCount}
+        openItem={openItem}
+        compose={compose}
+      />
+    );
   if (item.missing) return null;
   if (view === "pdf")
     return (

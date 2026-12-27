@@ -1,12 +1,12 @@
 # Study Hub · Học tập cá nhân
 
-Mở [Hôm nay](http://127.0.0.1:3147/hoc) khi demo đang chạy để xem bài tiếp theo và 7 ngày hoạt động. Trong **Kho bài học**, kết hợp trạng thái học với thời lượng tối đa để tìm bài phù hợp. Thanh phía trên bài có nút chỉnh cỡ chữ và **Đọc tập trung**. Ở chế độ này phần thực hành nằm cuối bài. Chọn **Thiết bị → Giao diện** để chuyển sáng, tối hoặc theo hệ thống.
+Mở [Hôm nay](http://127.0.0.1:3147/hoc) khi demo đang chạy rồi bấm **Bắt đầu phiên hôm nay** để ôn thẻ đến hạn, sửa lỗi sai và học bài mới trong một lượt. Trong **Bài học**, kết hợp trạng thái học với thời lượng tối đa để tìm bài phù hợp. Thanh phía trên bài có nút chỉnh cỡ chữ và **Đọc tập trung**. Ở chế độ này phần thực hành nằm cuối bài. Chọn **Cài đặt → Học tập & Giao diện** để chuyển sáng, tối hoặc theo hệ thống.
 
 ## Nạp kiến thức từ kho Markdown
 
 Trong repo `kowledge-base` đặt cạnh repo này, chạy `node scripts/new-topic.mjs "Nhiếp ảnh" "Bố cục"`. Có thể thêm `--from inbox/ghi-chu.md` để nhập ghi chú. Chỉnh bài theo `templates/knowledge.md` rồi lưu trong `content/knowledge/<nhom>/`. Xem hướng dẫn đầy đủ tại `kowledge-base/docs/add-knowledge.md`.
 
-Trong `learning-platform`, chạy `npm run demo -- --port 3147` rồi mở [Kho bài học → Kiến thức](http://127.0.0.1:3147/hoc#kien-thuc). Chọn **Nạp lại từ kho Markdown** sau mỗi lần sửa hoặc chạy `npm run study:refresh` và mở lại trang. Bản thử đọc cả bài nháp. Cấu hình `STUDY_CONTENT_ROOT` nếu kho đặt ở vị trí khác. Phần học trong ứng dụng Windows trỏ đến cùng máy chủ sẽ thấy cùng kho. **Thư viện** của ứng dụng Windows là thư mục trên máy, tách khỏi kho bài.
+Trong `learning-platform`, chạy `npm run demo -- --port 3147` rồi mở [Bài học → Kiến thức](http://127.0.0.1:3147/hoc#kien-thuc). Chọn **Nạp lại từ kho Markdown** sau mỗi lần sửa hoặc chạy `npm run study:refresh` và mở lại trang. Bản thử đọc cả bài nháp. Cấu hình `STUDY_CONTENT_ROOT` nếu kho đặt ở vị trí khác. Phần học trong ứng dụng Windows trỏ đến cùng máy chủ sẽ thấy cùng kho. **Kho tài liệu máy** của ứng dụng Windows là thư mục trên máy, tách khỏi kho bài.
 
 Lệnh `npm run preview` đọc nội dung lúc khởi động máy chủ thử có tài khoản. Với tài khoản thật, dùng `npm run study:preview -- --scope content/knowledge/nhiep-anh` để kiểm tra trước khi công bố. Nút nạp lại chỉ có trên demo local.
 
@@ -16,10 +16,11 @@ Mặc định máy chủ xem trước có tài khoản chạy ở cổng 3161. N
 
 Từ `learning-platform` trên Node 24, sau khi cài phụ thuộc và tạo Prisma client, chạy `npm run build` với `BETTER_AUTH_SECRET` và `BETTER_AUTH_URL` dành cho môi trường thử. Sau đó chạy `npm run preview`. Mở [trang giới thiệu](http://localhost:3161/gioi-thieu) và dùng tài khoản mẫu in trong terminal. Bản xem trước chạy trên localhost, dùng PostgreSQL nhúng trong bộ nhớ và kho mẫu. **Không nhập dữ liệu thật.** Dừng máy chủ sẽ mất DB thử. Các tệp đã tải lên nằm trong thư mục tạm được in khi khởi động.
 
-- Chọn **Vào học** để mở `/hoc`. Học xong một bài có câu tiếng Anh hoặc tiếng Trung, chọn **Xếp câu** ngay trong bài hoặc ở **Hôm nay**. Có thể bỏ từng ô, dùng gợi ý, xem đáp án, nghe nếu có giọng phù hợp và luyện lại câu khó.
-- Trong **Ôn thẻ** hoặc **Hôm nay**, chọn **Luyện theo kỹ năng** để xem dạng nào có dữ liệu và luyện lại câu sai.
-- Chọn **Thư viện** từ trang học để mở thư viện cũ trên máy chủ. Khi thư viện này trống, trang `/` mở thẳng `/hoc`. Dùng **Thêm mục** để dán ghi chú, mã ISBN, liên kết hoặc chọn tệp. Mở một mục để đổi tên, lưu tiến độ, thêm ghi chú, gắn thẻ và xếp vào bộ sưu tập. Ở **Canvas**, tạo sơ đồ, kéo nối các nút rồi lưu. Thùng rác cho phép khôi phục hoặc xóa hẳn sau xác nhận.
-- Trên Windows, chạy `npm --prefix desktop ci` rồi `npm run desktop`. Có thể tạo ZIP portable với `npm run desktop:pack`. Nhập `http://localhost:3161` vào **Địa chỉ Study Hub** để dùng chung bản xem trước. **Thư viện** ở đây đọc một thư mục trên máy và chạy cả khi máy chủ tắt. Trong đó có thể soạn **Bộ bài** từ tài liệu và chuyển thư viện cũ từ máy chủ về. Xem [cách dùng desktop](desktop/README.md).
+- Chọn **Vào học** để mở `/hoc`. Học xong một bài có câu tiếng Anh hoặc tiếng Trung, chọn **Xếp câu** ngay trong bài hoặc ở **Luyện tập → Tự chọn & Trò chơi**. Có thể bỏ từng ô, dùng gợi ý, xem đáp án, nghe nếu có giọng phù hợp và luyện lại câu khó.
+- Trong **Luyện tập → Theo kỹ năng**, xem dạng nào có dữ liệu và luyện lại câu sai.
+- Trong **Bài học → Bộ bài của tôi**, soạn thẻ và câu hỏi rồi học ngay trên web.
+- Chọn **Tài liệu máy chủ** từ trang học để mở thư viện cũ trên máy chủ. Liên kết này chỉ hiện khi thư viện còn tài liệu. Khi trống, trang `/` mở thẳng `/hoc`, vẫn vào được qua `/tai-lieu`. Dùng **Thêm mục** để dán ghi chú, mã ISBN, liên kết hoặc chọn tệp. Mở một mục để đổi tên, lưu tiến độ, thêm ghi chú, gắn thẻ và xếp vào bộ sưu tập. Ở **Canvas**, tạo sơ đồ, kéo nối các nút rồi lưu. Thùng rác cho phép khôi phục hoặc xóa hẳn sau xác nhận.
+- Trên Windows, chạy `npm --prefix desktop ci` rồi `npm run desktop`. Có thể tạo ZIP portable với `npm run desktop:pack`. Nhập `http://localhost:3161` vào **Địa chỉ Study Hub** để dùng chung bản xem trước. **Kho tài liệu máy** ở đây đọc một thư mục trên máy và chạy cả khi máy chủ tắt. Trong đó có thể soạn **Bộ bài** từ tài liệu và chuyển thư viện cũ từ máy chủ về. Xem [cách dùng desktop](desktop/README.md).
 
 Khi dùng lâu dài, cần [máy chủ riêng và PostgreSQL có lưu dữ liệu](docs/engineering/setup.md). Bản desktop kết nối với máy chủ web. Chưa có bản cài ký số hay dịch vụ cloud được triển khai.
 
@@ -27,7 +28,7 @@ Khi dùng lâu dài, cần [máy chủ riêng và PostgreSQL có lưu dữ liệ
 
 **Bản thử website và Windows · 26/12/2026** — [Kế hoạch theo 24 story](docs/delivery/development-plan.md) · [Phạm vi phiên bản đầu](docs/engineering/first-release.md) · [Cách chạy và kiểm thử](docs/engineering/setup.md).
 
-Dùng Node 24, đặt `kowledge-base` cùng cấp với `learning-platform`. Từ thư mục này, chạy `npm ci --legacy-peer-deps` khi cài mới, rồi `npm run demo -- --port 3147`. Mở `http://127.0.0.1:3147/hoc`. Chọn **Quầy lễ tân**, đọc bài, xác nhận, làm quiz và thử **Luyện gõ**. Mở **Lộ trình** để đặt mục tiêu và sao chép mẫu. Mở **Ôn thẻ** để lật thẻ của bài đã học và xem hạn ôn tiếp. Mở **Tiến độ** để xem báo cáo, thi thử và lịch sử. Trong **Kho bài học** có **Từ của tôi** và **Ghi chú**. Mục **Thiết bị** có gói học khi mất mạng, cài đặt và bản sao dữ liệu. Trên Windows dùng Edge và chọn **Cài ứng dụng**. Giữ máy chủ local chạy ở cùng cổng mỗi lần học.
+Dùng Node 24, đặt `kowledge-base` cùng cấp với `learning-platform`. Từ thư mục này, chạy `npm ci --legacy-peer-deps` khi cài mới, rồi `npm run demo -- --port 3147`. Mở `http://127.0.0.1:3147/hoc`. Chọn **Quầy lễ tân**, đọc bài, xác nhận, làm quiz và thử **Luyện gõ**. Mở **Lộ trình** để đặt mục tiêu và sao chép mẫu. Mở **Luyện tập** để lật thẻ của bài đã học và xem hạn ôn tiếp. Mở **Tiến độ** để xem báo cáo, thi thử và lịch sử. Trong **Bài học** có **Bộ bài của tôi**, **Từ của tôi** và **Ghi chú**. Mục **Cài đặt** gồm **Học tập & Giao diện** và **Thiết bị & Dữ liệu**, nơi có gói học khi mất mạng và bản sao dữ liệu. Trên Windows dùng Edge và chọn **Cài ứng dụng**. Giữ máy chủ local chạy ở cùng cổng mỗi lần học.
 
 Chế độ thử dùng bài nháp và lưu kết quả trong `.storage/study-demo/results`. Mọi phiên cùng máy chủ thử dùng chung lịch sử. Không nhập dữ liệu riêng tư. Môi trường có đăng nhập cần thêm `STUDY_OWNER_ID`, `STUDY_DB_LIMIT_MB` và `STUDY_FILES_LIMIT_MB` trước khi nâng cấp, nếu không app chặn truy cập hoặc khóa ghi.
 

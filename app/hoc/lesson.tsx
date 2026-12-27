@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { ArrowRight, BookOpenCheck, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
 import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Link } from "@/lib/study/words";
 import LabRun from "./lab";
 import Text from "./markdown";
+import SentenceOrder from "./order";
 import PassagePractice from "./passage";
 import { QuestionView } from "./question";
 import { request } from "./request";
@@ -19,7 +20,23 @@ type Props = {
   missing: Summary[];
   open: (item: Summary) => void;
   note: (link: Link) => void;
+  // Opens putting sentences together on a screen of its own.
   order: () => void;
+  nextLesson?: Summary;
+  onNextLesson?: (item: Summary) => void;
+  // Stands where the next lesson would, when something else follows this one.
+  after?: React.ReactNode;
+};
+// How much there is to practise, in words.
+const contents = (lesson: Lesson) => {
+  const { labs = [], passages = [] } = lesson;
+  const questions = questionsOf(lesson).length, cards = cardsOf(lesson).length;
+  return [
+    questions && `${questions} câu hỏi`,
+    cards && `${cards} thẻ gõ`,
+    passages.length && "luyện câu và xếp câu",
+    labs.length && `${labs.length} bài thực hành`,
+  ].filter((part): part is string => !!part);
 };
 
 // Which question or card of the lesson, with what became of each one.
@@ -59,6 +76,9 @@ function Practice({
   open,
   note,
   order,
+  nextLesson,
+  onNextLesson,
+  after,
 }: Props) {
   const { item, labs = [], passages = [] } = lesson;
   const questions = questionsOf(lesson),
@@ -66,7 +86,7 @@ function Practice({
   const [at, setAt] = useState({ quiz: 0, typing: 0 });
   const question = questions[at.quiz],
     card = cards[at.typing];
-  const [mode, setMode] = useState<"quiz" | "typing" | "passage" | "lab">(
+  const [mode, setMode] = useState<"quiz" | "typing" | "passage" | "order" | "lab">(
     question ? "quiz" : card ? "typing" : passages.length ? "passage" : "lab",
   );
   const [response, setResponse] = useState("");
@@ -156,7 +176,7 @@ function Practice({
         <>
           <h2>Bạn đã đọc xong?</h2>
           <p>{card || question || labs.length || passages.length
-            ? "Xác nhận để lưu tiến độ và mở phần luyện tập."
+            ? `Sau khi xác nhận sẽ mở: ${contents(lesson).join(" · ")}.`
             : "Xác nhận để lưu tiến độ đọc bài."}</p>
           {controls}
         </>
@@ -201,6 +221,18 @@ function Practice({
                 Câu
               </button>
             )}
+            {passages.length > 0 && (
+              <button
+                disabled={!!pending}
+                aria-pressed={mode === "order"}
+                onClick={() => {
+                  clear();
+                  setMode("order");
+                }}
+              >
+                <Shuffle size={16} /> Xếp câu
+              </button>
+            )}
             {labs.length > 0 && (
               <button
                 disabled={!!pending}
@@ -214,10 +246,8 @@ function Practice({
               </button>
             )}
           </div>
-          {passages.length > 0 && (
-            <button className="sh-link" disabled={!!pending} onClick={order}>
-              <Shuffle size={16} /> Xếp câu
-            </button>
+          {mode === "order" && passages.length > 0 && (
+            <SentenceOrder lesson={lesson} digest={digest} events={events} save={save} expand={order} />
           )}
           {mode === "passage" && passages.length > 0 && (
             <PassagePractice
@@ -271,7 +301,7 @@ function Practice({
               </>
             )
           )}
-          {mode === "passage" || mode === "lab" ? null : receipt ? (
+          {mode === "passage" || mode === "order" || mode === "lab" ? null : receipt ? (
             <div aria-live="polite">
               {receipt.correct === undefined ? (
                 <div className="sh-feedback">
@@ -303,6 +333,17 @@ function Practice({
           )}
         </>
       )}
+      {done && after}
+      {done && nextLesson && onNextLesson && (
+        <div className="sh-next-lesson">
+          <span>
+            Bài tiếp theo: <strong>{nextLesson.title}</strong> ({nextLesson.minutes} phút)
+          </span>
+          <button className="sh-primary" onClick={() => onNextLesson(nextLesson)}>
+            Học bài tiếp theo <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -313,7 +354,20 @@ export default function LessonView(props: Props) {
   const [sheet, setSheet] = useState("");
   const [failed, setFailed] = useState("");
   const render = (body: string) => <Text>{body}</Text>;
+  const inside = contents(lesson);
   return (
+    <>
+    <ol className="sh-lesson-steps" aria-label="Các bước của bài">
+      <li aria-current={props.done ? undefined : "step"} data-done={props.done}>
+        {props.done && <Check size={14} aria-hidden />} 1. Đọc bài
+      </li>
+      {inside.length > 0 && (
+        <li aria-current={props.done ? "step" : undefined}>
+          2. Luyện tập <small>{inside.join(" · ")}</small>
+        </li>
+      )}
+      {props.nextLesson && <li>{inside.length ? 3 : 2}. Bài tiếp theo</li>}
+    </ol>
     <div className="sh-columns">
       <article className="sh-box sh-reading">
         <div className="sh-kicker">
@@ -389,5 +443,6 @@ export default function LessonView(props: Props) {
       </article>
       <Practice {...props} />
     </div>
+    </>
   );
 }

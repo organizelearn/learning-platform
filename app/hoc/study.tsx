@@ -10,10 +10,8 @@ import {
   ChevronRight,
   Clock3,
   Download,
-  Dumbbell,
-  Gamepad2,
+  FileText,
   GraduationCap,
-  Keyboard,
   Languages,
   Layers,
   LayoutGrid,
@@ -23,12 +21,12 @@ import {
   Minimize2,
   Minus,
   Plus,
+  BookPlus,
   Monitor,
-  MonitorSmartphone,
   RotateCcw,
   Route,
   Search,
-  Shuffle,
+  Settings,
   Sparkles,
   X,
 } from "lucide-react";
@@ -44,6 +42,8 @@ import {
   type Track,
 } from "@/lib/study/types";
 import { buildDeck, dayFormatter } from "@/lib/study/review";
+import { buildSmartFlow, lessonAfter, nextLesson, type SmartFlow } from "@/lib/study/session-flow";
+import { motivation } from "@/lib/study/skills";
 import { branchNames } from "@/lib/study/passage";
 import { missingBefore, PAGE, searchLessons } from "@/lib/study/search";
 import type { Link as NoteLink } from "@/lib/study/words";
@@ -51,26 +51,29 @@ import {
   addGoal,
   addTopics,
   emptyPlan,
-  nextStep,
   type Revision,
 } from "@/lib/study/plan";
 import { request } from "./request";
 import LessonView from "./lesson";
-import Review from "./review";
 import PlanView, { type Draft } from "./plan";
 import Agenda from "./agenda";
 import Activity from "./activity";
-import { ThemeToggle } from "@/components/shell/theme-toggle";
 import Drafts from "./draft";
 import Exams from "./exam";
-import Game from "./game";
 import { Notes, Words } from "./notebook";
+import PacksView from "./packs";
 import ReportView from "./report";
-import Practice from "./practice";
-import Skills from "./skills";
+import { WeeklySummary } from "./weekly-summary";
+import { startOfWeek, weeklyReport } from "@/lib/study/analytics/series";
+import PracticeHub from "./practice-hub";
+import { parseHash, toHash, type RouteState } from "./route-state";
 import SentenceOrder from "./order";
+import SettingsHub from "./settings-hub";
+import SmartSession from "./smart-session";
+import QuickPanel, { type PanelMode } from "./quick-panel";
+import WebDecks, { type DeckDraft } from "./web-decks";
 import { Reminders } from "./settings";
-import { DevicePanel, kindNames, LockScreen, stamp, SyncBar, useDevice } from "./device";
+import { kindNames, LockScreen, stamp, SyncBar, useDevice } from "./device";
 import {
   dropShell,
   expire,
@@ -85,40 +88,35 @@ import {
 } from "@/lib/study/device";
 import Link from "next/link";
 
-type View =
-  | "today"
-  | "library"
-  | "words"
-  | "notes"
-  | "drafts"
-  | "game"
-  | "plan"
-  | "review"
-  | "practice"
-  | "skills"
-  | "order"
-  | "report"
-  | "exams"
-  | "history"
-  | "device"
-  | "lesson";
 type InstallEvent = Event & { prompt: () => Promise<void> };
-const tracks: Track[] = ["TOEIC", "IELTS", "HSK", "Kiến thức", "FIFO"];
+const tracks: Track[] = ["TOEIC", "IELTS", "HSK", "Tiếng Anh", "Tiếng Trung", "Kiến thức", "FIFO"];
 const navigation = [
   { id: "today", label: "Hôm nay", icon: LayoutGrid },
-  { id: "library", label: "Kho bài học", icon: BookOpen },
+  { id: "practice", label: "Luyện tập", icon: Layers },
+  { id: "library", label: "Bài học", icon: BookOpen },
   { id: "plan", label: "Lộ trình", icon: Route },
-  { id: "review", label: "Ôn thẻ", icon: Layers },
   { id: "report", label: "Tiến độ", icon: ChartColumn },
 ] as const;
 const names: Partial<Record<Track, string>> = {
   TOEIC: "Tiếng Anh công sở",
   IELTS: "Tiếng Anh học thuật",
   HSK: "Tiếng Trung",
+  "Tiếng Anh": "Tiếng Anh bổ sung & gói có sẵn",
+  "Tiếng Trung": "Tiếng Trung bổ sung",
   "Kiến thức": "Các lĩnh vực của tôi",
   FIFO: "Ví dụ kỹ thuật",
 };
-const shelves: View[] = ["library", "words", "notes", "drafts"];
+// The level that every deck of the owner has, whatever its language.
+const OWN = "Bộ của tôi";
+const LESSONS: RouteState = { view: "library", tab: "lessons" };
+// What a click on the main navigation opens.
+const home = {
+  today: { view: "today" },
+  practice: { view: "practice", tab: "due" },
+  library: LESSONS,
+  plan: { view: "plan" },
+  report: { view: "report", tab: "overview" },
+} satisfies Record<(typeof navigation)[number]["id"], RouteState>;
 
 // The encrypted pack survives signing out, everything readable does not.
 async function leave() {
@@ -209,7 +207,8 @@ function Install() {
           ở thanh địa chỉ hoặc mở menu Ứng dụng và chọn cài trang này.
         </p>
         <p>
-          Muốn học khi mất mạng, mở mục Thiết bị, tin cậy máy này rồi tải bài về.
+          Muốn học khi mất mạng, mở Cài đặt, chọn Thiết bị & Dữ liệu, tin cậy máy này
+          rồi tải bài về.
           Bản thử cần máy chủ local chạy ở cùng cổng.
         </p>
         {install && (
@@ -229,14 +228,24 @@ function Install() {
   );
 }
 
-export default function Study({ demo }: { demo: boolean }) {
-  const [view, setView] = useState<View>("today");
+export default function Study({
+  demo,
+  hasLegacyLibrary = false,
+}: {
+  demo: boolean;
+  hasLegacyLibrary?: boolean;
+}) {
+  const [route, setRoute] = useState<RouteState>({ view: "today" });
+  const { view } = route;
+  // The address this page last wrote or read, so one move is never handled twice.
+  const address = useRef<string>(undefined);
   const [data, setData] = useState<Dashboard>();
   const [selected, setSelected] = useState<{
     lesson: Lesson;
     digest: string;
   }>();
-  const [track, setTrack] = useState<Track | "">("");
+  const track = (route.view === "library" && tracks.find((t) => t === route.track)) || "";
+  const own = route.view === "library" && route.track === OWN;
   const [level, setLevel] = useState("");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
@@ -247,12 +256,25 @@ export default function Study({ demo }: { demo: boolean }) {
   const [focused, setFocused] = useState(false);
   const [fontSize, setFontSize] = useState(17);
   const libraryPosition = useRef(0);
+  // Today's sitting while it runs, as it was put together at the start.
+  const [sitting, setSitting] = useState<SmartFlow>();
+  const [weeklySeen, setWeeklySeen] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem("studyhub:weekly-seen") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [noteLink, setNoteLink] = useState<NoteLink>();
   const [limit, setLimit] = useState(PAGE);
   const [draft, setDraft] = useState<Draft>();
-  const [origin, setOrigin] = useState<"library" | "plan">("library");
+  const [deckDraft, setDeckDraft] = useState<DeckDraft>();
+  // Writing something down next to the open lesson.
+  const [panel, setPanel] = useState<{ mode: PanelMode; link?: NoteLink }>();
+  // Where the open lesson was opened from.
+  const [origin, setOrigin] = useState<RouteState>(LESSONS);
   const [asking, setAsking] = useState(false);
-  const [lookup, setLookup] = useState("");
   const [loadedAt, setLoadedAt] = useState("");
   const [importing, setImporting] = useState(false);
   const [importMessage, setImportMessage] = useState("");
@@ -329,36 +351,33 @@ export default function Study({ demo }: { demo: boolean }) {
     ]);
   }
   const trusted = device.status === "open";
-  // The Windows helper opens /hoc#tra=term. The part after # never leaves this machine.
+  // Back, Forward, F5 and a link from outside all arrive here.
   useEffect(() => {
-    const take = () => {
-      if (location.hash === "#kien-thuc") {
+    const read = () => {
+      const { hash } = location;
+      if (hash === address.current) return;
+      address.current = hash;
+      const next = parseHash(hash);
+      // The Windows helper opens /hoc#tra=term. The part after # never leaves this machine,
+      // and it does not stay in the history either.
+      if (hash.startsWith("#tra=")) {
         history.replaceState(null, "", location.pathname);
-        setView("library");
-        setTrack("Kiến thức");
-        setProgress("");
-        setDuration("");
-        setLevel("");
-        setTag("");
-        setQuery("");
-        setLimit(PAGE);
-        return;
+        address.current = "";
       }
-      const term = /^#tra=(.+)$/.exec(location.hash)?.[1];
-      if (!term) return;
-      history.replaceState(null, "", location.pathname);
-      try {
-        setLookup(decodeURIComponent(term).slice(0, 120));
-        setView("words");
-      } catch {
-        // A damaged address is ignored.
-      }
+      ++activity.current;
+      setLoading(false);
+      setNoteLink(undefined);
+      setSitting(undefined);
+      setPanel(undefined);
+      setRoute(next);
     };
-    const first = setTimeout(take, 0);
-    window.addEventListener("hashchange", take);
+    const first = setTimeout(read, 0);
+    window.addEventListener("popstate", read);
+    window.addEventListener("hashchange", read);
     return () => {
       clearTimeout(first);
-      window.removeEventListener("hashchange", take);
+      window.removeEventListener("popstate", read);
+      window.removeEventListener("hashchange", read);
     };
   }, []);
   // An unsaved path survives closing the app, but only inside the encrypted pack.
@@ -382,24 +401,37 @@ export default function Study({ demo }: { demo: boolean }) {
   }, [restored, draft]);
   const locked =
     device.status === "locked" && (!data || data.owner === device.owner);
-  function go(next: View) {
-    ++activity.current;
-    setLoading(false);
-    setView(next);
-    setSelected(undefined);
+  // Shows a screen and writes it into the address. Everything else on the page stays.
+  function navigate(next: RouteState, replace = false) {
+    const hash = toHash(next);
+    if (hash !== address.current) {
+      history[replace ? "replaceState" : "pushState"](null, "", hash);
+      address.current = hash;
+    }
+    setSitting(undefined);
+    setPanel(undefined);
+    setRoute(next);
+  }
+  function clearFilters() {
     setLimit(PAGE);
     setQuery("");
     setLevel("");
-    setTrack("");
     setProgress("");
     setDuration("");
     setTag("");
+  }
+  // A new screen from its beginning.
+  function go(next: RouteState) {
+    ++activity.current;
+    setLoading(false);
+    setSelected(undefined);
+    clearFilters();
     setNoteLink(undefined);
-    setLookup("");
+    navigate(next);
     window.scrollTo(0, 0);
   }
-  function filter(t: Track | "") {
-    setTrack(t);
+  function filter(t: Track | typeof OWN | "") {
+    navigate({ view: "library", tab: "lessons", ...(t ? { track: t } : {}) }, true);
     setTag("");
     setLevel("");
     setLimit(PAGE);
@@ -414,12 +446,16 @@ export default function Study({ demo }: { demo: boolean }) {
       );
       if (version === activity.current) {
         setSelected(next);
-        if (view !== "order" && view !== "lesson") {
-          setOrigin(view === "plan" ? "plan" : "library");
+        if (view !== "lesson") {
+          setOrigin(view === "plan" || view === "library" ? route : LESSONS);
           libraryPosition.current = view === "library" ? window.scrollY : 0;
           setFocused(false);
         }
-        setView(order && next.lesson.item.revision === item.revision ? "order" : "lesson");
+        navigate({
+          view: "lesson",
+          topicId: item.id,
+          ...(order && next.lesson.item.revision === item.revision ? { mode: "order" as const } : {}),
+        });
         window.scrollTo(0, 0);
       }
     } catch (e) {
@@ -428,6 +464,24 @@ export default function Study({ demo }: { demo: boolean }) {
       if (version === activity.current) setLoading(false);
     }
   }
+  // A lesson that came from the address and not from a click still has to be fetched.
+  const wanted = route.view === "lesson" ? route.topicId : undefined;
+  const absent = !!wanted && selected?.lesson.item.id !== wanted;
+  useEffect(() => {
+    if (!data || !wanted || !absent) return;
+    let current = true;
+    request<{ lesson: Lesson; digest: string }>("?topic=" + encodeURIComponent(wanted)).then(
+      (next) => {
+        if (!current) return;
+        setSelected(next);
+        setError("");
+      },
+      (e: Error) => current && setError(e.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [data, wanted, absent]);
   function save(event: Receipt) {
     ++generation.current;
     setData((prev) => {
@@ -485,7 +539,7 @@ export default function Study({ demo }: { demo: boolean }) {
       // Taking a topic that was locked elsewhere is the owner's own request.
       unlocked: [...new Set([...start.unlocked, ...topics])],
     });
-    go("plan");
+    go({ view: "plan" });
   }
   function savePlan(plan: Revision) {
     ++generation.current;
@@ -494,23 +548,19 @@ export default function Study({ demo }: { demo: boolean }) {
   const items = data?.items ?? [],
     events = data?.events ?? [];
   const completed = completedTopics(items, events);
-  const cards = data ? cardItems(data).length : 0;
   const byTrack = tracks.filter((t) => items.some((i) => i.track === t));
   const courses = byTrack.filter((t) => t !== "FIFO");
+  const flow = data && buildSmartFlow(data);
+  const drive = data && motivation(data);
   const withQuiz = items.filter((i) => i.quiz && i.track !== "FIFO");
   const recent = items.find((i) => i.id === events[0]?.topicId);
-  const planned = data?.plan && nextStep(data.plan.plan, items, events);
-  const hero =
-    planned ??
-    items.find((i) => i.track === recent?.track && !completed.has(i.id)) ??
-    items.find((i) => !completed.has(i.id)) ??
-    items[0];
-  const studied = items.some((i) => i.cardId && completed.has(i.id));
+  const hero = (data && nextLesson(data)?.item) ?? items[0];
+  // A tab that is switched off falls back to the lessons.
+  const shelf = route.view !== "library" ? undefined
+    : route.tab === "drafts" && !data?.settings.drafts ? "lessons" : route.tab;
+  // Sentences can only be answered once the lesson is confirmed, also when the address asks for them.
+  const ordering = route.view === "lesson" && route.mode === "order" && !absent && completed.has(route.topicId);
   const sentenceLessons = items.filter((i) => i.lines && completed.has(i.id));
-  const lastOrder = events.find((e) => e.passage?.task === "order");
-  const forOrder = sentenceLessons.find((i) => i.id === lastOrder?.topicId)
-    ?? sentenceLessons.find((i) => i.id === recent?.id)
-    ?? sentenceLessons[0];
   const corrected = new Set(events.map((e) => e.replaces));
   const due = data
     ? buildDeck(
@@ -521,24 +571,31 @@ export default function Study({ demo }: { demo: boolean }) {
         data.rules,
       ).due
     : [];
-  const filtered = searchLessons(items, { query, track, level, tag }).filter(
+  const filtered = searchLessons(items, { query, track, level: own ? OWN : level, tag }).filter(
     (i) => (!progress || completed.has(i.id) === (progress === "done")) &&
       (!duration || i.minutes <= Number(duration)),
   );
   const tags = [
     ...new Set(
       items
-        .filter((i) => !track || i.track === track)
+        .filter((i) => (!track || i.track === track) && (!own || i.level === OWN))
         .flatMap((i) => i.tags ?? []),
     ),
   ].sort();
   const openId = (id: string) => {
     const item = items.find((i) => i.id === id);
     if (item) void open(item);
-    else go("words");
+    else go({ view: "library", tab: "words" });
+  };
+  // The list of lessons may be older than the deck, so it is read again when the deck is not in it.
+  const openDeck = async (id: string) => {
+    const known = items.find((i) => i.id === id)
+      ?? (await request<Dashboard>().catch(() => undefined))?.items.find((i) => i.id === id);
+    if (known) await open(known);
+    else setError("Chưa mở được bộ bài. Tải lại rồi thử lần nữa.");
   };
   const takeNote = (link: NoteLink) => {
-    go("notes");
+    go({ view: "library", tab: "notes" });
     setNoteLink(link);
   };
   const today = data && new Date(data.today + "T00:00:00Z").toLocaleDateString("vi-VN", {
@@ -574,27 +631,27 @@ export default function Study({ demo }: { demo: boolean }) {
     <div className="sh">
       <header className="sh-bar">
         <div>
-          <button className="sh-brand" onClick={() => go("today")}>
+          <button className="sh-brand" onClick={() => go(home.today)}>
             <span />
             Study Hub
           </button>
           <nav>
             {navigation.map(({ id, label, icon: Icon }) => (
               <button
-                aria-current={
-                  view === id ||
-                  (view === "lesson" && id === origin) ||
-                  ((view === "practice" || view === "skills" || view === "game" || view === "order") && id === "review") ||
-                  (shelves.includes(view) && id === "library") ||
-                  ((view === "history" || view === "exams") && id === "report")
-                    ? "page"
-                    : undefined
-                }
+                aria-current={(view === "lesson" ? origin.view : view) === id ? "page" : undefined}
                 key={id}
-                onClick={() => go(id)}
+                onClick={() => go(home[id])}
               >
                 <Icon size={18} />
                 {label}
+                {id === "practice" && due.length > 0 && (
+                  <>
+                    {" "}
+                    <b className="sh-badge" aria-label={due.length + " thẻ đến hạn"}>
+                      {due.length}
+                    </b>
+                  </>
+                )}
               </button>
             ))}
           </nav>
@@ -602,13 +659,14 @@ export default function Study({ demo }: { demo: boolean }) {
             <button
               className="sh-device"
               aria-label={
-                "Thiết bị" +
+                "Cài đặt" +
                 (device.waiting ? `, ${device.waiting} lượt chưa gửi` : "")
               }
-              aria-current={view === "device" ? "page" : undefined}
-              onClick={() => go("device")}
+              aria-current={view === "settings" ? "page" : undefined}
+              onClick={() => go({ view: "settings", tab: device.waiting ? "device" : "learning" })}
             >
-              <MonitorSmartphone size={18} />
+              <Settings size={18} />
+              <span>Cài đặt</span>
               {device.waiting > 0 && <b>{device.waiting}</b>}
             </button>
             <Install />
@@ -616,7 +674,7 @@ export default function Study({ demo }: { demo: boolean }) {
               <span className="sh-demo">Bản thử</span>
             ) : (
               <>
-                <Link href="/tai-lieu">Thư viện</Link>
+                {hasLegacyLibrary && <Link href="/tai-lieu">Tài liệu máy chủ</Link>}
                 <button
                   aria-label="Đăng xuất"
                   onClick={() =>
@@ -654,7 +712,7 @@ export default function Study({ demo }: { demo: boolean }) {
             data={data}
             device={device}
             refresh={refresh}
-            study={() => (hero ? void open(hero) : go("library"))}
+            study={() => (hero ? void open(hero) : go(LESSONS))}
           />
         )}
         {error && (
@@ -679,100 +737,122 @@ export default function Study({ demo }: { demo: boolean }) {
             <p>Hãy duyệt và nhập một mốc học từ kho Markdown.</p>
           </div>
         )}
-        {view === "today" && hero && (
+        {view === "today" && data && sitting && (
+          <SmartSession
+            flow={sitting}
+            data={data}
+            save={save}
+            refresh={refresh}
+            openLesson={open}
+            exit={() => go(home.today)}
+          />
+        )}
+        {view === "today" && data && flow && drive && !sitting && items.length > 0 && (
           <>
             <div className="sh-heading">
               <div>
                 <p className="sh-date">{today}</p>
                 <h1>Hôm nay</h1>
               </div>
-              <button className="sh-search" onClick={() => go("library")}>
+              <button className="sh-search" onClick={() => go(LESSONS)}>
                 <Search size={18} /> Tìm bài học
               </button>
             </div>
+            {(() => {
+              const weekKey = startOfWeek(data.today);
+              if (weeklySeen === weekKey) return null;
+              const prev = weeklyReport(data, -1);
+              if (!prev.week.practiced) return null;
+              return (
+                <WeeklySummary
+                  report={prev}
+                  title="Tổng kết tuần trước"
+                  onDismiss={() => {
+                    setWeeklySeen(weekKey);
+                    try {
+                      window.localStorage.setItem("studyhub:weekly-seen", weekKey);
+                    } catch {
+                      // Ignore restricted storage
+                    }
+                  }}
+                />
+              );
+            })()}
             <div className="sh-overview">
             <section className="sh-hero">
               <div className="sh-kicker">
-                <Sparkles size={16} />{" "}
-                {planned
-                  ? "Bài tiếp theo trong lộ trình"
-                  : recent
-                    ? "Bài tiếp theo"
-                    : "Bắt đầu học"}
+                <Sparkles size={16} /> Chuỗi {drive.streak} ngày
+                {drive.goal ? ` · Hôm nay ${drive.done}/${drive.goal} mục` : ""}
               </div>
-              <h2>{hero.title}</h2>
+              <h2>Phiên học hôm nay</h2>
               <p>
-                {placeOf(hero)}
-                <span>·</span> <Clock3 size={15} />{" "}
-                {hero.minutes} phút
+                {flow.summary}
+                {flow.steps.length > 0 && (
+                  <>
+                    {" "}
+                    <span className="sh-flow-time"><Clock3 size={15} /> ~{flow.totalMinutes} phút</span>
+                  </>
+                )}
               </p>
-              <button className="sh-primary" onClick={() => open(hero)}>
-                Vào bài học <ArrowRight size={18} />
-              </button>
+              {flow.steps.length > 0 ? (
+                <>
+                  <ol className="sh-flow-preview" aria-label="Các chặng của phiên">
+                    {flow.steps.map((step) => (
+                      <li key={step.kind}>
+                        <strong>{step.title}</strong>
+                        <small>
+                          {step.kind === "review"
+                            ? `${step.cardIds.length}${step.totalDue > step.cardIds.length ? "/" + step.totalDue : ""} thẻ`
+                            : step.kind === "mistakes"
+                              ? `${step.questions.length + step.cardIds.length} mục sai ở lần gần nhất`
+                              : step.fromPlan
+                                ? "Bài tiếp theo trong lộ trình"
+                                : placeOf(step.item)}{" "}
+                          · {step.minutes} phút
+                        </small>
+                      </li>
+                    ))}
+                  </ol>
+                  <button
+                    className="sh-primary"
+                    onClick={() => {
+                      ++activity.current;
+                      setLoading(false);
+                      setSitting(flow);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Bắt đầu phiên hôm nay <ArrowRight size={18} />
+                  </button>
+                </>
+              ) : (
+                <button className="sh-primary" onClick={() => go(LESSONS)}>
+                  Chọn bài để học thêm <ArrowRight size={18} />
+                </button>
+              )}
+              <div className="sh-hero-links">
+                {hero && !completed.has(hero.id) && (
+                  <button onClick={() => open(hero)}>Chỉ mở bài: {hero.title}</button>
+                )}
+                {due.length > 0 && <button onClick={() => go(home.practice)}>Chỉ ôn thẻ</button>}
+              </div>
             </section>
-            {data && <Activity data={data} report={() => go("report")} />}
+            <Activity data={data} report={() => go(home.report)} />
             </div>
-            <div className="sh-day-actions">
-            {data?.plan && (
+            {data.plan && (
               <Agenda
                 key={data.today}
                 data={data}
                 save={savePlan}
                 refresh={refresh}
                 open={open}
-                review={() => go("review")}
-                edit={() => go("plan")}
+                review={() => go(home.practice)}
+                edit={() => go(home.plan)}
               />
             )}
-            <div className="sh-drills">
-            {!data?.plan && due.length > 0 && (
-              <button className="sh-due" onClick={() => go("review")}>
-                <Layers size={19} />
-                <span>
-                  <strong>{due.length} thẻ đến hạn ôn</strong>
-                  <small>
-                    {due
-                      .slice(0, 3)
-                      .map((d) => d.item.keyword)
-                      .join(" · ")}
-                  </small>
-                </span>
-                <ArrowRight size={18} />
-              </button>
-            )}
-              <button className="sh-due" onClick={() => go("skills")}>
-                <Dumbbell size={19} />
-                <span>
-                  <strong>Luyện theo kỹ năng</strong>
-                  <small>Từ vựng, gõ, nghe, đọc và ôn lỗi sai</small>
-                </span>
-                <ArrowRight size={18} />
-              </button>
-              {studied && (
-                <button className="sh-due" onClick={() => go("practice")}>
-                  <Keyboard size={19} />
-                  <span>
-                    <strong>Luyện gõ</strong>
-                    <small>Che đáp án, tự gõ lại từ đã học</small>
-                  </span>
-                  <ArrowRight size={18} />
-                </button>
-              )}
-              {forOrder && (
-                <button className="sh-due" onClick={() => open(forOrder, true)}>
-                  <Shuffle size={19} />
-                  <span>
-                    <strong>Xếp câu</strong>
-                    <small>{forOrder.track} · {forOrder.title}</small>
-                  </span>
-                  <ArrowRight size={18} />
-                </button>
-              )}
-            </div>
-            </div>
             <div className="sh-section">
               <h2>Chương trình học</h2>
-              <button onClick={() => go("library")}>
+              <button onClick={() => go(LESSONS)}>
                 Xem tất cả <ArrowRight size={16} />
               </button>
             </div>
@@ -785,10 +865,7 @@ export default function Study({ demo }: { demo: boolean }) {
                     className="sh-course"
                     data-track={t}
                     key={t}
-                    onClick={() => {
-                      go("library");
-                      filter(t);
-                    }}
+                    onClick={() => go({ view: "library", tab: "lessons", track: t })}
                   >
                     <div>
                       <Badge track={t} />
@@ -818,17 +895,19 @@ export default function Study({ demo }: { demo: boolean }) {
                   ? [...new Set(events.map((e) => e.topicId))]
                       .map((id) => items.find((i) => i.id === id))
                       .filter((i): i is Summary => !!i)
-                      .slice(0, 4)
+                      .slice(0, 3)
                   : (withQuiz.length ? withQuiz : items).slice(0, 3),
               )}
             </div>
           </>
         )}
-        {shelves.includes(view) && (
+        {route.view === "library" && (
           <div className="sh-choicebar" role="group" aria-label="Phần kho">
             {(
               [
-                ["library", "Bài học"],
+                ["lessons", "Tất cả"],
+                ["packs", "Gói có sẵn"],
+                ["decks", "Bộ bài của tôi"],
                 ["words", "Từ của tôi"],
                 ["notes", "Ghi chú"],
                 ...(data?.settings.drafts
@@ -836,24 +915,35 @@ export default function Study({ demo }: { demo: boolean }) {
                   : []),
               ] as const
             ).map(([id, name]) => (
-              <button key={id} aria-pressed={view === id} onClick={() => go(id)}>
+              <button key={id} aria-pressed={shelf === id} onClick={() => go({ view: "library", tab: id })}>
                 {name}
               </button>
             ))}
           </div>
         )}
-        {view === "drafts" && data?.settings.drafts && <Drafts />}
-        {view === "words" && data && (
+        {shelf === "packs" && data && (
+          <PacksView
+            data={data}
+            offline={device.offline}
+            refresh={refresh}
+            openTrack={(t) => go({ view: "library", tab: "lessons", track: t })}
+          />
+        )}
+        {shelf === "drafts" && <Drafts />}
+        {shelf === "decks" && data && (
+          <WebDecks draft={deckDraft} setDraft={setDeckDraft} refresh={refresh} study={openDeck} />
+        )}
+        {route.view === "library" && shelf === "words" && data && (
           <Words
-            key={lookup}
-            lookup={lookup}
+            key={route.lookup ?? ""}
+            lookup={route.lookup ?? ""}
             data={data}
             refresh={refresh}
             open={openId}
             note={takeNote}
           />
         )}
-        {view === "notes" && data && (
+        {shelf === "notes" && data && (
           <Notes
             key={noteLink?.id ?? ""}
             data={data}
@@ -861,10 +951,10 @@ export default function Study({ demo }: { demo: boolean }) {
             open={openId}
           />
         )}
-        {view === "library" && (
+        {shelf === "lessons" && (
           <>
             <div className="sh-heading">
-              <h1>Kho bài học</h1>
+              <h1>Bài học</h1>
               <small role="status">{filtered.length} bài</small>
             </div>
             <div className="sh-find">
@@ -883,7 +973,7 @@ export default function Study({ demo }: { demo: boolean }) {
             />
             </label>
             <div className="sh-filters sh-tracks">
-              <button aria-pressed={!track} onClick={() => filter("")}>
+              <button aria-pressed={!track && !own} onClick={() => filter("")}>
                 Tất cả
               </button>
               {byTrack.map((t) => (
@@ -895,6 +985,9 @@ export default function Study({ demo }: { demo: boolean }) {
                   {t}
                 </button>
               ))}
+              {items.some((i) => i.level === OWN) && (
+                <button aria-pressed={own} onClick={() => filter(OWN)}>{OWN}</button>
+              )}
             </div>
             <div className="sh-filters sh-selectors">
               <select aria-label="Trạng thái học" value={progress}
@@ -944,8 +1037,8 @@ export default function Study({ demo }: { demo: boolean }) {
                   ))}
                 </select>
               )}
-            {Boolean(filtered.length && (duration || progress || tag || track || query)) &&
-              <button className="sh-link" onClick={() => go("library")}><X size={14} /> Xóa bộ lọc</button>}
+            {Boolean(filtered.length && (duration || progress || tag || track || own || query)) &&
+              <button className="sh-link" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>}
             </div>
             </div>
             {demo && !device.offline && (track === "Kiến thức" || !track) && (
@@ -960,7 +1053,7 @@ export default function Study({ demo }: { demo: boolean }) {
             {!filtered.length && (
               <p>
                 Không có bài phù hợp.{" "}
-                <button onClick={() => go("library")}>Xóa bộ lọc</button>
+                <button onClick={() => go(LESSONS)}>Xóa bộ lọc</button>
               </p>
             )}
             {filtered.length > limit && (
@@ -980,71 +1073,48 @@ export default function Study({ demo }: { demo: boolean }) {
             open={open}
           />
         )}
-        {view === "review" && data && (
-          <button className="sh-back" onClick={() => go("skills")}>
-            <Dumbbell size={16} /> Luyện theo kỹ năng
-          </button>
-        )}
-        {view === "skills" && data && (
-          <Skills data={data} save={save} refresh={refresh} open={open} go={go} />
-        )}
-        {view === "review" && data?.settings.games && (
-          <button className="sh-back" onClick={() => go("game")}>
-            <Gamepad2 size={16} /> Chơi ghép cặp
-          </button>
-        )}
-        {view === "game" && data?.settings.games && (
-          <Game data={data} refresh={refresh} back={() => go("review")} />
-        )}
-        {view === "review" && data && cards > 0 && (
-          <Review
+        {route.view === "practice" && data && (
+          <PracticeHub
             data={data}
-            save={save}
-            browse={() => go("library")}
-            refresh={refresh}
-            practice={() => go("practice")}
-          />
-        )}
-        {view === "practice" && data && cards > 0 && (
-          <Practice
-            data={data}
+            tab={route.tab}
+            go={go}
             save={save}
             refresh={refresh}
-            browse={() => go("library")}
+            open={open}
+            sentences={sentenceLessons}
           />
         )}
-        {(view === "report" || view === "exams" || view === "history") &&
-          data && (
+        {route.view === "report" && data && (
             <div className="sh-choicebar" role="group" aria-label="Phần tiến độ">
               {(
                 [
-                  ["report", "Báo cáo"],
+                  ["overview", "Báo cáo"],
                   ["exams", "Kỳ thi"],
                   ["history", "Lịch sử"],
                 ] as const
               ).map(([id, name]) => (
                 <button
                   key={id}
-                  aria-pressed={view === id}
-                  onClick={() => go(id)}
+                  aria-pressed={route.tab === id}
+                  onClick={() => go({ view: "report", tab: id })}
                 >
                   {name}
                 </button>
               ))}
             </div>
           )}
-        {view === "report" && data && items.length > 0 && (
+        {route.view === "report" && route.tab === "overview" && data && items.length > 0 && (
           <>
             <div className="sh-heading">
               <h1>Tiến độ</h1>
             </div>
-            <ReportView data={data} open={open} commit={commit} />
+            <ReportView data={data} open={open} commit={commit} save={save} refresh={refresh} />
           </>
         )}
-        {view === "exams" && data && (
+        {route.view === "report" && route.tab === "exams" && data && (
           <Exams data={data} refresh={refresh} open={open} />
         )}
-        {view === "history" && (
+        {route.view === "report" && route.tab === "history" && (
           <>
             <div className="sh-heading">
               <h1>Lịch sử</h1>
@@ -1065,7 +1135,7 @@ export default function Study({ demo }: { demo: boolean }) {
               lượt ôn thẻ
             </p>
             {!events.length && (
-              <button className="sh-primary" onClick={() => go("library")}>
+              <button className="sh-primary" onClick={() => go(LESSONS)}>
                 Chọn bài đầu tiên <ArrowRight size={16} />
               </button>
             )}
@@ -1110,9 +1180,9 @@ export default function Study({ demo }: { demo: boolean }) {
             )}
           </>
         )}
-        {view === "order" && selected && (
+        {ordering && selected && (
           <>
-            <button className="sh-back" onClick={() => setView("lesson")}>
+            <button className="sh-back" onClick={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}>
               <ArrowLeft size={16} /> Về bài học
             </button>
             <SentenceOrder
@@ -1123,24 +1193,50 @@ export default function Study({ demo }: { demo: boolean }) {
               events={events}
               save={save}
               change={(item) => open(item, true)}
-              exit={() => setView("lesson")}
+              exit={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}
             />
           </>
         )}
-        {view === "lesson" && selected && (
+        {view === "lesson" && absent && data && (
+          <div className="sh-loading">
+            {error ? (
+              <button className="sh-primary" onClick={() => go(LESSONS)}>
+                Chọn bài khác <ArrowRight size={16} />
+              </button>
+            ) : (
+              <>
+                <LoaderCircle className="animate-spin" /> Đang mở bài…
+              </>
+            )}
+          </div>
+        )}
+        {view === "lesson" && selected && !absent && !ordering && (
           <div className={focused ? "sh-reader is-focused" : "sh-reader"} style={{ "--reader-size": fontSize + "px" } as React.CSSProperties}>
             <div className="sh-reader-tools">
             <button
               className="sh-back"
               onClick={() => {
-                setView(origin);
+                navigate(origin);
                 setSelected(undefined);
-                if (origin === "library") requestAnimationFrame(() => window.scrollTo(0, libraryPosition.current));
+                if (origin.view === "library") requestAnimationFrame(() => window.scrollTo(0, libraryPosition.current));
               }}
             >
               <ArrowLeft size={16} />{" "}
-              {origin === "plan" ? "Lộ trình" : "Kho bài học"}
+              {origin.view === "plan" ? "Lộ trình" : "Bài học"}
             </button>
+            <div role="group" aria-label="Ghi nhanh">
+              {(
+                [
+                  ["note", "Ghi chú", FileText],
+                  ["word", "Lưu từ", BookPlus],
+                ] as const
+              ).map(([mode, name, Icon]) => (
+                <button key={mode} aria-label={name} title={name} aria-pressed={panel?.mode === mode}
+                  onClick={() => setPanel(panel?.mode === mode ? undefined : { ...panel, mode })}>
+                  <Icon size={16} /> <span>{name}</span>
+                </button>
+              ))}
+            </div>
             <div role="group" aria-label="Cỡ chữ">
               <button aria-label="Giảm cỡ chữ" disabled={fontSize <= 15} onClick={() => setFontSize(fontSize - 2)}><Minus size={16} /></button>
               <button aria-label="Đặt lại cỡ chữ" title="Đặt lại cỡ chữ" onClick={() => setFontSize(17)}>{fontSize}px</button>
@@ -1150,10 +1246,24 @@ export default function Study({ demo }: { demo: boolean }) {
               {focused ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} <span>{focused ? "Thu gọn" : "Đọc tập trung"}</span>
             </button>
             </div>
+            {panel && data && (
+              <QuickPanel
+                key={"panel-" + selected.lesson.item.id}
+                lesson={selected.lesson}
+                data={data}
+                mode={panel.mode}
+                link={panel.link}
+                onMode={(mode) => setPanel({ ...panel, mode })}
+                onClose={() => setPanel(undefined)}
+                refresh={refresh}
+              />
+            )}
             <LessonView
               key={selected.lesson.item.id}
+              nextLesson={data && lessonAfter(data, selected.lesson.item, origin.view === "plan")}
+              onNextLesson={open}
               order={() => {
-                setView("order");
+                navigate({ view: "lesson", topicId: selected.lesson.item.id, mode: "order" });
                 window.scrollTo(0, 0);
               }}
               lesson={selected.lesson}
@@ -1163,15 +1273,18 @@ export default function Study({ demo }: { demo: boolean }) {
               save={save}
               missing={missingBefore(selected.lesson.item, items, completed)}
               open={open}
-              note={takeNote}
+              note={(link) => setPanel({ mode: "note", link })}
             />
           </div>
         )}
-        {view === "device" && data && (
-          <>
-            <div className="sh-theme">Giao diện <ThemeToggle /></div>
-            <DevicePanel data={data} device={device} refresh={refresh} />
-          </>
+        {route.view === "settings" && data && (
+          <SettingsHub
+            data={data}
+            device={device}
+            tab={route.tab}
+            onTab={(tab) => go({ view: "settings", tab })}
+            refresh={refresh}
+          />
         )}
         {data && (
           <footer>

@@ -540,7 +540,8 @@ Hai khu dùng chung token trong `app/globals.css`, kể cả chế độ tối. 
 
 - Kiểu của khu học nằm ở `app/hoc/study.css` và `app/hoc/workspace.css`, luôn có tiền tố `.sh`. Không đưa lớp `.sh` ra thư viện
 - Không thay lớp `.sh` bằng component `ui/` khi chỉ muốn đồng bộ hình thức, vì kiểm thử và gói mất mạng dựa vào các lớp này
-- Chuyển qua lại bằng liên kết **Thư viện** trên thanh của `/hoc` và **Kho bài học** trong menu thư viện
+- Chuyển qua lại bằng liên kết **Tài liệu máy chủ** trên thanh của `/hoc` (chỉ hiện khi thư viện cũ còn tài liệu) và **Học tập** trong menu thư viện
+- `desktop/page.css` giữ bản sao token màu của `app/globals.css` vì trang này mở không cần build. Sửa token thì sửa cả hai
 - Màu cam vẫn chỉ dành cho việc đang dở
 
 *Cập nhật 26/12/2026.*

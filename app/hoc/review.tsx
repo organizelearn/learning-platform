@@ -3,6 +3,7 @@ import { ArrowRight, Keyboard, Layers, PencilLine, RotateCcw } from "lucide-reac
 import { useHotkeys } from "react-hotkeys-hook";
 import {
   buildDeck,
+  flips,
   type CardState,
   type DeckItem,
   type ReviewCard,
@@ -17,11 +18,11 @@ import {
   type Receipt,
 } from "@/lib/study/types";
 import { request } from "./request";
-import RulesPanel from "./rules";
+import type { RouteState } from "./route-state";
 import { useSubmit } from "./use-submit";
 
 type Save = (r: Receipt) => void;
-type Deck = { digest: string; cards: ReviewCard[] };
+export type Deck = { digest: string; cards: ReviewCard[] };
 
 // Stable, so React calls it on mount only and later renders keep the focus.
 const focusOnMount = (node: HTMLElement | null) => node?.focus();
@@ -76,16 +77,19 @@ function Correct({
   );
 }
 
-function Session({
+export function ReviewSession({
   deck,
   data,
   save,
   exit,
+  next,
 }: {
   deck: Deck;
   data: Dashboard;
   save: Save;
   exit: () => void;
+  // Names what follows when this is one step of a longer sitting, which has its own way to stop.
+  next?: string;
 }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -129,7 +133,7 @@ function Session({
           ngày.
         </p>
         <button className="sh-primary" autoFocus onClick={exit}>
-          Về danh sách thẻ <ArrowRight size={17} />
+          {next ?? "Về danh sách thẻ"} <ArrowRight size={17} />
         </button>
       </section>
     );
@@ -153,9 +157,11 @@ function Session({
     <section className="sh-box sh-card" key={card.id}>
       <div className="sh-kicker">
         <Layers size={16} /> Thẻ {index + 1}/{deck.cards.length}
-        <button className="sh-link" onClick={exit}>
-          Dừng ôn
-        </button>
+        {!next && (
+          <button className="sh-link" onClick={exit}>
+            Dừng ôn
+          </button>
+        )}
       </div>
       <h2 lang={lang}>{card.term}</h2>
       <p className="sh-context" lang={lang}>
@@ -304,23 +310,33 @@ function Row({
   );
 }
 
+// Enough to see what comes next. The rest is one press away.
+const TOP = 10;
+type Shown = "all" | "due" | "fresh" | "later";
+const filters: [Shown, string][] = [
+  ["all", "Tất cả"],
+  ["due", "Đến hạn"],
+  ["fresh", "Thẻ mới"],
+  ["later", "Chưa đến hạn"],
+];
+
 export default function Review({
   data,
   save,
-  browse,
   refresh,
-  practice,
+  go,
 }: {
   data: Dashboard;
   save: Save;
-  browse: () => void;
   refresh: () => void;
-  practice: () => void;
+  go: (to: RouteState) => void;
 }) {
+  const practice = () => go({ view: "practice", tab: "more" });
   const [deck, setDeck] = useState<Deck>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [limit, setLimit] = useState(30);
+  const [limit, setLimit] = useState(TOP);
+  const [shown, setShown] = useState<Shown>("all");
   const deckNow = buildDeck(
     cardItems(data),
     data.events,
@@ -328,11 +344,8 @@ export default function Review({
     data.timezone,
     data.rules,
   );
-  // Cards on a typed schedule move by typing only, so flipping them here would change nothing.
-  const flips = (d: DeckItem) =>
-    !d.state?.algorithm && !byTyping(data.rules[d.cardId]?.algorithm);
-  const due = deckNow.due.filter(flips),
-    fresh = deckNow.fresh.filter(flips);
+  const due = deckNow.due.filter((d) => flips(d, data.rules)),
+    fresh = deckNow.fresh.filter((d) => flips(d, data.rules));
   const typing = deckNow.due.filter((d) => byTyping(d.state?.algorithm));
   const waiting = deckNow.due.filter((d) => d.state?.algorithm === "keep");
   const { later } = deckNow;
@@ -357,7 +370,7 @@ export default function Review({
   }
   if (deck)
     return (
-      <Session
+      <ReviewSession
         deck={deck}
         data={data}
         save={save}
@@ -369,6 +382,8 @@ export default function Review({
       />
     );
   const all = [...deckNow.due, ...deckNow.fresh, ...later];
+  const lists: Record<Shown, DeckItem[]> = { all, due: deckNow.due, fresh: deckNow.fresh, later };
+  const list = lists[shown];
   return (
     <>
       <div className="sh-heading">
@@ -377,10 +392,17 @@ export default function Review({
       </div>
       {!all.length ? (
         <>
-          <p>Thẻ từ xuất hiện ở đây sau khi bạn xác nhận đã học một bài.</p>
-          <button className="sh-primary" onClick={browse}>
-            Chọn bài học <ArrowRight size={16} />
-          </button>
+          <p>Thẻ từ xuất hiện ở đây khi bạn luyện gõ theo chủ đề hoặc xác nhận đã học một bài.</p>
+          <div className="sh-start">
+            {data.items.some((item) => item.cardId) && (
+              <button className="sh-primary" onClick={practice}>
+                <Keyboard size={16} /> Luyện gõ
+              </button>
+            )}
+            <button className="sh-search" onClick={() => go({ view: "library", tab: "lessons" })}>
+              Chọn bài học <ArrowRight size={16} />
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -391,7 +413,7 @@ export default function Review({
           {waiting.length > 0 && (
             <p>
               {waiting.length} thẻ chuyển từ app cũ đã đến hạn. Chọn cách tính lịch
-              ở cuối trang để ôn tiếp.
+              trong Cài đặt để ôn tiếp.
             </p>
           )}
           {!deckNow.due.length && !deckNow.fresh.length && (
@@ -425,8 +447,16 @@ export default function Review({
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
+          <div className="sh-filters sh-gap" role="group" aria-label="Lọc thẻ">
+            {filters.map(([id, name]) => (
+              <button key={id} aria-pressed={shown === id} onClick={() => { setShown(id); setLimit(TOP); }}>
+                {name} ({lists[id].length})
+              </button>
+            ))}
+          </div>
+          {!list.length && <p>Không có thẻ nào trong nhóm này.</p>}
           <div className="sh-list">
-            {all.slice(0, limit).map((entry) => (
+            {list.slice(0, limit).map((entry) => (
               <Row
                 key={entry.cardId}
                 entry={entry}
@@ -435,12 +465,14 @@ export default function Review({
               />
             ))}
           </div>
-          {all.length > limit && (
+          {list.length > limit && (
             <button className="sh-more" onClick={() => setLimit(limit + 30)}>
               Xem thêm
             </button>
           )}
-          <RulesPanel data={data} cards={all} refresh={refresh} />
+          <button className="sh-link sh-gap" onClick={() => go({ view: "settings", tab: "learning" })}>
+            Chỉnh cách tính lịch (FSRS / Leitner)
+          </button>
         </>
       )}
     </>

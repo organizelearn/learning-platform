@@ -6,40 +6,77 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'"
     />
+    <meta name="viewport" content="width=device-width" />
     <title>Study Hub</title>
     <link rel="stylesheet" href="page.css" />
   </head>
   <body>
     <header>
+      <svg class="mark" viewBox="0 0 128 128" aria-hidden="true">
+        <rect class="mark-back" width="128" height="128" rx="33" />
+        <path class="mark-left" d="M24 40Q44 40 59 51V98Q43 87 24 87Z" />
+        <path class="mark-right" d="M69 51Q84 40 104 40V87Q85 87 69 98Z" />
+        <circle class="mark-dot" cx="64" cy="29" r="11" />
+      </svg>
       <h1>Study Hub</h1>
-      <p>Học và quản lý tài liệu trên Windows</p>
-      <button id="study">Vào học</button>
-      <button id="library">Thư viện</button>
     </header>
-    <section id="server">
-      <p id="status" role="status">Đang kết nối máy chủ…</p>
-      <button id="check">Kiểm tra lại</button>
-    </section>
-    <p id="message" role="alert"></p>
-    <form id="lookup">
-      <h2>Tra nhanh</h2>
-      <label for="term">Từ hoặc cụm cần tra</label>
-      <input id="term" maxlength="120" autocomplete="off" />
-      <p>Xem lại trước khi mở. Từ chỉ được lưu khi bạn thêm trong Study Hub.</p>
-      <button>Mở trong Study Hub</button>
-      <button type="button" id="paste">Lấy cụm đã sao chép</button>
-    </form>
-    <form id="settings">
-      <h2>Tích hợp Windows</h2>
-      <p>Mọi mục tắt sẵn. Bật từng mục khi bạn cần.</p>
-      <label><input type="checkbox" name="lookup" /> Phím gọi tra nhanh từ ứng dụng khác</label>
-      <label>Tổ hợp phím <input name="shortcut" /></label>
-      <label><input type="checkbox" name="tray" /> Ở lại khay khi đóng cửa sổ</label>
-      <label><input type="checkbox" name="atLogin" /> Mở cùng Windows</label>
-      <label><input type="checkbox" name="remind" /> Nhắc học khi tiện ích đang chạy</label>
-      <label>Giờ nhắc <input type="time" name="remindAt" /></label>
-      <label>Địa chỉ Study Hub <input name="address" type="url" /></label>
-    </form>
+    <main>
+      <div class="cards">
+        <button id="study" class="card" aria-label="Vào học" aria-describedby="study-about">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+            <path d="M22 10v6" />
+            <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+          </svg>
+          <strong>Vào học</strong>
+          <span id="study-about">Bài học, Phiên 1 chạm, Ôn thẻ, Lộ trình · Đồng bộ máy chủ</span>
+          <kbd aria-hidden="true">Ctrl+1</kbd>
+        </button>
+        <button id="library" class="card" aria-label="Kho tài liệu máy" aria-describedby="library-about">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 16h.01" />
+            <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+            <path d="M21.946 12.013H2.054" />
+            <path d="M6 16h.01" />
+          </svg>
+          <strong>Kho tài liệu máy</strong>
+          <span id="library-about">PDF, Markdown, Video, Canvas trên ổ cứng · Dùng offline &amp; soạn Bộ bài</span>
+          <kbd aria-hidden="true">Ctrl+2</kbd>
+        </button>
+      </div>
+      <section id="server" aria-label="Máy chủ học tập">
+        <p id="status" role="status">Đang kết nối máy chủ…</p>
+        <button id="check">Kiểm tra lại</button>
+      </section>
+      <p id="message" role="alert"></p>
+      <form id="lookup">
+        <h2>Tra nhanh</h2>
+        <label for="term">Từ hoặc cụm cần tra</label>
+        <div class="line">
+          <input id="term" maxlength="120" autocomplete="off" aria-describedby="term-about" />
+          <button class="main">Mở trong Study Hub</button>
+          <button type="button" id="paste">Lấy cụm đã sao chép</button>
+        </div>
+        <p id="term-about">Xem lại trước khi mở. Từ chỉ được lưu khi bạn thêm trong Study Hub.</p>
+      </form>
+      <details id="win-settings">
+        <summary>Cài đặt ứng dụng Windows &amp; Địa chỉ máy chủ</summary>
+        <form id="settings">
+          <label>Địa chỉ Study Hub <input name="address" type="url" /></label>
+          <h2>Tích hợp Windows</h2>
+          <p>
+            Mọi mục tắt sẵn. Bật từng mục khi bạn cần. Phím tra nhanh đọc cụm vừa sao chép và gửi tới từ điển trên mạng
+            (dictionaryapi.dev, MyMemory).
+          </p>
+          <label><input type="checkbox" name="lookup" /> Phím gọi tra nhanh từ ứng dụng khác</label>
+          <label>Tổ hợp phím <input name="shortcut" /></label>
+          <label><input type="checkbox" name="tray" /> Ở lại khay khi đóng cửa sổ</label>
+          <label><input type="checkbox" name="atLogin" /> Mở cùng Windows</label>
+          <label><input type="checkbox" name="remind" /> Nhắc học khi tiện ích đang chạy</label>
+          <label>Giờ nhắc <input type="time" name="remindAt" /></label>
+        </form>
+      </details>
+    </main>
     <script src="page.js"></script>
   </body>
 </html>

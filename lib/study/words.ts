@@ -11,6 +11,9 @@ export type Word = {
   contextVi?: string;
   partOfSpeech?: string;
   group?: string;
+  emoji?: string;
+  imageUrl?: string;
+  cefr?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
   tags?: string[];
   archived?: boolean;
   // Where an imported word came from, with its old review state untouched.
@@ -65,6 +68,11 @@ export function wordCardOf({ key, version, value: w }: Saved<Word>): {
       meaning: w.meaning,
       pronunciation: w.pronunciation ?? "",
       context: w.context ?? "",
+      ...(w.contextVi ? { contextVi: w.contextVi } : {}),
+      ...(w.partOfSpeech ? { partOfSpeech: w.partOfSpeech } : {}),
+      ...(w.emoji ? { emoji: w.emoji } : {}),
+      ...(w.imageUrl ? { imageUrl: w.imageUrl } : {}),
+      ...(w.cefr ? { cefr: w.cefr } : {}),
     },
   };
 }

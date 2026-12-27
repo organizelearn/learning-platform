@@ -26,7 +26,7 @@ import {
   settingsFor,
   todayIn,
 } from "@/lib/study/personal-store";
-import { studiedTopics } from "@/lib/study/review";
+import { reviewAccess } from "@/lib/study/review";
 import { makeCopy } from "@/lib/study/backup";
 import { checkDraft } from "@/lib/study/draft";
 import { listDecks, ownerOf, readDeck, studyCatalog } from "@/lib/study/deck-store";
@@ -88,9 +88,11 @@ export function GET(request: Request) {
     }
     const events = await historyFor(actor);
     if (params.has("review")) {
-      const studied = studiedTopics(events);
+      const canReview = reviewAccess(events);
       const lessons = catalog.entries.flatMap(({ lesson }) =>
-        studied.has(lesson.item.id) ? cardsOf(lesson).map((card) => ({ item: lesson.item, card })) : [],
+        cardsOf(lesson).flatMap((card) =>
+          canReview(lesson.item.id, card.id) ? [{ item: lesson.item, card }] : [],
+        ),
       );
       const words = (await activeWords(actor)).map(wordCardOf);
       return {

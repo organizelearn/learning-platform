@@ -1,15 +1,19 @@
 # Study Hub trên Windows
 
-Giải nén toàn bộ thư mục rồi mở `StudyHub.exe`. Phần học dùng chung máy chủ và tài khoản với web. Thư viện nằm trên máy này. Bản này chưa ký số.
+Giải nén toàn bộ thư mục rồi mở `StudyHub.exe`. Phần học dùng chung máy chủ và tài khoản với web. Kho tài liệu nằm trên máy này. Bản này chưa ký số.
 
-1. Nhập địa chỉ gốc của máy chủ trong **Địa chỉ Study Hub** rồi bấm ra ngoài ô. Dùng HTTPS hoặc HTTP trên chính máy này. Mặc định là bản thử `http://127.0.0.1:3147` khi chạy `npm run demo -- --port 3147` từ learning-platform.
+1. Mở **Cài đặt ứng dụng Windows & Địa chỉ máy chủ**, nhập địa chỉ gốc của máy chủ trong **Địa chỉ Study Hub** rồi bấm ra ngoài ô. Dùng HTTPS hoặc HTTP trên chính máy này. Mặc định là bản thử `http://127.0.0.1:3147` khi chạy `npm run demo -- --port 3147` từ learning-platform.
 2. Chọn **Vào học**. Chế độ demo chỉ mở phần học thử. Bản có tài khoản dùng máy chủ đã cấu hình DB, chủ kho và hạn mức. Phiên Windows độc lập với trình duyệt.
-3. Dòng dưới hai nút cho biết máy chủ đang thế nào: đang kết nối, sẵn sàng, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Bấm **Kiểm tra lại** sau khi sửa. Ứng dụng chỉ hỏi khi mở, khi bạn quay lại cửa sổ sau hơn một phút hoặc khi bạn bấm.
-4. Đóng cửa sổ học để quay lại tiện ích. Nhấn Alt để mở menu. Muốn học khi mất mạng, chọn Thiết bị trên máy tin cậy, đặt mã và tải gói trước. Đóng hẳn ứng dụng khi còn lượt chờ gửi thì lần sau mở khóa vẫn thấy, gửi lại không tạo lượt trùng. Thư mục hồ sơ `%APPDATA%\study-hub-helper` giữ gói này, xóa thư mục là mất lượt chưa gửi.
+3. Dòng dưới hai thẻ cho biết máy chủ đang thế nào: đang kết nối, sẵn sàng, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Bấm **Kiểm tra lại** sau khi sửa. Ứng dụng chỉ hỏi khi mở, khi bạn quay lại cửa sổ sau hơn một phút hoặc khi bạn bấm. Khi không dùng được máy chủ, phần cài đặt tự mở để bạn sửa địa chỉ.
+4. Chuyển cửa sổ bằng `Ctrl+1` (Học tập), `Ctrl+2` (Kho tài liệu máy) và `Ctrl+3` (Tiện ích & Tra nhanh), hoặc bằng hai nút cuối thanh bên của Kho tài liệu máy. Bài đang mở được giữ nguyên. Đóng các cửa sổ lớn để quay lại tiện ích. Nhấn Alt để mở menu. Muốn học khi mất mạng, chọn **Cài đặt → Thiết bị & Dữ liệu** trên máy tin cậy, đặt mã và tải gói trước. Đóng hẳn ứng dụng khi còn lượt chờ gửi thì lần sau mở khóa vẫn thấy, gửi lại không tạo lượt trùng. Thư mục hồ sơ `%APPDATA%\study-hub-helper` giữ gói này, xóa thư mục là mất lượt chưa gửi.
 
-## Thư viện trên máy
+## Tra nhanh từ ứng dụng khác
 
-Bấm **Thư viện**, chọn thư mục đang chứa tài liệu học. Phần này không cần máy chủ hay mạng.
+Bật **Phím gọi tra nhanh từ ứng dụng khác** trong phần cài đặt. Sao chép một từ tiếng Anh rồi bấm tổ hợp phím để mở cửa sổ nổi. Kho từ có sẵn trả lời trước. Cụm vừa sao chép cũng được gửi tới dictionaryapi.dev, và tới MyMemory khi cần dịch, nên đừng bấm phím này khi vừa sao chép mật khẩu hay nội dung riêng. Khóa Gemini nếu nhập được lưu dạng chữ thường trong `%APPDATA%\study-hub-helper\quick.json`.
+
+## Kho tài liệu máy
+
+Bấm **Kho tài liệu máy**, chọn thư mục đang chứa tài liệu học. Phần này không cần máy chủ hay mạng.
 
 - Tệp ở nguyên chỗ cũ. Ghi chú, nhãn, bộ sưu tập, chỗ đang đọc và Canvas nằm trong thư mục con `.study-hub`. Muốn chuyển máy hoặc sao lưu, chép cả thư mục.
 - Kéo tệp từ Explorer vào để **chép** vào thư viện. Trùng tên thì tệp mới thành `tên (2)`. Kéo một mục sang thư mục bên trái để di chuyển.
@@ -31,7 +35,7 @@ Bản nháp nằm trong `.study-hub/drafts`. Máy chủ chỉ nhận nội dung 
 ## Chuyển thư viện cũ từ máy chủ
 
 1. Trên máy chủ, chạy `npm run export -- <thư mục mới>` để có bản sao đầy đủ trước khi dọn.
-2. Đăng nhập ở cửa sổ học bằng tài khoản chủ, mở **Thư viện → Chuyển từ máy chủ** rồi chọn **Xem danh sách** để thấy tên tệp đích.
+2. Đăng nhập ở cửa sổ học bằng tài khoản chủ, mở **Kho tài liệu máy → Chuyển từ máy chủ** rồi chọn **Xem danh sách** để thấy tên tệp đích.
 3. Bấm **Chuyển**. Tệp vào thư mục **Từ thư viện cũ**. Có thể dừng hoặc tắt ứng dụng rồi làm tiếp, mỗi mục chỉ có một bản.
 4. Đọc báo cáo: đã kiểm tra đủ, thiếu, sai lệch hoặc đã thay đổi. Chỉ mục đã kiểm tra đủ mới chọn dọn được.
 5. Bấm **Dọn trên máy chủ** và gõ số mục để xác nhận. Ứng dụng kiểm lại cả hai bên trước khi xóa trên máy chủ. Mục đã đổi bị loại ra. Mục xóa dở có thể dọn tiếp.

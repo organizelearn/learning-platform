@@ -57,4 +57,10 @@ test("TC-11 · Xem trước, áp dụng, giảm phút, hoàn tác ở Hôm nay",
   const { plan } = await get();
   expect(plan.version).toBe(4);
   expect(plan.plan.agenda.items).toHaveLength(3);
+  // A settled day is one line until it is opened.
+  await page.reload();
+  await expect(box.getByText("0/3 việc · 80 phút")).toBeVisible();
+  await expect(box.getByLabel("Số phút")).toBeHidden();
+  await box.getByRole("heading", { name: "Lịch hôm nay" }).click();
+  await expect(box.getByLabel("Số phút")).toBeVisible();
 });

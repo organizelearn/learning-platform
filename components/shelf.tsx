@@ -178,7 +178,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
       {section === "home" && !tag && (
         <Link href="/hoc" className="relative isolate mb-6 block overflow-hidden rounded-2xl bg-[#0b534b] p-6 text-white">
           <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/study-hills.svg)] bg-contain bg-right-bottom bg-no-repeat [mask-image:linear-gradient(to_left,black_20%,transparent_50%)]" />
-          <span className="block max-w-[65%] font-display text-2xl font-bold">Kho bài học</span>
+          <span className="block max-w-[65%] font-display text-2xl font-bold">Học tập</span>
           <span className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-[#0b534b]">Vào học <ChevronRight size={16} /></span>
         </Link>
       )}

@@ -3,7 +3,7 @@ import type { Path } from "./plan";
 import { compareLine, isOpen } from "./passage";
 import { scoreOrder } from "./order";
 import { answerOf, checkTyping, fits, isTyped } from "./practice";
-import { isDeckTopic } from "./deck";
+import { DECK_LIMIT, isDeckTopic } from "./deck";
 import {
   cardsOf,
   isChinese,
@@ -37,22 +37,28 @@ const part = z.string().regex(/^[a-z][a-z0-9-]*$/).max(80);
 const practice = z
   .object({
     session: z.string().uuid(),
-    mode: z.enum(["recall", "cloze", "listen", "pinyin", "meaning", "wordFamily", "synonyms", "collocations"]),
+    mode: z.enum(["topic", "recall", "cloze", "listen", "pinyin", "meaning", "wordFamily", "synonyms", "collocations"]),
     phase: z.enum(["copy", "test", "correction"]),
     hinted: z.boolean(),
     ms: z.number().int().min(0).max(3_600_000),
     exact: z.boolean().optional(),
+    wrongKeys: z.array(z.string().regex(/^.{0,4}>.{1,4}$/)).max(50).optional(),
     start: z
       .object({
-        topics: z.array(topicId).min(1).max(50),
-        cards: z.array(part).optional(),
+        topics: z.array(topicId).min(1).max(DECK_LIMIT),
+        cards: z.array(part).max(DECK_LIMIT).optional(),
         copy: z.boolean(),
       })
       .strict()
       .refine((s) => !s.cards || s.cards.length === s.topics.length)
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => {
+    if (p.mode !== "topic") return (p.start?.topics.length ?? 0) <= 50;
+    if (p.hinted || p.phase === "correction") return false;
+    return !p.start || (p.start.copy && !!p.start.cards && p.phase === "copy");
+  });
 
 export const submission = z
   .object({
@@ -99,6 +105,7 @@ export const submission = z
     ),
   )
   .refine((x) => !x.cardId || ["recall", "practice", "typing"].includes(x.kind))
+  .refine((x) => x.practice?.mode !== "topic" || !!x.cardId)
   .refine((x) => !x.questionId || x.kind === "quiz")
   .refine((x) => isDeckTopic(x.topicId) === (x.deckVersion !== undefined))
   .refine((x) =>
@@ -192,7 +199,8 @@ export function grade(
     if (item.personal) throw new StudyError("Từ riêng không có bài để xác nhận.");
     return receipt;
   }
-  if (!completed)
+  const topicPractice = input.kind === "practice" && input.practice?.mode === "topic" && input.cardId;
+  if (!completed && !topicPractice)
     throw new StudyError("Hãy xác nhận đã đọc bài trước khi luyện.");
   if (input.kind === "recall" && card)
     return { ...receipt, version: card.version, cardId: card.id };

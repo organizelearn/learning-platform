@@ -39,6 +39,8 @@ export default function Agenda({
     save,
     "?plan",
   );
+  // Folded once the day is settled. The browser tells when it is opened, by hand or by the rule below.
+  const [opened, setOpened] = useState(false);
   const title = titles(items);
   const dayOf = dayFormatter(timezone);
   const completed = completedTopics(items, events);
@@ -83,8 +85,25 @@ export default function Agenda({
 
   return (
     <section className="sh-box sh-agenda" aria-label="Lịch hôm nay">
-      <div className="sh-agendahead">
+      <details
+        className="sh-agenda-wrap"
+        // Anything that still needs an answer is in plain sight.
+        open={opened || preview || !!pending || !!error}
+        onToggle={(e) => {
+          if (e.target === e.currentTarget) setOpened(e.currentTarget.open);
+        }}
+      >
+      <summary>
         <h2>{preview ? "Đề xuất cho hôm nay" : "Lịch hôm nay"}</h2>
+        <small>
+          {shown.items.filter(done).length}/{shown.items.length} việc · {spent} phút
+        </small>
+      </summary>
+      <div className="sh-agendahead">
+        <p>
+          {preview ? "Dự kiến " : "Đã xếp "}{spent} phút trong {shown.budget} phút
+          {shown.used > 0 && ` · đã học khoảng ${shown.used} phút khi xếp lịch`}
+        </p>
         <label>
           Số phút{" "}
           <input
@@ -101,10 +120,6 @@ export default function Agenda({
           />
         </label>
       </div>
-      <p>
-        {preview ? "Dự kiến " : "Đã xếp "}{spent} phút trong {shown.budget} phút
-        {shown.used > 0 && ` · đã học khoảng ${shown.used} phút khi xếp lịch`}
-      </p>
       {!shown.items.length && (
         <p>
           {shown.used >= shown.budget && shown.budget > 0
@@ -212,6 +227,7 @@ export default function Agenda({
           </button>
         )}
       </div>
+      </details>
     </section>
   );
 }

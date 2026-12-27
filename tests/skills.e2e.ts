@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, home, phone, test } from "./fixtures";
+import { expect, home, phone, test, practise } from "./fixtures";
 
 const key = "11111111-2222-4333-8444-555555555555", topic = "topic-deck-" + key;
 const id = (kind: string, n: number) => `${kind}-00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -43,7 +43,7 @@ async function prepare(page: Page, baseURL: string, learn = true) {
     expect(done.status(), await done.text()).toBe(200);
   }
   await page.reload();
-  await page.getByRole("button", { name: /^Luyện theo kỹ năng/ }).click();
+  await practise(page, "Theo kỹ năng");
   await expect(page.getByRole("heading", { name: "Luyện theo kỹ năng" })).toBeVisible();
   await page.getByRole("button", { name: "Tiếng Anh", exact: true }).click();
 }
@@ -53,20 +53,23 @@ const events = async (page: Page) => (await (await page.request.get("/api/study"
 test("Kỹ năng · Chưa học thì chỉ ra bài cần học, thiếu dữ liệu và thiếu giọng đọc nói rõ điều kiện", async ({ page, baseURL }) => {
   await voices(page, false);
   await prepare(page, baseURL!, false);
-  const group = page.getByRole("region", { name: "Từ vựng" });
-  await expect(group.getByRole("listitem").filter({ hasText: "Từ cùng họ" })).toContainText("Học trước bài “Bộ kỹ năng thử”");
-  await expect(page.getByRole("listitem").filter({ hasText: "Ngữ pháp" })).toContainText("Chưa bài nào có dữ liệu cho dạng này");
-  await group.getByRole("button", { name: "Mở bài Bộ kỹ năng thử cho Từ cùng họ" }).click();
+  // Nothing that is missing stands between the exercises that can start.
+  await expect(page.getByRole("region", { name: "Từ vựng" })).toHaveCount(0);
+  const waiting = page.locator("details").filter({ hasText: "Chưa sẵn sàng" });
+  await waiting.locator("summary").click();
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Từ cùng họ" })).toContainText("Học trước bài “Bộ kỹ năng thử”");
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Ngữ pháp" })).toContainText("Chưa bài nào có dữ liệu cho dạng này");
+  await waiting.getByRole("button", { name: "Mở bài Bộ kỹ năng thử cho Từ cùng họ" }).click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
-  await page.getByRole("button", { name: "Luyện theo kỹ năng" }).click();
+  await practise(page, "Theo kỹ năng");
   await expect(start(page, "Từ cùng họ")).toBeVisible();
-  const listening = page.getByRole("region", { name: "Nghe" });
-  await expect(listening.getByRole("listitem").filter({ hasText: "Nghe hiểu" })).toContainText("Máy này chưa có giọng đọc tiếng Anh");
-  await expect(listening.getByRole("button", { name: /Bắt đầu/ })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Nghe" })).toHaveCount(0);
+  await waiting.locator("summary").click();
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Nghe hiểu" })).toContainText("Máy này chưa có giọng đọc tiếng Anh");
+  await expect(waiting.getByRole("button", { name: /Bắt đầu/ })).toHaveCount(0);
   await expect(start(page, "Đọc hiểu")).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: "Thử thách tốc độ" })).toContainText("Trò chơi đang tắt");
+  await expect(waiting.getByRole("listitem").filter({ hasText: "Thử thách tốc độ" })).toContainText("Trò chơi đang tắt");
 });
 
 test("Kỹ năng · Đoán nghĩa, từ cùng họ, nghe, đọc, tìm lỗi rồi luyện lại đúng câu sai", async ({ page, baseURL }) => {
@@ -144,8 +147,7 @@ test("Kỹ năng · Đoán nghĩa, từ cùng họ, nghe, đọc, tìm lỗi r�
   await expect(page.getByRole("heading", { name: "Bộ kỹ năng thử" })).toBeVisible();
 
   // The mistake waits in its own group until it is done right.
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
-  await page.getByRole("button", { name: "Luyện theo kỹ năng" }).click();
+  await practise(page, "Theo kỹ năng");
   await expect(page.getByRole("listitem").filter({ hasText: "Điểm yếu · Bộ kỹ năng thử" })).toBeVisible();
   await page.screenshot({ path: "test-results/skills.png", fullPage: true });
   await start(page, "Câu sai · Đọc hiểu").click();
@@ -172,8 +174,7 @@ test("Kỹ năng · Đặt mục tiêu, thử thách tốc độ và luyện l�
   await page.getByLabel(/Trò chơi ghép cặp/).check();
   await page.getByRole("button", { name: "Lưu cài đặt" }).click();
   await expect(page.getByText("Đã lưu.")).toBeVisible();
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
-  await page.getByRole("button", { name: "Luyện theo kỹ năng" }).click();
+  await practise(page, "Theo kỹ năng");
   await expect(page.getByText("1/5 mục")).toBeVisible();
   await expect(page.getByText("0/5 ngày")).toBeVisible();
   const before = (await events(page)).length;

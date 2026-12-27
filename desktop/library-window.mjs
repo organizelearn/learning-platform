@@ -16,8 +16,9 @@ const allowed = new Set([
 /**
  * The window of the library on this machine. It works without any server and has no network of its own.
  * `store` keeps the chosen folder. `more` adds calls that need the library, by name.
+ * `openStudy` and `openHelper` only bring another window to the front.
  */
-export function createLibraryWindow({ here, icon, store, menu, closed, more = {} }) {
+export function createLibraryWindow({ here, icon, store, menu, closed, openStudy, openHelper, more = {} }) {
   const dist = path.join(here, "dist");
   let win;
   let library;
@@ -72,6 +73,9 @@ export function createLibraryWindow({ here, icon, store, menu, closed, more = {}
     return library;
   };
   const calls = {
+    // The page gets a line of text at most: nothing from the server, no cookie, no way to the network.
+    openStudy: async () => (await openStudy?.()) ?? "",
+    openHelper: async () => void openHelper?.(),
     state: async () => (await reopen(), state()),
     choose,
     retry: async () => (store.get() ? start(store.get()) : state()),
@@ -99,6 +103,11 @@ export function createLibraryWindow({ here, icon, store, menu, closed, more = {}
       const { url } = need().record(id);
       if (!/^https?:\/\//i.test(url ?? "")) throw new LibraryError("Mục này không có liên kết.");
       await shell.openExternal(url);
+    },
+    openUrl: async (url) => {
+      if (typeof url !== "string" || !/^(https?|mailto):/i.test(url.trim()))
+        throw new LibraryError("Chỉ mở được liên kết web (http/https) hoặc email.");
+      await shell.openExternal(url.trim());
     },
   };
   // Answers are data, so an unknown error never shows a path or a stack to the page.
@@ -154,8 +163,8 @@ export function createLibraryWindow({ here, icon, store, menu, closed, more = {}
     async open() {
       if (!this.alive) {
         win = new BrowserWindow({
-          width: 1280, height: 840, minWidth: 720, minHeight: 520,
-          icon, title: "Thư viện · Study Hub", autoHideMenuBar: true, show: false,
+          width: 1280, height: 840, minWidth: 480, minHeight: 480,
+          icon, title: "Kho tài liệu máy · Study Hub", autoHideMenuBar: true, show: false,
           webPreferences: {
             session: prepare(), preload: path.join(here, "library-preload.cjs"),
             sandbox: true, contextIsolation: true, nodeIntegration: false,

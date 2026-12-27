@@ -1,6 +1,6 @@
-import { expect, home, phone, test } from "./fixtures";
+import { expect, home, phone, test, nav } from "./fixtures";
 
-test("Kho bài học · đọc tập trung, lọc tiến độ, quay lại kết quả trên điện thoại", async ({ device }) => {
+test("Bài học · đọc tập trung, lọc tiến độ, quay lại kết quả trên điện thoại", async ({ device }) => {
   const page = await device(phone);
   await home(page);
   const weekly = page.getByRole("region", { name: "Hoạt động 7 ngày qua" });
@@ -34,7 +34,7 @@ test("Kho bài học · đọc tập trung, lọc tiến độ, quay lại kết
   await page.locator(".sh-reader .sh-back").click();
   await page.getByLabel("Trạng thái học").selectOption("done");
   await expect(rows).toHaveCount(1);
-  await page.getByRole("button", { name: "Hôm nay" }).click();
+  await nav(page, "Hôm nay");
   await expect(weekly).toContainText("1 bài đã học");
   await expect(weekly.locator('[aria-current="date"] [data-active="true"]')).toHaveCount(1);
 });

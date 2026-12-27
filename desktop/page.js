@@ -3,6 +3,7 @@ const term = document.getElementById("term");
 const settings = document.getElementById("settings");
 const message = document.getElementById("message");
 const server = document.getElementById("status");
+const winSettings = document.getElementById("win-settings");
 let asked = 0;
 let askedAt = 0;
 // Asks on opening, on returning after a minute, and when the owner wants. Never on a timer.
@@ -16,6 +17,8 @@ async function check() {
   if (mine !== asked) return;
   server.dataset.kind = kind;
   server.textContent = text;
+  // The address is the first thing to check, so it is in view. A full or locked server has the right address.
+  if (kind === "setup" || kind === "offline") winSettings.open = true;
 }
 document.getElementById("check").addEventListener("click", () => void check());
 window.addEventListener("focus", () => {

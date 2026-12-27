@@ -1,4 +1,4 @@
-import { home, test, expect, phone } from "./fixtures";
+import { home, test, expect, phone, nav } from "./fixtures";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,7 +9,7 @@ test("Điện thoại học và gõ Hán tự, desktop đọc lại lịch sử"
 }) => {
   await page.setViewportSize({ width: 1366, height: 920 });
   await home(page);
-  await expect(page.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "test-results/today.png", fullPage: true });
   await page.getByRole("button", { name: "Cài ứng dụng" }).click();
@@ -17,9 +17,9 @@ test("Điện thoại học và gõ Hán tự, desktop đọc lại lịch sử"
   await page.keyboard.press("Escape");
   const mobile = await device(phone);
   await home(mobile);
-  await expect(mobile.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await expect(mobile.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await mobile.screenshot({ path: "test-results/mobile.png", fullPage: true });
-  await mobile.getByRole("button", { name: "Kho bài học" }).click();
+  await nav(mobile, "Bài học");
   await mobile.getByRole("searchbox").fill("ni hao");
   await mobile
     .getByRole("button", { name: /Chào hỏi.*HSK 1 · Bài 01/ })
@@ -43,14 +43,14 @@ test("Điện thoại học và gõ Hán tự, desktop đọc lại lịch sử"
   ).toBeLessThanOrEqual(360);
   await mobile.close();
   await page.reload();
-  await page.getByRole("button", { name: "Tiến độ" }).click();
+  await nav(page, "Tiến độ");
   await page.getByRole("button", { name: "Lịch sử" }).click();
   await expect(
     page.getByText(/1 bài đã học · 1 lượt trắc nghiệm · 1 lượt luyện gõ/),
   ).toBeVisible();
   await page.locator("summary").first().click();
   await expect(page.getByText("你好").first()).toBeVisible();
-  await page.getByRole("button", { name: "Kho bài học" }).click();
+  await nav(page, "Bài học");
   await page.getByRole("searchbox").fill("gia dinh");
   await page
     .getByRole("button", { name: /Gia đình.*IELTS Đến 3.5/ })
@@ -119,7 +119,7 @@ test("TC-07 · Chấm ở máy chủ, không lộ khóa, chống ghi trùng", as
 
 test("Mất phản hồi khi gõ Anh, Gửi lại chỉ lưu một lượt", async ({ page }) => {
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).click();
+  await nav(page, "Bài học");
   await page.getByRole("searchbox").fill("quay le tan");
   await page.getByRole("button", { name: /Quầy lễ tân.*TOEIC 225/ }).first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
@@ -151,12 +151,12 @@ test("Ôn thẻ bằng bàn phím, mất phản hồi, xem hạn và sửa lư�
   baseURL,
 }) => {
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).click();
+  await nav(page, "Bài học");
   await page.getByRole("searchbox").fill("enqueue");
   await page.getByRole("button", { name: /FIFO Demo/ }).first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("searchbox").fill("quay le tan");
   await page.getByRole("button", { name: /TOEIC 225/ }).first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
@@ -170,7 +170,7 @@ test("Ôn thẻ bằng bàn phím, mất phản hồi, xem hạn và sửa lư�
     .reverse()
     .join("/");
 
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
+  await nav(page, "Luyện tập");
   await page.screenshot({ path: "test-results/review.png", fullPage: true });
   await page.getByRole("button", { name: /Ôn \d+ thẻ mới/ }).click();
   const posts: { id: string; response: string }[] = [];
@@ -258,7 +258,7 @@ test("Ôn thẻ bằng bàn phím, mất phản hồi, xem hạn và sửa lư�
 
   const mobile = await device(phone);
   await home(mobile);
-  await mobile.getByRole("button", { name: "Ôn thẻ" }).click();
+  await nav(mobile, "Luyện tập");
   await mobile.locator("summary").filter({ hasText: tomorrow }).first().click();
   await expect(mobile.getByText(/Hạn .* · /).first()).toBeVisible();
   await mobile.screenshot({ path: "test-results/review-mobile.png" });
@@ -312,18 +312,20 @@ test("Thẻ quá hạn hiện ở Hôm nay, ôn xong thì hết, lịch sử tá
     );
   }
   await home(page);
-  const tile = page.getByRole("button", { name: /1 thẻ đến hạn ôn/ });
+  const tile = page.getByRole("button", { name: "Chỉ ôn thẻ" });
   await expect(tile).toBeVisible();
+  await expect(page.getByText("1 thẻ ôn · 1 bài mới")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Luyện tập 1 thẻ đến hạn" })).toBeVisible();
   await page.screenshot({ path: "test-results/due.png", fullPage: true });
   await tile.click();
   await page.getByRole("button", { name: "Ôn 1 thẻ đến hạn" }).click();
   await page.getByRole("button", { name: "Lật thẻ" }).click();
   await page.getByRole("button", { name: "Nhớ" }).click();
   await expect(page.getByText("Nhớ 2 ngày ôn liên tiếp, cách 3 ngày")).toBeVisible();
-  await page.getByRole("button", { name: "Hôm nay" }).click();
-  await expect(page.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await nav(page, "Hôm nay");
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await expect(tile).toHaveCount(0);
-  await page.getByRole("button", { name: "Tiến độ" }).click();
+  await nav(page, "Tiến độ");
   await page.getByRole("button", { name: "Lịch sử" }).click();
   await page.locator("summary").first().click();
   await expect(page.locator("summary").first()).toContainText("Nhớ");

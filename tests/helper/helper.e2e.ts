@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createServer } from "node:http";
-import { _electron, expect, test } from "@playwright/test";
+import { _electron, expect, test, type Page } from "@playwright/test";
 
 const launch = (folder: string) =>
   _electron.launch({
@@ -9,6 +9,10 @@ const launch = (folder: string) =>
     executablePath: path.resolve(process.env.STUDY_PACKAGED || "desktop/node_modules/electron/dist/electron.exe"),
     env: { ...(process.env as Record<string, string>), STUDY_HELPER_DATA: folder },
   });
+
+// Closed while the server answers, so what this machine runs on port 3147 must not decide the test.
+const openSettings = (page: Page) =>
+  page.locator("#win-settings").evaluate((el) => void ((el as HTMLDetailsElement).open = true));
 
 test("Desktop · Cửa sổ học dùng đúng máy chủ, tách khỏi cầu nối Windows", async ({}, info) => {
   let reply = [401, "{}"] as [number, string];
@@ -28,6 +32,7 @@ test("Desktop · Cửa sổ học dùng đúng máy chủ, tách khỏi cầu n�
     const address = page.getByLabel("Địa chỉ Study Hub");
     await expect(address).toHaveValue("http://127.0.0.1:3147");
     const status = page.getByRole("status");
+    await openSettings(page);
     await address.fill("http://127.0.0.1:" + port);
     await address.blur();
     await expect(status).toContainText("Bạn cần đăng nhập");
@@ -44,6 +49,11 @@ test("Desktop · Cửa sổ học dùng đúng máy chủ, tách khỏi cầu n�
       await expect(status).toContainText(text);
     }
     await page.screenshot({ path: "test-results/desktop-status.png", fullPage: true });
+    // Only a server that cannot be used brings the address back into view.
+    await page.locator("#win-settings summary").click();
+    await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+    await expect(status).toContainText("Đã kết nối và đăng nhập");
+    await expect(address).toBeHidden();
     const popup = app.waitForEvent("window");
     await page.getByRole("button", { name: "Vào học", exact: true }).click();
     const win = await popup;
@@ -59,6 +69,7 @@ test("Desktop · Cửa sổ học dùng đúng máy chủ, tách khỏi cầu n�
     await expect(page.getByRole("alert")).toContainText("Không kết nối được");
     await page.getByRole("button", { name: "Kiểm tra lại" }).click();
     await expect(status).toContainText("Không kết nối được máy chủ");
+    await expect(address).toBeVisible();
   } finally {
     server.close();
     await app.close();
@@ -80,6 +91,8 @@ test("TC-24 · Tiện ích thật: tắt sẵn, không đọc clipboard, đóng 
     app.evaluate(() => (globalThis as unknown as { seen: { reads: number; urls: string[]; logins: number } }).seen);
   const page = await app.firstWindow();
   await expect(page.getByLabel("Địa chỉ Study Hub")).toHaveValue("http://127.0.0.1:3147");
+  await openSettings(page);
+  await expect(page.getByRole("checkbox")).toHaveCount(4);
   for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
   expect(await seen()).toEqual({ reads: 0, urls: [], logins: 0 });
   // The page has no way into Node, only the listed calls.
@@ -107,6 +120,7 @@ test("TC-24 · Tiện ích thật: tắt sẵn, không đọc clipboard, đóng 
 test("TC-24 · Bật khay thì đóng cửa sổ vẫn chạy, chọn Thoát thì dừng", async ({}, info) => {
   const app = await launch(info.outputPath("data"));
   const page = await app.firstWindow();
+  await openSettings(page);
   await page.getByLabel("Ở lại khay khi đóng cửa sổ").check();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(false);
@@ -114,4 +128,41 @@ test("TC-24 · Bật khay thì đóng cửa sổ vẫn chạy, chọn Thoát th�
   const gone = new Promise((done) => child.once("exit", done));
   await app.evaluate(({ app }) => void setTimeout(() => app.quit(), 50));
   await gone;
+});
+
+test("Tra nhanh · Phím tắt mở cửa sổ nổi từ kho có sẵn, không rời được trang, không có cầu nối khác", async ({}, info) => {
+  const folder = info.outputPath("data");
+  const app = await launch(folder);
+  try {
+    // No real shortcut, clipboard or dictionary is touched.
+    await app.evaluate(({ clipboard, globalShortcut, session }) => {
+      const seen = { urls: [] as string[], run: () => {} };
+      (globalThis as unknown as { seen: typeof seen }).seen = seen;
+      clipboard.readText = (() => "negotiate") as never;
+      globalShortcut.register = ((_keys: string, run: () => void) => ((seen.run = run), true)) as never;
+      session.defaultSession.webRequest.onBeforeRequest({ urls: ["https://*/*"] }, (details: { url: string }, answer: (r: object) => void) => {
+        seen.urls.push(new URL(details.url).host);
+        answer({ cancel: true });
+      });
+    });
+    const page = await app.firstWindow();
+    await openSettings(page);
+    await page.getByLabel("Phím gọi tra nhanh từ ứng dụng khác").check();
+    const popup = app.waitForEvent("window");
+    await expect.poll(() => app.evaluate(() => String((globalThis as unknown as { seen: { run: () => void } }).seen.run).length)).toBeGreaterThan(8);
+    await app.evaluate(() => (globalThis as unknown as { seen: { run: () => void } }).seen.run());
+    const quick = await popup;
+    await expect(quick.getByText("Nghĩa tiếng Việt")).toBeVisible();
+    expect(await quick.locator("label input").first().inputValue()).toBe("đàm phán");
+    expect(await quick.evaluate(() => "helper" in window || "library" in window || "require" in window)).toBe(false);
+    // The bridge must never end up in the hands of another page.
+    const home = quick.url();
+    await quick.evaluate(() => { location.href = "https://example.com/"; });
+    await quick.waitForTimeout(500);
+    expect(quick.url()).toBe(home);
+    const urls = await app.evaluate(() => (globalThis as unknown as { seen: { urls: string[] } }).seen.urls);
+    expect(urls.filter((host: string) => host !== "api.dictionaryapi.dev")).toEqual([]);
+  } finally {
+    await app.close();
+  }
 });

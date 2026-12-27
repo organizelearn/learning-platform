@@ -106,11 +106,24 @@ export function schedule(
 }
 
 // A card stays in review after its reading is revised, so due dates never silently vanish.
-export function studiedTopics(events: Receipt[]) {
-  return new Set(
-    events.filter((e) => e.kind === "complete").map((e) => e.topicId),
-  );
+export function reviewAccess(events: Receipt[]) {
+  const read = new Set<string>();
+  const practised = new Set<string>();
+  for (const event of events) {
+    if (event.kind === "complete") read.add(event.topicId);
+    // Only the submitted card counts, never the full list in practice.start.
+    if (event.kind === "practice" && event.practice?.mode === "topic" && event.cardId)
+      practised.add(event.topicId + ":" + event.cardId);
+  }
+  return (topicId: string, cardId: string) =>
+    read.has(topicId) || practised.has(topicId + ":" + cardId);
 }
+
+/** Cards on a typed schedule move by typing only, so flipping them would change nothing. */
+export const flips = (d: DeckItem, rules: Rules) => {
+  const next = rules[d.cardId]?.algorithm;
+  return !d.state?.algorithm && next !== "leitner" && next !== "fsrs";
+};
 
 const fromSrs = (s: Srs, algorithm: Algorithm): CardState => ({
   streak: s.box,
@@ -138,17 +151,19 @@ export function buildDeck(
   rules: Rules = {},
 ) {
   const dayOf = dayFormatter(timezone);
-  const studied = studiedTopics(events);
+  const canReview = reviewAccess(events);
   const recalls = recallsByCard(events);
   const tests = Object.keys(rules).length ? firstTests(events) : undefined;
   const due: DeckItem[] = [],
     fresh: DeckItem[] = [],
     later: DeckItem[] = [];
-  const cards = items
-    .filter((item) => item.personal || studied.has(item.id))
-    .flatMap((item) =>
-      cardIdsOf(item).map((cardId, i) => ({ item, cardId, term: item.terms?.[i] ?? item.keyword })),
-    );
+  const cards = items.flatMap((item) =>
+    cardIdsOf(item).flatMap((cardId, i) =>
+      item.personal || canReview(item.id, cardId)
+        ? [{ item, cardId, term: item.terms?.[i] ?? item.keyword }]
+        : [],
+    ),
+  );
   // Every card has its own schedule, also when several belong to one lesson.
   for (const { item, cardId, term } of cards) {
     const history = recalls.get(cardId) ?? [];

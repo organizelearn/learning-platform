@@ -1,4 +1,4 @@
-import { home, test, expect, phone } from "./fixtures";
+import { home, test, expect, phone, nav } from "./fixtures";
 import { searchLessons } from "../lib/study/search";
 
 const data = async (page: import("@playwright/test").Page) =>
@@ -11,7 +11,7 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
     if (protocol.startsWith("http") && hostname !== "127.0.0.1") outside.push(r.url());
   });
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("button", { name: "Từ của tôi" }).click();
   await page.getByRole("button", { name: "Thêm từ" }).click();
   await page.getByLabel("Danh sách").fill("bank - ngân hàng\nbank - bờ sông\nbank - ngân hàng\nriver - ");
@@ -23,7 +23,7 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   await page.screenshot({ path: "test-results/words-preview.png", fullPage: true });
   await page.getByRole("button", { name: "Thêm 2 từ" }).click();
   // The meaning is in the preview too, so wait until that is gone: the demo writes one word after the other.
-  await expect(page.getByRole("button", { name: "Thêm 2 từ" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Xem trước 4 dòng" })).toHaveCount(0);
   await expect(page.getByText("bờ sông")).toBeVisible();
   const { words, items } = await data(page);
   expect(new Set(words.map((w: { item: { id: string } }) => w.item.id)).size).toBe(2);
@@ -44,7 +44,7 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   expect(book.notes[0].value.links.map((l: { id: string }) => l.id)).toEqual([target.item.id]);
 
   // Own words are cards at once, next to the ones from lessons.
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
+  await nav(page, "Luyện tập");
   await expect(page.getByText("0 đến hạn · 2 thẻ mới")).toBeVisible();
   await page.getByRole("button", { name: "Luyện gõ" }).click();
   await page.getByLabel("Chép một lượt trước khi nhớ").uncheck();
@@ -56,7 +56,7 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
 
   const mobile = await device(phone);
   await home(mobile);
-  await mobile.getByRole("button", { name: "Kho bài học" }).last().click();
+  await nav(mobile, "Bài học");
   await mobile.getByRole("button", { name: "Từ của tôi" }).click();
   await expect(mobile.getByText("bờ sông")).toBeVisible();
   expect(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -65,20 +65,22 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
 
 test("TC-22 · Xem chênh lệch rồi hủy giữ nguyên lịch, đổi rồi trở lại được", async ({ page }) => {
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("button", { name: "Từ của tôi" }).click();
   await page.getByRole("button", { name: "Thêm từ" }).click();
   await page.getByLabel("Danh sách").fill("bank - ngân hàng");
   await page.getByRole("button", { name: "Xem trước" }).click();
   await page.getByRole("button", { name: "Thêm 1 từ" }).click();
   await expect(page.getByText("ngân hàng")).toBeVisible();
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
+  await nav(page, "Luyện tập");
   await page.getByRole("button", { name: "Ôn 1 thẻ mới" }).click();
   await page.getByRole("button", { name: "Lật thẻ" }).click();
   await page.keyboard.press("2");
   await expect(page.getByText("Nhớ · Ôn lại")).toBeVisible();
   await page.getByRole("button", { name: "Xem kết quả" }).click();
   await page.getByRole("button", { name: "Về danh sách thẻ" }).click();
+  await page.getByRole("button", { name: "Chỉnh cách tính lịch" }).click();
+  await expect(page.getByRole("heading", { name: "Cài đặt", exact: true })).toBeVisible();
   await page.getByText("Cách tính lịch ôn").click();
   await page.getByRole("button", { name: "Xem chênh lệch" }).click();
   await expect(page.getByText("1 thẻ đổi cách tính")).toBeVisible();
@@ -95,7 +97,7 @@ test("TC-22 · Xem chênh lệch rồi hủy giữ nguyên lịch, đổi rồi 
 test("NFR-03 · 20 lần tìm ở màn 360 px, p95 dưới 2 giây, không cuộn ngang", async ({ device }) => {
   const page = await device(phone);
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).last().click();
+  await nav(page, "Bài học");
   // Every term must have results under the F-06 rule: title, keyword, level and tags, not the body.
   const { items } = await data(page);
   const terms = ["hang doi", "gia dinh", "家", "toeic", "ielts"];
@@ -122,7 +124,7 @@ test("NFR-03 · 20 lần tìm ở màn 360 px, p95 dưới 2 giây, không cuộ
 
 test("TC-06 · Tìm không dấu, đúng một bài, xóa lọc không tạo lượt", async ({ page }) => {
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await expect(page.locator(".sh-list .sh-row")).toHaveCount(20);
   const search = page.getByLabel("Tìm bài học");
   await search.fill("hang doi");

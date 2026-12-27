@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Lightbulb, RotateCcw, Volume2 } from "lucide-react";
+import { ArrowRight, Lightbulb, Maximize2, RotateCcw, Volume2 } from "lucide-react";
 import { orderText, orderWords, scoreOrder, suggestOrder, wordBank } from "@/lib/study/order";
 import { branchNames } from "@/lib/study/passage";
 import { isChinese, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
@@ -7,15 +7,18 @@ import { useTypingTime, useVoice } from "./practice";
 import { useSubmit } from "./use-submit";
 
 export default function SentenceOrder({
-  lesson, digest, lessons, events, save, change, exit,
+  lesson, digest, lessons = [], events, save, change, exit, exitName = "Về bài học", expand,
 }: {
   lesson: Lesson;
   digest: string;
-  lessons: Summary[];
+  lessons?: Summary[];
   events: Receipt[];
   save: (event: Receipt) => void;
-  change: (item: Summary) => void;
-  exit: () => void;
+  change?: (item: Summary) => void;
+  exit?: () => void;
+  exitName?: string;
+  // Given when it stands inside a lesson: opens the same thing on a screen of its own.
+  expand?: () => void;
 }) {
   const { item } = lesson;
   const lang = isChinese(item.track) ? "zh" : "en";
@@ -65,7 +68,7 @@ export default function SentenceOrder({
     setHinted(false);
     setReceipt(undefined);
     setRound((n) => n + 1);
-    window.scrollTo(0, 0);
+    if (!expand) window.scrollTo(0, 0);
   }
   async function submit() {
     if (!full || busy || receipt) return;
@@ -86,24 +89,29 @@ export default function SentenceOrder({
     if (saved) setReceipt(saved);
   }
   return (
-    <section className="sh-box sh-order">
-      <div className="sh-heading">
-        <h1>Xếp câu</h1>
+    <section className={expand ? "sh-order" : "sh-box sh-order"} aria-label="Xếp câu">
+      <div className={expand ? "sh-order-tools" : "sh-heading"}>
+        {!expand && <h1>Xếp câu</h1>}
         <small>Đã làm {answered}/{cards.length} câu</small>
+        {expand && (
+          <button className="sh-link" disabled={!!pending} onClick={expand}>
+            <Maximize2 size={14} /> Mở rộng
+          </button>
+        )}
       </div>
-      <select
+      {!expand && <select
         aria-label="Bài luyện xếp câu"
         className="sh-input"
         disabled={!!pending}
         value={item.id}
-        onChange={(e) => change(lessons.find((i) => i.id === e.target.value)!)}
+        onChange={(e) => change?.(lessons.find((i) => i.id === e.target.value)!)}
       >
         {lessons.map((i) => (
           <option key={i.id} value={i.id}>{i.track} {i.level} · {i.title}</option>
         ))}
-      </select>
+      </select>}
       {!cards.length ? (
-        <p>Bài này chưa có câu phù hợp. Hãy chọn bài khác.</p>
+        <p>Bài này chưa có câu phù hợp. Hãy chọn {expand ? "dạng" : "bài"} khác.</p>
       ) : !card ? (
         <>
           <h2>Tổng kết theo lần xếp gần nhất</h2>
@@ -119,7 +127,7 @@ export default function SentenceOrder({
               </button>
             )}
             <button className="sh-search" onClick={() => begin(cards)}>Xếp lại cả bài</button>
-            <button className="sh-link" onClick={exit}>Về bài học</button>
+            {exit && <button className="sh-link" onClick={exit}>{exitName}</button>}
           </div>
         </>
       ) : (

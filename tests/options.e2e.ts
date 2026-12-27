@@ -1,4 +1,4 @@
-import { home, test, expect } from "./fixtures";
+import { home, test, expect, nav, openSettings, practise } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 const data = async (page: Page) => (await page.request.get("/api/study")).json();
@@ -16,7 +16,7 @@ const settings = async (page: Page, change: object) => {
   expect(res.status()).toBe(200);
 };
 async function trust(page: Page) {
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill("ma-mo-may-nay");
   await page.getByLabel("Nhập lại mã mở").fill("ma-mo-may-nay");
   await page.getByRole("button", { name: "Tin cậy máy này" }).click();
@@ -56,7 +56,7 @@ test("TC-18, TC-03 · Bỏ lỡ hai kỳ chỉ một nhắc trên máy tin cậy
 
 test("TC-02 · Đổi múi giờ lưu ở tài khoản và đổi ngày học theo", async ({ page }) => {
   await home(page);
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Học tập & Giao diện");
   await page.getByLabel("Múi giờ").selectOption("Pacific/Kiritimati");
   // Wait for the reload after the save: the message has to outlive it, not just flash.
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("?my"));
@@ -90,12 +90,12 @@ test("TC-19 · Dán nháp, từ chối, không gọi dịch vụ, không công b
     if (protocol.startsWith("http") && hostname !== "127.0.0.1") outside.push(r.url());
   });
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await expect(page.getByRole("button", { name: "Bản nháp" })).toHaveCount(0);
   const before = await data(page);
   await settings(page, { drafts: true });
   await home(page);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("button", { name: "Bản nháp" }).click();
   const draft = (status: string) =>
     `---\nschemaVersion: 1\nid: "topic-goi-y"\nkind: "topic"\nversion: 1\ntitle: "Gợi ý"\nlang: "vi"\nlevel: "beginner"\ntags: ["thu"]\nsource: "self"\nreviewedAt: "2026-12-26"\nstatus: "${status}"\nprerequisites: []\ngoalKeys: []\nminutes: 10\n---\n\n# Gợi ý\n\nNội dung <script>alert(1)</script> thử.\n`;
@@ -112,7 +112,7 @@ test("TC-19 · Dán nháp, từ chối, không gọi dịch vụ, không công b
   const after = await data(page);
   expect(after.digest).toBe(before.digest);
   expect(after.items).toHaveLength(before.items.length);
-  await page.getByRole("button", { name: "Bài học", exact: true }).click();
+  await nav(page, "Bài học");
   await page.locator(".sh-list .sh-row").first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
@@ -133,10 +133,11 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   });
   await home(page);
   await page.evaluate(() => navigator.clipboard.writeText("bí mật"));
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
+  await practise(page, "Tự chọn & Trò chơi");
+  await expect(page.getByRole("button", { name: "Bật trò chơi trong Cài đặt" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Chơi ghép cặp" })).toHaveCount(0);
   // Looking a word up starts from what was typed, never from the clipboard.
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.getByRole("button", { name: "Từ của tôi" }).click();
   await page.getByLabel("Tra từ").fill("enqueue");
   await expect(page.getByRole("button", { name: /enqueue · FIFO/ })).toBeVisible();
@@ -153,7 +154,7 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   await settings(page, { games: true });
   await home(page);
   const before = await data(page);
-  await page.getByRole("button", { name: "Ôn thẻ" }).click();
+  await practise(page, "Tự chọn & Trò chơi");
   await page.getByRole("button", { name: "Chơi ghép cặp" }).click();
   await page.getByRole("button", { name: "bank" }).click();
   await page.getByRole("button", { name: "con sông" }).click();

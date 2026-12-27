@@ -160,6 +160,35 @@ test("Nhiều câu · Báo cáo tính lần đầu theo từng câu, đề thi l
   for (const q of drawn.questions) assert.equal(drawn.key[q.id].answer, q.quizId === "quiz-cu" ? "A" : q.quizId.at(-1)!.toUpperCase());
 });
 
+test("DB thử · Luyện chủ đề chỉ mở đúng thẻ đã gõ và giữ bài chưa đọc", async () => {
+  const learner = { demo: false as const, owner: "topic-learner" };
+  await db.user.create({ data: { id: learner.owner, email: "topic@example.test", name: "Learner", emailVerified: true } });
+  const cardId = "vocab-lifo";
+  const first = send({
+    kind: "practice", cardId, response: "sai",
+    practice: {
+      session: randomUUID(), mode: "topic", phase: "copy", hinted: false, ms: 500,
+      start: { topics: ["topic-moi", "topic-moi"], cards: [cardId, "vocab-fifo"], copy: true },
+    },
+  });
+  const result = await submit(learner, first);
+  assert.equal(result.correct, false);
+  assert.deepEqual(await submit(learner, first), result);
+  const items = catalog.entries.map((e) => e.lesson.item);
+  const events = await historyFor(learner);
+  assert.equal(events.length, 1);
+  const { fresh } = buildDeck(items, events, "2026-12-27", "Asia/Ho_Chi_Minh");
+  assert.deepEqual(fresh.map((d) => d.term), ["LIFO"]);
+  const recall = (cardId: string) => send({ kind: "recall", cardId, response: "remember" });
+  await assert.rejects(submit(learner, recall("vocab-fifo")), /đã đọc/);
+  await assert.rejects(submit(learner, send({ kind: "quiz", response: "A" })), /đã đọc/);
+  await submit(learner, recall(cardId));
+  await submit(learner, send({ kind: "complete" }));
+  const deck = buildDeck(items, await historyFor(learner), "2000-01-01", "Asia/Ho_Chi_Minh");
+  assert.deepEqual(deck.fresh.map((d) => d.term), ["FIFO"]);
+  assert.deepEqual(deck.later.map((d) => d.term), ["LIFO"]);
+});
+
 test("DB thử · Trả lời câu cuối khi mất mạng, bài đổi đáp án, gửi lại cả lượt cũ lẫn mới", async () => {
   const say = (extra: Record<string, unknown>) => send({ occurredAt: at(10), ...extra });
   const done = [say({ kind: "complete" }), say({ kind: "complete", topicId: "topic-cu" })];

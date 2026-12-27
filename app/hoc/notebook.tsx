@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, FileText, Pencil, Pin, Plus, Upload } from "lucide-react";
+import { BookMarked, Download, FileText, FolderTree, Pencil, Pin, Plus, Sparkles, Upload } from "lucide-react";
+import { SAMPLE_NOTES } from "@/lib/study/data/sample-notes";
+import { CEFR_LEVELS } from "@/lib/study/packs";
 import type { PersonalInput } from "@/lib/study/personal-store";
 import { shortDay } from "@/lib/study/plan";
 import { searchLessons } from "@/lib/study/search";
 import { fold, type Dashboard } from "@/lib/study/types";
+import { wordsToCsv } from "@/lib/study/vocab/smart-parse";
 import {
   mentions,
   noteMarkdown,
@@ -19,7 +22,11 @@ import {
 } from "@/lib/study/words";
 import Text from "./markdown";
 import { request } from "./request";
+import { SmartImport } from "./smart-import";
 import { useSubmit } from "./use-submit";
+import { WordExplain } from "./word-explain";
+import { WordImage, WordImagePicker } from "./word-image";
+import { WordReclassify } from "./word-reclassify";
 
 type Book = { words: Saved<Word>[]; notes: Saved<Note>[] };
 export function saveFile(name: string, text: string, type = "text/markdown") {
@@ -29,7 +36,7 @@ export function saveFile(name: string, text: string, type = "text/markdown") {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
-function useBook() {
+export function useBook() {
   const [book, setBook] = useState<Book>();
   const [error, setError] = useState("");
   const load = useCallback(
@@ -272,9 +279,41 @@ function WordForm({ word, done }: { word: Saved<Word>; done: () => void }) {
           {field("meaning", "Nghĩa")}
           {field("pronunciation", value.lang === "zh" ? "Pinyin" : "Phiên âm")}
           {field("group", "Nhóm")}
+          <label>
+            Cấp độ CEFR
+            <select
+              className="sh-input"
+              value={value.cefr ?? ""}
+              onChange={(e) =>
+                setValue({
+                  ...value,
+                  cefr: (e.target.value || undefined) as Word["cefr"],
+                })
+              }
+            >
+              <option value="">Không gắn</option>
+              {CEFR_LEVELS.map((lv) => (
+                <option key={lv} value={lv}>
+                  {lv}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         {field("context", "Câu ví dụ")}
         {field("contextVi", "Dịch câu")}
+        <WordImagePicker
+          emoji={value.emoji ?? ""}
+          imageUrl={value.imageUrl ?? ""}
+          disabled={busy || !!pending}
+          onChange={(patch) =>
+            setValue({
+              ...value,
+              ...(patch.emoji !== undefined ? { emoji: patch.emoji || undefined } : {}),
+              ...(patch.imageUrl !== undefined ? { imageUrl: patch.imageUrl || undefined } : {}),
+            })
+          }
+        />
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="sh-start">
@@ -307,19 +346,21 @@ export function Words({
   note: (link: Link) => void;
 }) {
   const { book, error, load } = useBook();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<false | "basic" | "smart">(false);
+  const [reclassifying, setReclassifying] = useState(false);
   const [editing, setEditing] = useState("");
   const [query, setQuery] = useState(lookup);
   const [limit, setLimit] = useState(20);
   const done = () => {
     setAdding(false);
+    setReclassifying(false);
     setEditing("");
     void load();
     refresh();
   };
   const words = (book?.words ?? [])
     .filter(({ value: w }) =>
-      fold([w.term, w.meaning, w.group, w.pronunciation].join(" ")).includes(fold(query)),
+      fold([w.term, w.meaning, w.group, w.pronunciation, w.cefr].join(" ")).includes(fold(query)),
     )
     .sort((a, b) => a.value.term.localeCompare(b.value.term));
   // Lessons that teach the same word.
@@ -328,16 +369,56 @@ export function Words({
     <>
       <div className="sh-heading">
         <h1>Từ của tôi</h1>
-        <button className="sh-search" onClick={() => setAdding(true)}>
-          <Plus size={16} /> Thêm từ
-        </button>
+        <div className="sh-start" style={{ marginTop: 0 }}>
+          <button className="sh-search" onClick={() => setAdding("basic")}>
+            <Plus size={16} /> Thêm từ
+          </button>
+          <button className="sh-primary" onClick={() => setAdding("smart")}>
+            <Sparkles size={16} /> Nhập thông minh
+          </button>
+          {(book?.words.length ?? 0) > 0 && (
+            <>
+              <button className="sh-search" onClick={() => setReclassifying((v) => !v)}>
+                <FolderTree size={16} /> Phân loại lại
+              </button>
+              <button
+                className="sh-search"
+                onClick={() =>
+                  saveFile(
+                    `tu-vung-${data.today}.csv`,
+                    wordsToCsv((book?.words ?? []).map((w) => w.value)),
+                    "text/csv",
+                  )
+                }
+              >
+                <Download size={16} /> Xuất CSV
+              </button>
+            </>
+          )}
+        </div>
       </div>
       {error && <p role="alert">{error}</p>}
-      {adding && (
+      {adding === "basic" && (
         <Importer
           known={(book?.words ?? []).map((w) => w.value)}
           start={query.trim() ? query.trim() + " - " : ""}
           done={done}
+        />
+      )}
+      {adding === "smart" && (
+        <SmartImport
+          known={(book?.words ?? []).map((w) => w.value)}
+          start={query.trim()}
+          done={done}
+        />
+      )}
+      {reclassifying && book && !adding && (
+        <WordReclassify
+          words={book.words}
+          done={(saved) => {
+            setReclassifying(false);
+            if (saved) done();
+          }}
         />
       )}
       {book && !book.words.length && !adding && (
@@ -359,7 +440,7 @@ export function Words({
           {query.trim() && !words.length && (
             <p>
               Chưa có trong từ của bạn.{" "}
-              <button className="sh-link" onClick={() => setAdding(true)}>
+              <button className="sh-link" onClick={() => setAdding("basic")}>
                 <Plus size={14} /> Thêm “{query.trim().slice(0, 40)}”
               </button>
             </p>
@@ -377,12 +458,20 @@ export function Words({
             {words.slice(0, limit).map((w) => (
               <details key={w.key}>
                 <summary className="sh-row">
-                  <span className="sh-word">
-                    <strong lang={w.value.lang}>{w.value.term}</strong>
-                    <small>
-                      {w.value.meaning}
-                      {w.value.group && ` · ${w.value.group}`}
-                    </small>
+                  <span className="sh-word" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <WordImage emoji={w.value.emoji} imageUrl={w.value.imageUrl} alt={w.value.term} size="sm" />
+                    <span>
+                      <strong lang={w.value.lang}>{w.value.term}</strong>
+                      {w.value.cefr && (
+                        <span className="sh-demo" style={{ marginLeft: 6, padding: "2px 6px", fontSize: 11 }}>
+                          {w.value.cefr}
+                        </span>
+                      )}
+                      <small style={{ display: "block" }}>
+                        {w.value.meaning}
+                        {w.value.group && ` · ${w.value.group}`}
+                      </small>
+                    </span>
                   </span>
                   <small>{w.value.pronunciation}</small>
                 </summary>
@@ -420,6 +509,13 @@ export function Words({
                           <Download size={14} /> Xuất bản nháp Markdown
                         </button>
                       </div>
+                      {w.value.lang === "en" && (
+                        <WordExplain
+                          word={w.value.term}
+                          pos={w.value.partOfSpeech}
+                          meaningVi={w.value.meaning}
+                        />
+                      )}
                     </>
                   )}
                 </div>
@@ -648,6 +744,14 @@ export function Notes({
     () => start && blank(start),
   );
   const [query, setQuery] = useState("");
+  const [sampleMsg, setSampleMsg] = useState("");
+  const { busy: loadingSamples, error: sampleError, send: sendSamples } = useSubmit<PersonalInput, unknown>(
+    () => {
+      setSampleMsg("Đã nạp ghi chú mẫu vào sổ tay.");
+      void load();
+    },
+    "?my",
+  );
   if (!book) return error ? <p role="alert">{error}</p> : <p>Đang tải ghi chú…</p>;
   if (active)
     return (
@@ -667,6 +771,8 @@ export function Notes({
         }}
       />
     );
+  const existingTitles = new Set(book.notes.map((n) => fold(n.value.title)));
+  const missingSamples = SAMPLE_NOTES.filter((s) => !existingTitles.has(fold(s.title)));
   const notes = book.notes.filter(({ value: n }) =>
     fold([n.title, n.body, ...n.tags].join(" ")).includes(fold(query)),
   );
@@ -674,10 +780,30 @@ export function Notes({
     <>
       <div className="sh-heading">
         <h1>Ghi chú</h1>
-        <button className="sh-search" onClick={() => setActive(blank())}>
-          <Plus size={16} /> Viết ghi chú
-        </button>
+        <div className="sh-start" style={{ marginTop: 0 }}>
+          {missingSamples.length > 0 && (
+            <button
+              className="sh-search"
+              disabled={loadingSamples}
+              onClick={() => {
+                setSampleMsg("");
+                void sendSamples({
+                  op: "notes",
+                  rows: missingSamples.map((value) => ({ key: crypto.randomUUID(), value })),
+                });
+              }}
+            >
+              <BookMarked size={16} />{" "}
+              {loadingSamples ? "Đang nạp…" : `Nạp ${missingSamples.length} ghi chú mẫu`}
+            </button>
+          )}
+          <button className="sh-search" onClick={() => setActive(blank())}>
+            <Plus size={16} /> Viết ghi chú
+          </button>
+        </div>
       </div>
+      {sampleMsg && <p role="status">{sampleMsg}</p>}
+      {sampleError && <p role="alert">{sampleError}</p>}
       <input
         className="sh-input"
         type="search"

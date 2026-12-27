@@ -49,6 +49,18 @@ export const phone = {
   hasTouch: true,
 };
 
+// The main navigation. "Luyện tập" also carries the number of cards that are due.
+export const nav = (page: Page, name: "Hôm nay" | "Luyện tập" | "Bài học" | "Lộ trình" | "Tiến độ") =>
+  page.getByRole("navigation").getByRole("button", { name: new RegExp("^" + name) }).click();
+export async function practise(page: Page, tab: "Ôn đến hạn" | "Theo kỹ năng" | "Tự chọn & Trò chơi") {
+  await nav(page, "Luyện tập");
+  await page.getByRole("group", { name: "Phần luyện tập" }).getByRole("button", { name: tab }).click();
+}
+export async function openSettings(page: Page, tab: "Học tập & Giao diện" | "Thiết bị & Dữ liệu") {
+  await page.getByRole("button", { name: /^Cài đặt/ }).click();
+  await page.getByRole("group", { name: "Phần cài đặt" }).getByRole("button", { name: tab }).click();
+}
+
 // Opens the app and waits until it has data, so a click is never lost before React is ready.
 export async function home(page: Page) {
   await page.goto("/hoc");

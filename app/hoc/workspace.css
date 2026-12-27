@@ -11,7 +11,7 @@
 .sh-bar nav button { font-weight: 500; }
 .sh button { transition: background-color .16s, color .16s, box-shadow .16s; }
 .sh-search:hover, .sh-install:hover, .sh-device:hover { background: var(--accent); }
-.sh-overview, .sh-day-actions:has(.sh-agenda):has(.sh-drills button) {
+.sh-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 31%);
   gap: 18px;
@@ -32,7 +32,7 @@
 }
 .sh-overview .sh-hero h2 { font-size: clamp(30px, 3.1vw, 42px); max-width: 67%; overflow-wrap: anywhere; text-wrap: balance; }
 .sh-overview .sh-hero p { max-width: 75%; }
-.sh-weekly, .sh-find, .sh-day-actions .sh-drills:not(:empty) {
+.sh-weekly, .sh-find {
   border-radius: 18px;
   background: var(--card);
   border: 1px solid var(--border);
@@ -62,22 +62,34 @@
 .sh-weekly span[data-active=true] { background: var(--primary); color: var(--primary-foreground); }
 .sh-week-total { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 7px; font-size: 13px; }
 .sh-week-total svg { color: var(--primary); }
-.sh-day-actions:not(:has(button)) { display: none; }
-.sh-day-actions { margin-top: 18px; }
-.sh-day-actions .sh-agenda { margin: 0; padding: 20px 24px; }
 .sh-agenda p { margin: 6px 0; color: var(--muted-foreground); }
 .sh-agenda p .sh-link { display: inline-flex; margin-left: 5px; }
-.sh-agenda summary { font-weight: 500; }
-.sh-agenda .sh-start:empty, .sh-drills:empty { display: none; }
-.sh-day-actions .sh-drills:not(:empty) { padding: 0 20px; column-gap: 16px; }
-.sh-day-actions .sh-drills .sh-due { border: 0; padding: 17px 0; background: transparent; margin: 0; border-radius: 0; }
-.sh-agenda + .sh-drills { grid-template-columns: 1fr; }
-.sh-agenda + .sh-drills .sh-due + .sh-due { border-top: 1px solid var(--border); }
-.sh-drills .sh-due > svg:first-child { width: 42px; height: 42px; padding: 10px; border-radius: 12px; background: var(--accent); flex: none; }
-.sh-drills .sh-due > svg:last-child { transition: transform .18s; }
-.sh-drills .sh-due:hover > svg:last-child { transform: translateX(4px); }
-.sh-drills .sh-due:hover strong { text-decoration: underline; }
-.sh-drills strong { display: block; font-size: 16px; margin-bottom: 4px; }
+.sh-agenda summary { font-weight: 500; cursor: pointer; }
+.sh-agenda-wrap > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sh .sh-agenda-wrap > summary h2 { margin: 0; }
+.sh-agenda-wrap > summary small { color: var(--muted-foreground); }
+.sh-agenda-wrap > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--muted-foreground); border-width: 0 2px 2px 0; rotate: 45deg; }
+.sh-agenda-wrap[open] > summary::after { rotate: 225deg; margin-top: 4px; }
+.sh-agenda-wrap > summary h2 { flex: 1; }
+.sh-agenda .sh-start:empty { display: none; }
+.sh-flow-preview { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; max-width: 75%; }
+.sh-flow-preview li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; align-items: baseline; counter-increment: step; }
+.sh-flow-preview li::before { content: counter(step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #ffffff26; font-size: 12px; }
+.sh-flow-preview strong { overflow-wrap: anywhere; font-weight: 600; }
+.sh-flow-preview small { grid-column: 2; color: #e2f4ed; }
+.sh-hero p { flex-wrap: wrap; }
+.sh-flow-time { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sh-agenda-wrap .sh-agendahead { margin: 10px 0; }
+.sh-hero-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; }
+.sh .sh-hero-links button { color: #e2f4ed; font-size: 13px; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; padding: 6px 0; }
+.sh-flow-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-bottom: 22px; }
+.sh-flow-bar ol, .sh-flow-bar > div { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sh-flow-bar li { display: flex; align-items: center; gap: 5px; padding: 6px 13px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); color: var(--muted-foreground); font-size: 13px; }
+.sh-flow-bar li[aria-current] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+.sh-flow-bar li[data-done=true] { color: var(--accent-foreground); background: var(--accent); }
+.sh .sh-flow-bar button { padding: 7px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: 13px; }
+.sh-next-lesson { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; padding: 16px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--accent); color: var(--accent-foreground); overflow-wrap: anywhere; }
+.sh .sh-next-lesson .sh-primary { margin: 0; }
 .sh .sh-course { box-shadow: var(--panel-shadow); padding: 18px; }
 .sh-course > div { gap: 10px; }
 .sh-course[data-track="IELTS"] { --primary: #7560cf; }
@@ -98,6 +110,29 @@
 .sh main > .sh-import { margin: 16px 2px; }
 .sh .sh-reader-tools { margin-bottom: 16px; gap: 10px; }
 .sh-reader-tools > div { margin-left: auto; gap: 0; }
+.sh-reader-tools > div + div { margin-left: 0; }
+.sh .sh-reader-tools [aria-pressed=true] { background: var(--accent); color: var(--accent-foreground); }
+.sh-lesson-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13px; color: var(--muted-foreground); }
+.sh-lesson-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-bottom: 5px; border-bottom: 2px solid transparent; }
+.sh-lesson-steps li[aria-current] { color: var(--foreground); font-weight: 600; border-color: var(--primary); }
+.sh-lesson-steps li[data-done=true] { color: var(--primary); }
+.sh-lesson-steps small { font-weight: 400; }
+.sh .sh-quick { padding: 18px 20px; }
+.sh-quick .sh-choicebar { margin: 0; }
+.sh-quick .sh-form { margin-top: 6px; }
+@media (min-width: 901px) {
+  .sh .sh-quick { position: fixed; z-index: 5; top: 82px; right: 16px; bottom: 16px; width: 380px; overflow-y: auto; margin: 0; box-shadow: 0 12px 40px #132f2933; }
+}
+@media (max-width: 900px) {
+  .sh .sh-quick { margin-bottom: 16px; }
+}
+.sh-deck-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.sh-deck-parts > li { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.sh-deck-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sh .sh-deck-head button, .sh-deck-choices > div > button { padding: 8px; color: var(--muted-foreground); }
+.sh-deck-choices legend { margin: 12px 0 6px; font-weight: 500; }
+.sh-deck-choices > div { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sh .sh-deck-choices .sh-input { flex: 1; min-width: 0; margin: 0; }
 .sh-reader-tools > div, .sh-reader-tools > button:last-child { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
 .sh .sh-reader-tools button { justify-content: center; min-height: 38px; padding: 8px 10px; font-size: 13px; border-radius: 9px; }
 .sh-reader-tools button:hover { background: var(--accent); }
@@ -113,6 +148,7 @@
 .sh-reader.is-focused .sh-practice { position: static; }
 .sh-reader.is-focused .sh-reader-tools { position: sticky; top: 0; padding: 10px; border-radius: 14px; background: var(--background); z-index: 2; }
 .sh-theme { justify-content: flex-end; margin-bottom: 14px; gap: 14px; }
+.sh-heading .sh-theme { margin: 0; }
 .sh .sh-theme button { justify-content: center; width: 36px; height: 36px; }
 @media (min-width: 761px) and (max-width: 1060px) {
   .sh-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -120,7 +156,7 @@
   .sh-overview .sh-hero h2, .sh-overview .sh-hero p { max-width: 90%; }
 }
 @media (max-width: 900px) {
-  .sh-overview, .sh-day-actions:has(.sh-agenda):has(.sh-drills button) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sh-overview { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .sh-weekly { gap: 6px; padding: 17px 21px; }
   .sh-weekly p { font-size: 13px; }
   .sh-weekly b { font-size: 22px; }
@@ -135,8 +171,8 @@
   .sh-overview .sh-hero:before { mask-image: linear-gradient(90deg, transparent 8%, #0004 63%, #0009); }
   .sh-overview .sh-hero p, .sh-overview .sh-hero h2 { max-width: 90%; }
   .sh-overview .sh-hero h2 { font-size: 28px; }
-  .sh-day-actions { margin-top: 14px; }
-  .sh-day-actions .sh-agenda, .sh .sh-course { padding: 16px; }
+  .sh-flow-preview { max-width: none; }
+  .sh .sh-agenda, .sh .sh-course { padding: 16px; }
   .sh-agendahead label { flex: none; }
   .sh-agendahead .sh-input { width: 65px; }
   .sh .sh-find { padding: 14px; }
@@ -148,7 +184,7 @@
   .sh-find .sh-tracks { gap: 4px; }
   .sh .sh-find .sh-tracks button { padding: 8px 10px; }
   .sh .sh-reader-tools { gap: 4px; }
-  .sh-reader-tools > button:last-child span { display: none; }
+  .sh-reader-tools > button:last-child span, .sh-reader-tools > div span { display: none; }
   .sh .sh-reader-tools button { padding: 7px; }
   .sh .sh-course > div:first-child > span:nth-child(2) { padding-right: 48px; }
   .sh-weekly li span { width: 29px; height: 29px; }
@@ -156,5 +192,5 @@
   .sh .sh-row > svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sh button, .sh-drills .sh-due > svg:last-child { transition: none; }
+  .sh button { transition: none; }
 }

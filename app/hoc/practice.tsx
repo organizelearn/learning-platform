@@ -30,44 +30,81 @@ import {
   type SessionState,
 } from "@/lib/study/practice";
 import {
+  cardIdsOf,
   cardItems,
+  cardsOf,
   isChinese,
   langOf,
+  normalizeTyping,
   termPattern,
   type Dashboard,
   type Lang,
+  type Lesson,
   type PracticeDetail,
   type PracticeMode,
   type Receipt,
 } from "@/lib/study/types";
+import { hasVietnamese } from "@/lib/study/vocab/smart-parse";
 import { request } from "./request";
+import { sfx } from "./sfx";
+import TopicPicker from "./topic-picker";
+import { useLocalPrefs } from "./typing-prefs";
+import { TypingSlots } from "./typing-slots";
 import { useSubmit } from "./use-submit";
+import { WordImage } from "./word-image";
 
 type Save = (r: Receipt) => void;
 export type Deck = { digest: string; cards: ReviewCard[] };
 export const langNames = { en: "Tiếng Anh", zh: "Tiếng Trung", vi: "Tiếng Việt" };
 
-// A voice for the language, or nothing when this machine has none.
+// Unseen cards are absent from the review deck, including when resuming mid-copy.
+async function loadTopics(ids: string[]): Promise<Deck> {
+  const topics = [...new Set(ids)];
+  const cards: ReviewCard[] = [];
+  let digest = "";
+  for (let i = 0; i < topics.length; i += 6) {
+    const batch = await Promise.all(topics.slice(i, i + 6).map((id) =>
+      request<{ lesson: Lesson; digest: string }>("?topic=" + encodeURIComponent(id)),
+    ));
+    for (const result of batch) {
+      if (digest && digest !== result.digest) throw Error("Kho bài đã đổi. Hãy mở lại phiên.");
+      digest = result.digest;
+      const { item } = result.lesson;
+      for (const card of cardsOf(result.lesson))
+        cards.push({ topicId: item.id, title: item.title, deckVersion: item.deckVersion, card });
+    }
+  }
+  return { digest, cards };
+}
+
+// A voice for the language, respecting user's local voiceURI & speechRate preferences.
 export function useVoice(lang: Lang) {
+  const { voiceURI, speechRate } = useLocalPrefs();
   const [voice, setVoice] = useState<SpeechSynthesisVoice>();
   useEffect(() => {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    const find = () =>
-      setVoice(synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang)));
+    const find = () => {
+      const all = synth.getVoices();
+      const chosen =
+        voiceURI &&
+        all.find((v) => v.voiceURI === voiceURI && v.lang.toLowerCase().startsWith(lang));
+      setVoice(chosen || all.find((v) => v.lang.toLowerCase().startsWith(lang)));
+    };
     find();
     synth.addEventListener("voiceschanged", find);
     return () => {
       synth.removeEventListener("voiceschanged", find);
       synth.cancel();
     };
-  }, [lang]);
+  }, [lang, voiceURI]);
   return (
     voice &&
     ((text: string) => {
       const speech = new SpeechSynthesisUtterance(text);
       speech.voice = voice;
       speech.lang = voice.lang;
+      speech.rate = speechRate;
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(speech);
     })
@@ -128,6 +165,7 @@ export function Session({
   save,
   exit,
   again,
+  next,
 }: {
   initial: SessionState;
   exact: boolean;
@@ -137,7 +175,10 @@ export function Session({
   save: Save;
   exit: () => void;
   again: (cards: ReviewCard[]) => void;
+  // Names what follows when this is one step of a longer sitting, which has its own way to stop.
+  next?: string;
 }) {
+  const prefs = useLocalPrefs();
   const [state, setState] = useState(initial);
   const [mode, setMode] = useState(initial.mode);
   const [text, setText] = useState("");
@@ -148,6 +189,7 @@ export function Session({
   const { pending, busy, error, send } = useSubmit(save);
   const time = useTypingTime();
   const composing = useRef(false);
+  const wrongKeys = useRef<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
   // A session from before lessons had several cards names the lesson, which means its first card.
   const byKey = new Map([
@@ -157,7 +199,8 @@ export function Session({
   const items = cardItems(data);
   const trackOf = (id: string) => items.find((i) => i.id === id)?.track;
   const chinese = isChinese(trackOf(state.topics[0]));
-  const lang: Lang = chinese ? "zh" : "en";
+  const topicMode = mode === "topic";
+  const lang: Lang = langOf(trackOf(state.topics[0]));
   const speak = useVoice(lang);
   const title = titles(items);
 
@@ -173,10 +216,25 @@ export function Session({
       .map(slotKey),
   ).size;
 
-  async function submit(chosen?: string) {
+  const speakRef = useRef(speak);
+  useEffect(() => {
+    speakRef.current = speak;
+  });
+  // Auto-speak on entering a copy step or listen test.
+  const speakId = current?.card.id;
+  const speakTerm = current?.card.term;
+  useEffect(() => {
+    if (!speakId || !speakTerm || waiting || paused || !phase) return;
+    if (mode === "listen" || (phase === "copy" && prefs.autoSpeak)) {
+      speakRef.current?.(speakTerm);
+    }
+  }, [speakId, speakTerm, phase, mode, waiting, paused, prefs.autoSpeak]);
+
+  async function submit(chosen?: string, auto = false) {
     const typed = chosen ?? text;
     if (composing.current || !current || !phase || !(pending || typed.trim()))
       return;
+    const keys = wrongKeys.current.slice(0, 50);
     const detail: PracticeDetail = {
       session: state.id,
       mode,
@@ -184,6 +242,7 @@ export function Session({
       hinted,
       ms: Math.round(time.read()),
       ...(exact ? { exact } : {}),
+      ...(keys.length ? { wrongKeys: keys } : {}),
       ...(state.answered.length
         ? {}
         : { start: { topics: state.topics, ...(state.cards ? { cards: state.cards } : {}), copy } }),
@@ -206,10 +265,23 @@ export function Session({
     };
     const next = advance(state, receipt);
     setState(next);
-    // After a right correction the next card comes at once.
-    setFeedback(phase === "correction" && receipt.correct ? undefined : receipt);
+    if (prefs.soundEffects) {
+      if (isDone(next)) sfx.done();
+      else if (receipt.correct) sfx.correct();
+      else sfx.wrong();
+    }
+    if (prefs.autoSpeak && phase === "test" && (receipt.correct || mode === "listen")) {
+      speak?.(current.card.term);
+    }
+    // After a right correction (or auto-advance on right answer) the next card comes at once.
+    setFeedback(
+      (phase === "correction" && receipt.correct) || (auto && receipt.correct)
+        ? undefined
+        : receipt,
+    );
     setText("");
     setHinted(false);
+    wrongKeys.current = [];
     time.clear();
     input.current?.focus();
   }
@@ -223,6 +295,7 @@ export function Session({
     return (
       <section className="sh-box sh-card">
         <h2>Tổng kết phiên {isTyped(mode) ? "gõ" : "luyện"}</h2>
+        {topicMode && <p>Đã tự gõ đúng {passed}/{total} từ. Bạn có thể ôn lại tất cả trong mục Ôn thẻ.</p>}
         <dl className="sh-facts">
           <div>
             <dt>Đúng ngay lần đầu</dt>
@@ -231,8 +304,8 @@ export function Session({
             </dd>
           </div>
           <div>
-            <dt>Lượt dùng gợi ý</dt>
-            <dd>{r.hinted}</dd>
+            <dt>{topicMode ? "Từ cần thử lại" : "Lượt dùng gợi ý"}</dt>
+            <dd>{topicMode ? r.hard.length : r.hinted}</dd>
           </div>
           <div>
             <dt>Thời gian gõ</dt>
@@ -252,7 +325,7 @@ export function Session({
         </dl>
         {r.hard.length > 0 && (
           <>
-            <h3>Cần luyện thêm</h3>
+            <h3>{topicMode ? "Đã nhớ sau khi thử lại" : "Cần luyện thêm"}</h3>
             <ul className="sh-changes">
               {r.hard.map((id) => (
                 <li key={id}>
@@ -281,7 +354,7 @@ export function Session({
             autoFocus
             onClick={exit}
           >
-            Xong
+            {next ?? "Xong"}
           </button>
         </div>
       </section>
@@ -292,7 +365,7 @@ export function Session({
       <section className="sh-box sh-card">
         <p>Thẻ tiếp theo không còn trong kho hoặc chưa được tải về máy.</p>
         <button className="sh-primary" onClick={exit}>
-          Thoát phiên
+          {next ?? "Thoát phiên"}
         </button>
       </section>
     );
@@ -325,7 +398,7 @@ export function Session({
       }}
     >
       <div className="sh-kicker">
-        <Keyboard size={16} /> {passed}/{total} từ đã nhớ
+        <Keyboard size={16} /> {passed}/{total} từ {topicMode ? "hoàn tất" : "đã nhớ"}
         <button className="sh-link" onClick={pause}>
           <Pause size={14} /> Tạm dừng
         </button>
@@ -343,9 +416,11 @@ export function Session({
             >
               Làm tiếp
             </button>
-            <button className="sh-search" onClick={exit}>
-              Thoát phiên
-            </button>
+            {!next && (
+              <button className="sh-search" onClick={exit}>
+                Thoát phiên
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -361,6 +436,9 @@ export function Session({
               </strong>
               {!feedback.correct && isTyped(feedback.practice!.mode) && (
                 <Diff pieces={diff(feedback.answer!, feedback.response!)} />
+              )}
+              {topicMode && !feedback.correct && feedback.practice?.phase === "test" && (
+                <p>{key === feedback.cardId ? "Thử lại từ này ở lượt tiếp theo." : "Bạn sẽ gặp lại từ này sau vài lượt."}</p>
               )}
             </div>
           )}
@@ -379,8 +457,13 @@ export function Session({
                   ? "Chép lại để làm quen"
                   : phase === "correction"
                     ? "Gõ lại cho đúng"
-                    : modeNames[mode]}
+                    : topicMode ? "Nhìn nghĩa và tự gõ từ" : modeNames[mode]}
               </p>
+              {prefs.showWordImage && (card.imageUrl || card.emoji) && (
+                <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+                  <WordImage emoji={card.emoji} imageUrl={card.imageUrl} alt={card.term} size="lg" />
+                </div>
+              )}
               {showAnswer && (
                 <h2 lang={mode === "pinyin" ? undefined : lang}>{answer}</h2>
               )}
@@ -401,6 +484,7 @@ export function Session({
                   )
                 ))}
               {(phase !== "test" ||
+                topicMode ||
                 mode === "recall" ||
                 (mode === "cloze" && !sentence) ||
                 (help.meaning && mode !== "meaning")) && (
@@ -423,6 +507,15 @@ export function Session({
                   {choice}
                 </button>
               ))}
+              {!choices && lang === "en" && isTyped(mode) && (
+                <TypingSlots
+                  target={answer}
+                  typed={text}
+                  variant={phase === "test" ? "blind" : "live"}
+                  hideLength={prefs.hideLength}
+                  exact={exact}
+                />
+              )}
               {!choices && <input
                 // A new field for every step, so an old composition can never leak into it.
                 key={state.answered.length}
@@ -445,8 +538,28 @@ export function Session({
                 value={text}
                 disabled={busy || !!pending}
                 onChange={(e) => {
+                  const nextVal = e.target.value;
                   time.key();
-                  setText(e.target.value);
+                  if (lang === "en" && isTyped(mode) && nextVal.length === text.length + 1 && wrongKeys.current.length < 50) {
+                    const idx = nextVal.length - 1;
+                    const expectedCh = [...answer][idx] ?? "";
+                    const typedCh = [...nextVal][idx] ?? "";
+                    if (typedCh && normalizeTyping(expectedCh, exact) !== normalizeTyping(typedCh, exact)) {
+                      wrongKeys.current.push(`${expectedCh.toLowerCase()}>${typedCh.toLowerCase()}`);
+                    }
+                  }
+                  setText(nextVal);
+                  if (
+                    prefs.autoAdvance &&
+                    lang === "en" &&
+                    isTyped(mode) &&
+                    !composing.current &&
+                    !pending &&
+                    !busy &&
+                    normalizeTyping(nextVal, exact) === normalizeTyping(answer, exact)
+                  ) {
+                    void submit(nextVal, true);
+                  }
                 }}
                 onCompositionStart={() => {
                   time.key();
@@ -465,6 +578,11 @@ export function Session({
                     void submit();
                 }}
               />}
+              {!choices && lang === "en" && hasVietnamese(text) && (
+                <p role="alert" style={{ fontSize: 13 }}>
+                  Có vẻ bộ gõ tiếng Việt (Unikey / EVKey / Telex) đang bật. Hãy chuyển sang chế độ tiếng Anh để gõ đúng.
+                </p>
+              )}
               {error && <p role="alert">{error}</p>}
               <div className="sh-start">
                 {(!choices || pending) && <button
@@ -474,7 +592,7 @@ export function Session({
                 >
                   {busy ? "Đang lưu…" : pending ? "Gửi lại" : "Nộp"}
                 </button>}
-                {phase === "test" && !word && (
+                {phase === "test" && !word && !topicMode && (
                   <button
                     className="sh-search"
                     disabled={!!pending}
@@ -495,7 +613,7 @@ export function Session({
                     <Volume2 size={16} /> Nghe
                   </button>
                 )}
-                {phase === "test" && mode !== "recall" && mode !== "meaning" && !help.meaning && (
+                {phase === "test" && !topicMode && mode !== "recall" && mode !== "meaning" && !help.meaning && (
                   <button
                     className="sh-link"
                     onClick={() => setHelp({ ...help, meaning: true })}
@@ -504,6 +622,7 @@ export function Session({
                   </button>
                 )}
                 {phase === "test" &&
+                  !topicMode &&
                   mode !== "pinyin" &&
                   card.pronunciation &&
                   !help.sound && (
@@ -528,11 +647,14 @@ export default function Practice({
   save,
   refresh,
   browse,
+  children,
 }: {
   data: Dashboard;
   save: Save;
   refresh: () => void;
   browse: () => void;
+  // Other things to choose from. They make room once a session runs.
+  children?: React.ReactNode;
 }) {
   const { events, today, timezone } = data;
   const { due, fresh, later } = buildDeck(
@@ -543,6 +665,9 @@ export default function Practice({
     data.rules,
   );
   const all = [...fresh, ...due, ...later];
+  const topics = data.items.filter((item) => cardIdsOf(item).length);
+  const [byTopic, setByTopic] = useState(!all.length);
+  const showTopics = topics.length > 0 && (byTopic || !all.length);
   const available = (["en", "zh"] as const).filter((l) =>
     all.some((d) => isChinese(d.item.track) === (l === "zh")),
   );
@@ -581,27 +706,35 @@ export default function Practice({
   const unfinished = last && !isDone(last) ? last : undefined;
   const usable = mode === "pinyin" && !chinese ? "recall" : mode;
 
-  async function open(ids: string[], old?: SessionState, only?: PracticeMode) {
+  async function open(ids: string[], options: {
+    resume?: SessionState;
+    topics?: string[];
+    retry?: PracticeMode;
+  } = {}) {
     setLoading(true);
     setError("");
     try {
-      const deck = await request<Deck>("?review=1");
+      const { resume: old, retry } = options;
+      const topicIds = old?.mode === "topic" ? old.topics : options.topics;
+      const deck = topicIds ? await loadTopics(topicIds) : await request<Deck>("?review=1");
       const byId = new Map(deck.cards.map((c) => [c.card.id, c]));
       const ready = ids.flatMap((id) => byId.get(id) ?? []);
+      if (topicIds && (old?.cards ?? ids).some((id) => !byId.has(id)))
+        throw Error("Danh sách từ đã thay đổi. Hãy tải lại trang và chọn lại chủ đề.");
       if (!(old ? deck.cards.some((c) => old.topics.includes(c.topicId)) : ready.length))
         throw Error("Các thẻ này chưa có trên máy. Hãy nối mạng hoặc tải thêm bài.");
-      const withCopy = copy && !only;
+      const withCopy = !!topicIds || (copy && !retry);
       setActive({
         deck,
         copy: withCopy,
         exact: old
           ? !!old.answered[0]?.practice?.exact
-          : exact && !chinese,
+          : !topicIds && exact && !chinese,
         state:
           old ??
           startSession(
             crypto.randomUUID(),
-            only ?? usable,
+            topicIds ? "topic" : retry ?? usable,
             ready.map((c) => c.topicId),
             withCopy,
             new Date().toISOString(),
@@ -629,7 +762,10 @@ export default function Practice({
           setActive(undefined);
           refresh();
         }}
-        again={(cards) => void open(cards.map((c) => c.card.id), undefined, active.state.mode)}
+        again={(cards) => void open(cards.map((c) => c.card.id), {
+          retry: active.state.mode,
+          topics: active.state.mode === "topic" ? cards.map((c) => c.topicId) : undefined,
+        })}
       />
     );
   const groups = [
@@ -645,9 +781,9 @@ export default function Practice({
         <h1>Luyện gõ</h1>
         <small>{all.length} thẻ đã mở</small>
       </div>
-      {!all.length ? (
+      {!all.length && !topics.length ? (
         <>
-          <p>Học xong một bài thì thẻ từ của bài đó mở ở đây.</p>
+          <p>Mục Bài học chưa có chủ đề chứa thẻ từ.</p>
           <button className="sh-primary" onClick={browse}>
             Chọn bài học <ArrowRight size={16} />
           </button>
@@ -658,7 +794,7 @@ export default function Practice({
             <button
               className="sh-due"
               disabled={loading}
-              onClick={() => open([], unfinished)}
+              onClick={() => open([], { resume: unfinished })}
             >
               <Keyboard size={19} />
               <span>
@@ -671,6 +807,24 @@ export default function Practice({
               <ArrowRight size={18} />
             </button>
           )}
+          {topics.length > 0 && all.length > 0 && (
+            <div className="sh-choicebar" role="group" aria-label="Nguồn từ vựng">
+              <button aria-pressed={!showTopics} disabled={loading} onClick={() => setByTopic(false)}>
+                Thẻ đã mở
+              </button>
+              <button aria-pressed={showTopics} disabled={loading} onClick={() => setByTopic(true)}>
+                Học theo chủ đề
+              </button>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {showTopics ? (
+            <TopicPicker
+              topics={topics}
+              loading={loading}
+              start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.map((item) => item.id) })}
+            />
+          ) : (
           <form
             className="sh-box sh-form"
             onSubmit={(e) => {
@@ -777,14 +931,15 @@ export default function Practice({
             {!pool.length && (
               <p>Nhóm này chưa có thẻ. Chọn nhóm khác hoặc học thêm bài.</p>
             )}
-            {error && <p role="alert">{error}</p>}
             <button className="sh-primary" disabled={!pool.length || loading}>
               {loading ? "Đang mở…" : `Bắt đầu ${size} thẻ`}{" "}
               <ArrowRight size={16} />
             </button>
           </form>
+          )}
         </>
       )}
+      {children}
     </>
   );
 }
