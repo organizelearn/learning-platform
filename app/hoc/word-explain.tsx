@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import {
-  explainWordWithGemini,
   geminiErrorMessage,
   type AiExplanation,
 } from "@/lib/study/vocab/gemini";
-import { useLocalPrefs } from "./typing-prefs";
+import { explainVocab } from "./gemini-client";
+import { useLocalPrefs, useServerGeminiReady } from "./typing-prefs";
 
 export function WordExplain({
   word,
@@ -19,19 +19,18 @@ export function WordExplain({
   meaningVi?: string;
 }) {
   const { geminiApiKey } = useLocalPrefs();
+  const serverGemini = useServerGeminiReady();
+  const hasGemini = !!geminiApiKey.trim() || serverGemini;
   const [ai, setAi] = useState<AiExplanation | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function run() {
-    if (!geminiApiKey.trim()) return;
+    if (!hasGemini) return;
     setLoading(true);
     setError("");
     try {
-      const res = await explainWordWithGemini(
-        { word, pos, meaningVi },
-        { apiKey: geminiApiKey },
-      );
+      const res = await explainVocab({ word, pos, meaningVi }, geminiApiKey);
       setAi(res);
     } catch (e) {
       setError(geminiErrorMessage(e));
@@ -40,10 +39,10 @@ export function WordExplain({
     }
   }
 
-  if (!geminiApiKey.trim()) {
+  if (!hasGemini) {
     return (
       <small style={{ color: "var(--muted-foreground)" }}>
-        Nhập Gemini API key trong Cài đặt để bật giải thích sâu bằng AI.
+        Cấu hình GEMINI_API_KEY trong file .env hoặc nhập key trong Cài đặt để bật giải thích sâu bằng AI.
       </small>
     );
   }

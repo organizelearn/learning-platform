@@ -75,6 +75,7 @@ import TopicDetail from "./topic-detail";
 import QuickPanel, { type PanelMode } from "./quick-panel";
 import WebDecks, { type DeckDraft } from "./web-decks";
 import { Reminders } from "./settings";
+import { setServerGeminiReady } from "./typing-prefs";
 import { kindNames, LockScreen, stamp, SyncBar, useDevice } from "./device";
 import {
   dropShell,
@@ -233,10 +234,15 @@ function Install() {
 export default function Study({
   demo,
   hasLegacyLibrary = false,
+  hasEnvGemini = false,
 }: {
   demo: boolean;
   hasLegacyLibrary?: boolean;
+  hasEnvGemini?: boolean;
 }) {
+  useEffect(() => {
+    setServerGeminiReady(hasEnvGemini);
+  }, [hasEnvGemini]);
   const [route, setRoute] = useState<RouteState>({ view: "today" });
   const { view } = route;
   // The address this page last wrote or read, so one move is never handled twice.

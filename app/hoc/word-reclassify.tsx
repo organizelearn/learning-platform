@@ -5,10 +5,11 @@ import { FolderTree, Sparkles } from "lucide-react";
 import { lookupCefr } from "@/lib/study/packs";
 import type { PersonalInput } from "@/lib/study/personal-store";
 import { buildGroupClassifier, FALLBACK_GROUP } from "@/lib/study/vocab/classify";
-import { classifyWithGemini, geminiErrorMessage } from "@/lib/study/vocab/gemini";
+import { geminiErrorMessage } from "@/lib/study/vocab/gemini";
 import { loadWordnetTopics, type WordnetTopics } from "@/lib/study/vocab/wordnet";
 import type { Saved, Word } from "@/lib/study/words";
-import { useLocalPrefs } from "./typing-prefs";
+import { classifyVocab } from "./gemini-client";
+import { useLocalPrefs, useServerGeminiReady } from "./typing-prefs";
 import { useSubmit } from "./use-submit";
 
 type Proposal = {
@@ -26,6 +27,8 @@ export function WordReclassify({
   done: (saved: boolean) => void;
 }) {
   const { geminiApiKey } = useLocalPrefs();
+  const serverGemini = useServerGeminiReady();
+  const hasGemini = !!geminiApiKey.trim() || serverGemini;
   const [wordnet, setWordnet] = useState<WordnetTopics>();
   const [onlyUnassigned, setOnlyUnassigned] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
@@ -83,16 +86,16 @@ export function WordReclassify({
   }
 
   async function runGemini() {
-    if (!geminiApiKey.trim()) return;
+    if (!hasGemini) return;
     const targets = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.group || r.group === FALLBACK_GROUP);
     if (!targets.length) return;
     setAiBusy(true);
     setAiError("");
     try {
-      const picks = await classifyWithGemini(
+      const picks = await classifyVocab(
         targets.map(({ r }) => ({ word: r.word.value.term, meaningVi: r.word.value.meaning })),
         options.map((o) => ({ key: o.group, label: o.group })),
-        { apiKey: geminiApiKey },
+        geminiApiKey,
       );
       setRows((old) => {
         const copy = [...old];
@@ -122,7 +125,7 @@ export function WordReclassify({
           <FolderTree size={20} style={{ display: "inline", marginRight: 6 }} />
           Phân loại lại từ vựng
         </h2>
-        {geminiApiKey.trim() && (
+        {hasGemini && (
           <button type="button" className="sh-search" disabled={aiBusy} onClick={() => void runGemini()}>
             <Sparkles size={15} /> {aiBusy ? "AI đang phân loại…" : "Dùng Gemini cho từ chưa rõ"}
           </button>
