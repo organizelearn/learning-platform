@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { deckKey, deckMinutes, deckTopic, type Deck } from "./deck";
 import type { DeckInput } from "./deck-input";
-import { docVersion, listDocs, saveDoc, type Doc } from "./docs";
+import { docVersion, latestDoc, listDocs, saveDoc, type Doc } from "./docs";
 import { StudyError, type Catalog, type Entry } from "./logic";
+import { packEntries } from "./packs";
+import type { Settings } from "./settings";
 import { catalogFor, type Actor } from "./store";
 import { skillsOf, wordLists, type Card, type Question, type Submission, type Track } from "./types";
 
@@ -79,11 +81,18 @@ export function deckEntry({ key, version, value: deck }: Pick<Doc<Deck>, "key" |
   };
 }
 
-/** The published lessons and the owner's own decks. */
+/** The published lessons, enabled built-in packs, and the owner's own decks. */
 export async function studyCatalog(actor: Actor): Promise<Catalog> {
-  const [catalog, decks] = await Promise.all([catalogFor(actor), listDocs<Deck>(actor, "deck")]);
+  const [catalog, decks, settingsDoc] = await Promise.all([
+    catalogFor(actor),
+    listDocs<Deck>(actor, "deck"),
+    latestDoc<Settings>(actor, "settings"),
+  ]);
   const own = decks.filter((d) => !d.value.archived).sort((a, b) => a.value.title.localeCompare(b.value.title, "vi"));
-  return own.length ? { ...catalog, entries: [...catalog.entries, ...own.map(deckEntry)] } : catalog;
+  const packs = packEntries(settingsDoc?.value.enabledPacks);
+  return own.length || packs.length
+    ? { ...catalog, entries: [...catalog.entries, ...packs, ...own.map(deckEntry)] }
+    : catalog;
 }
 /** Grading uses the version that was open, also for an answer that arrives days later. */
 export async function deckCatalog(actor: Actor, input: Submission): Promise<Catalog> {

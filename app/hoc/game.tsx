@@ -120,7 +120,7 @@ export default function Game({
           </button>
         )}
         <button className="sh-search" onClick={back}>
-          Về ôn thẻ
+          Đóng trò chơi
         </button>
       </div>
     </>

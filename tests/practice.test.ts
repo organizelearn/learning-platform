@@ -98,6 +98,26 @@ test("Thẻ luôn sai kết thúc sau lượt gốc và ba lần luyện lại, 
   assert.equal(half.queue.length, 5);
   assert.deepEqual(half.queue, s.answered.slice(0, 3).reduce(advance, startSession("s", "recall", topics, false, "")).queue);
 });
+test("Chủ đề một từ chỉ hoàn tất khi tự gõ đúng, kể cả sau nhiều lần sai", () => {
+  let state = startSession("s", "topic", ["topic-a"], true, "", ["vocab-a"]);
+  const submit = (correct: boolean) => {
+    const receipt = answer(state, "topic-a", state.queue[0].phase, correct, {
+      mode: "topic",
+      start: state.answered.length ? undefined : { topics: state.topics, cards: state.cards, copy: true },
+    });
+    state = advance(state, { ...receipt, cardId: "vocab-a" });
+  };
+  submit(true);
+  assert.equal(report(state, false).tested, 0);
+  for (let i = 0; i < 5; i++) {
+    submit(false);
+    assert.equal(state.correcting, undefined);
+    assert.equal(state.queue[0].phase, "test");
+  }
+  submit(true);
+  assert.ok(isDone(sessions(state.answered.toReversed())[0]));
+  assert.equal(report(state, false).firstTry, 0);
+});
 test("Hai máy nộp cùng một bước thì giữ cả hai lượt, vị trí chỉ tiến một lần", () => {
   let s = startSession("s", "recall", ["topic-a", "topic-b"], false, "");
   const first = s.queue[0].topicId;

@@ -8,6 +8,8 @@ import path from "node:path";
 import { openLibrary, parts } from "../desktop/library.mjs";
 import { checkName, safeName, variants } from "../desktop/names.mjs";
 import { rangeOf, serve } from "../desktop/protocol.mjs";
+import { createSlugger, matchHeadingId, resolveLibraryLink, slugifyHeading } from "../desktop/ui/markdown-links";
+import type { Item as UiItem } from "../desktop/ui/bridge";
 
 type Library = Awaited<ReturnType<typeof openLibrary>>;
 type Item = ReturnType<Library["state"]>["items"][number] & Record<string, unknown>;
@@ -299,4 +301,36 @@ test("Tên tệp hợp với Windows, Range sai thì bỏ qua", () => {
   assert.equal(rangeOf("bytes=0-1,4-5", 10), undefined);
   assert.equal(rangeOf("bytes=-0", 10), null);
   assert.deepEqual(rangeOf("bytes=0-", 10), { start: 0, end: 9 });
+});
+
+test("Markdown preview · Tạo slug mục lục tiếng Việt và phân giải liên kết trong thư viện", () => {
+  assert.equal(slugifyHeading("Đối chiếu với tiếng Việt"), "đối-chiếu-với-tiếng-việt");
+  const slug = createSlugger();
+  assert.deepEqual([slug("Mở đầu"), slug("Mở đầu"), slug("1. Hệ thống 12 thì (Tenses)")], ["mở-đầu", "mở-đầu-1", "1-hệ-thống-12-thì-tenses"]);
+
+  const toc = [
+    { id: "hệ-thống-ngữ-pháp-cốt-lõi", text: "Hệ thống ngữ pháp cốt lõi", level: 2 },
+    { id: "đối-chiếu-với-tiếng-việt", text: "Đối chiếu với tiếng Việt", level: 2 },
+  ];
+  assert.equal(matchHeadingId(toc, "#%C4%91%E1%BB%91i-chi%E1%BA%BFu-v%E1%BB%9Bi-ti%E1%BA%BFng-vi%E1%BB%87t"), "đối-chiếu-với-tiếng-việt");
+  assert.equal(matchHeadingId(toc, "HỆ-THỐNG-NGỮ-PHÁP-CỐT-LÕI"), "hệ-thống-ngữ-pháp-cốt-lõi");
+
+  const mk = (id: string, p: string): UiItem => ({
+    id, kind: "file", path: p, name: p.split("/").at(-1), folder: p.split("/").slice(0, -1).join("/"), view: "markdown", createdAt: "", updatedAt: "",
+  });
+  const list = [
+    mk("1", "catalog.md"),
+    mk("2", "english/reference/grammar.md"),
+    mk("3", "vietnamese/culture.md"),
+    mk("4", "vietnamese/foundations/README.md"),
+  ];
+  assert.deepEqual(resolveLibraryLink("", "english/reference/grammar.md#đối-chiếu-với-tiếng-việt", list), {
+    kind: "item", item: list[1], hash: "đối-chiếu-với-tiếng-việt",
+  });
+  assert.deepEqual(resolveLibraryLink("vietnamese/culture", "../culture.md", list), { kind: "item", item: list[2] });
+  assert.deepEqual(resolveLibraryLink("", "vietnamese/foundations/", list), { kind: "item", item: list[3] });
+  assert.deepEqual(resolveLibraryLink("english/reference", "#mục-1", list), { kind: "anchor", hash: "mục-1" });
+  assert.deepEqual(resolveLibraryLink("", "https://nhandan.vn/bai", list), { kind: "external", url: "https://nhandan.vn/bai" });
+  assert.deepEqual(resolveLibraryLink("", "javascript:alert(1)", list), { kind: "unsafe" });
+  assert.deepEqual(resolveLibraryLink("", "../../ngoai.md", list), { kind: "missing", target: "../../ngoai.md" });
 });

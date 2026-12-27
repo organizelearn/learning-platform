@@ -6,13 +6,14 @@ import { useSubmit } from "./use-submit";
 
 const SECONDS = 60;
 /** Copy as many words as possible in one minute. Only the result is kept, never as a sign of memory. */
-export default function Speed({ cards, lang, data, refresh, again, back }: {
+export default function Speed({ cards, lang, data, refresh, again, back, backName }: {
   cards: Card[];
   lang: "en" | "zh";
   data: Dashboard;
   refresh: () => void;
   again: (ids: string[]) => void;
   back: () => void;
+  backName: string;
 }) {
   const [round, setRound] = useState(() => crypto.randomUUID());
   const [until, setUntil] = useState(0);
@@ -78,7 +79,7 @@ export default function Speed({ cards, lang, data, refresh, again, back }: {
           <p>Chép lại từ hiện ra trong {SECONDS} giây. Đây là trò chơi nên không đổi lịch ôn, điểm thi hay báo cáo.</p>
           <div className="sh-start">
             <button className="sh-primary" autoFocus onClick={restart}>Bắt đầu</button>
-            <button className="sh-search" onClick={back}>Về các kỹ năng</button>
+            <button className="sh-search" onClick={back}>{backName}</button>
           </div>
         </>
       )}
@@ -117,7 +118,7 @@ export default function Speed({ cards, lang, data, refresh, again, back }: {
                 <button className={wrong.length ? "sh-search" : "sh-primary"} disabled={busy} onClick={restart}>Chơi lại</button>
               </>
             )}
-            <button className="sh-search" onClick={back}>Về các kỹ năng</button>
+            <button className="sh-search" onClick={back}>{backName}</button>
           </div>
         </>
       )}

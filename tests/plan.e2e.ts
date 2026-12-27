@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { home, test, expect, phone } from "./fixtures";
+import { home, test, expect, phone, nav } from "./fixtures";
 import { randomUUID } from "node:crypto";
 
 const openPlan = async (page: Page) => {
@@ -115,7 +115,7 @@ test("TC-10 · Sao chép mẫu, dùng chung bài, khóa, ngày thi, hai thiết 
   expect(restored.goals[0].examDate).toBe("2099-07-01");
   expect(restored.steps).toEqual(first.plan.steps);
 
-  await page.getByRole("button", { name: "Hôm nay" }).click();
+  await nav(page, "Hôm nay");
   await expect(page.getByText("Bài tiếp theo trong lộ trình")).toBeVisible();
 });
 

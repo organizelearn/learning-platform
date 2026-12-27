@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Phiên học hôm nay** gộp ôn thẻ đến hạn, sửa lỗi sai và một bài mới, bắt đầu bằng một nút. Có thể bỏ qua từng chặng.
+- Phần học còn 5 mục: Hôm nay, Luyện tập, Bài học, Lộ trình, Tiến độ. **Kho bài học** đổi tên thành **Bài học**, **Ôn thẻ** và **Luyện theo kỹ năng** gộp vào **Luyện tập**. Cài đặt tách khỏi Thiết bị. Mỗi màn hình có địa chỉ riêng nên Back, Forward và F5 giữ đúng chỗ. Liên kết cũ như `/hoc#kien-thuc` vẫn chạy.
+- **Bộ bài của tôi** soạn, sửa và cất được ngay trên web. Nếu máy khác đã lưu bản mới hơn thì ghép chứ không ghi đè.
+- Trong bài có **Ghi chú** và **Lưu từ** ngay bên cạnh, thanh 3 bước, Xếp câu tại chỗ và nút **Học bài tiếp theo**.
+- Liên kết tới thư viện cũ đổi tên thành **Tài liệu máy chủ** và chỉ hiện khi còn tài liệu.
+- Ứng dụng Windows có màn hình mở đầu mới, tách **Vào học** và **Kho tài liệu máy** (trước là Thư viện). Chuyển cửa sổ bằng `Ctrl+1/2/3` hoặc nút trong thanh bên, bài đang mở không bị tải lại. Kho tài liệu máy vẫn không có quyền mạng.
+- **Gói từ có sẵn** gồm từ cơ bản, TOEIC, IELTS, thành ngữ, câu mẫu và đoạn văn đọc hiểu. Mọi gói tắt sẵn, bật gói nào thì bài của gói đó hiện trong Bài học.
+- **Học theo chủ đề** gõ từ của một bài trước khi đọc. Từ đã gõ được đưa vào Ôn thẻ.
+- Từ của tôi có **Nhập thông minh**, phân loại lại theo nhóm, cấp độ CEFR, biểu tượng hoặc ảnh, và xuất CSV. Ảnh tải lên được thu nhỏ và chỉ chủ kho xem được.
+- Luyện gõ có ô chữ, âm báo, tự đọc và tự sang từ kế tiếp. Các tùy chọn này lưu riêng trên từng máy.
+- Tiến độ có biểu đồ, bản đồ nhiệt 16 tuần, tổng kết tuần và phân tích phím hay gõ sai. Thêm phụ thuộc `recharts`.
+- **Tra nhanh** trên Windows mở cửa sổ nổi cạnh con trỏ, lưu từ hoặc ghi chú ngay tại đó. Phím tắt tắt sẵn. Khi bật, phím này đọc cụm vừa sao chép và gửi tới dictionaryapi.dev, thêm MyMemory nếu từ không có trong kho sẵn.
+- Giải thích từ bằng **Gemini** dùng khóa riêng của bạn, chỉ chạy khi bấm. Khóa lưu dạng chữ thường trên máy đó, không gửi lên Study Hub.
 - **Luyện theo kỹ năng** ở Hôm nay và Ôn thẻ, gồm 5 nhóm: từ vựng, gõ, nghe, đọc và ngữ pháp, ôn tập và động lực. Mỗi dòng cho biết có bao nhiêu dữ liệu hoặc cần học bài nào trước. Mới có đoán nghĩa theo câu, từ cùng họ, đồng nghĩa, cụm từ, nghe hiểu, tìm lỗi, thử thách tốc độ, luyện lại câu sai, chuỗi ngày và mục tiêu mỗi ngày. Các dạng chọn từ và chép không đổi lịch ôn. Bài hiện có trong kho chưa có dữ liệu cho họ từ, đồng nghĩa, cụm từ, nghe hiểu, tìm lỗi và ngữ pháp, xem [đặc tả](docs/product/specs/desktop-practice.md#luyện-theo-kỹ-năng).
 - **Bộ bài cá nhân** soạn từ tài liệu trong ứng dụng Windows, không cần AI hay mạng. Duyệt xong thì gửi lên máy chủ và học được trên web, điện thoại. Có thể xuất sang Markdown chuẩn v1.
 - Nút **Gợi ý bằng AI** tắt cho tới khi đặt `STUDY_AI_KEY`. Chỉ gửi đoạn hiện trong ô xem trước. Thêm phụ thuộc `@anthropic-ai/sdk`.

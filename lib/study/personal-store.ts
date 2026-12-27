@@ -12,6 +12,7 @@ import {
   type Game,
   type Settings,
 } from "./settings";
+import { PACK_IDS } from "./packs";
 import { SRS_VERSION, type Rules } from "./srs";
 import { deckInput } from "./deck-input";
 import { saveDeck, studyCatalog } from "./deck-store";
@@ -24,6 +25,16 @@ import { senseKey, wordCard, wordCardOf, type Note, type Saved, type Word } from
 const defaultZone = () => process.env.STUDY_TIMEZONE || "Asia/Ho_Chi_Minh";
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optional = (max: number) => z.string().trim().max(max).optional();
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (s) => !s || /^https:\/\/\S+$/i.test(s) || /^\/api\/study\/image\/[a-zA-Z0-9_-]+$/.test(s),
+    "Chỉ chấp nhận URL https:// hoặc ảnh tải lên Study Hub.",
+  )
+  .optional();
+const cefrSchema = z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]).optional();
 const word = z
   .object({
     lang: z.enum(["en", "zh"]),
@@ -34,6 +45,9 @@ const word = z
     contextVi: optional(600),
     partOfSpeech: optional(40),
     group: optional(60),
+    emoji: optional(16),
+    imageUrl: imageUrlSchema,
+    cefr: cefrSchema,
     tags: z.array(text(40)).max(20).optional(),
     archived: z.boolean().optional(),
   })
@@ -70,7 +84,33 @@ export const personalInput = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("word"), ...base, key: z.uuid(), value: word }).strict(),
+  z
+    .object({
+      op: z.literal("reclassify"),
+      id: z.uuid(),
+      updates: z
+        .array(
+          z
+            .object({
+              key: z.uuid(),
+              baseVersion: z.number().int().min(1),
+              group: optional(60),
+              cefr: cefrSchema,
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(500),
+    })
+    .strict(),
   z.object({ op: z.literal("note"), ...base, key: z.uuid(), value: note }).strict(),
+  z
+    .object({
+      op: z.literal("notes"),
+      id: z.uuid(),
+      rows: z.array(z.object({ key: z.uuid(), value: note }).strict()).min(1).max(50),
+    })
+    .strict(),
   z
     .object({
       op: z.literal("rules"),
@@ -131,6 +171,7 @@ export const personalInput = z.discriminatedUnion("op", [
           games: z.boolean(),
           drafts: z.boolean(),
           dailyGoal: z.number().int().min(1).max(200).optional(),
+          enabledPacks: z.array(z.enum(PACK_IDS)).max(PACK_IDS.length).optional(),
         })
         .strict(),
     })
@@ -241,6 +282,31 @@ export async function savePersonal(actor: Actor, input: PersonalInput) {
         })),
       );
     }
+    case "reclassify": {
+      const out: Saved<Word>[] = [];
+      for (const u of input.updates) {
+        const opId = createHash("sha256")
+          .update(`${input.id}:${u.key}`)
+          .digest("hex");
+        const formatted = `${opId.slice(0, 8)}-${opId.slice(8, 12)}-4${opId.slice(13, 16)}-a${opId.slice(17, 20)}-${opId.slice(20, 32)}`;
+        const doc = await saveDoc<Word>(
+          actor,
+          "word:" + u.key,
+          { id: formatted, baseVersion: u.baseVersion },
+          (old) => {
+            if (!old) throw new StudyError("Không tìm thấy từ cần phân loại.", 404);
+            return {
+              ...old,
+              ...(u.group !== undefined ? { group: u.group || undefined } : {}),
+              ...(u.cefr !== undefined ? { cefr: u.cefr } : {}),
+            };
+          },
+          u,
+        );
+        out.push(saved(doc));
+      }
+      return { updated: out.length };
+    }
     case "note":
       return saved(
         await saveDoc<Note>(actor, "note:" + input.key, input, (old) => ({
@@ -248,6 +314,21 @@ export async function savePersonal(actor: Actor, input: PersonalInput) {
           ...(old?.legacy ? { legacy: old.legacy } : {}),
         })),
       );
+    case "notes": {
+      const at = new Date().toISOString();
+      const docs = await insertDocs<Note>(
+        actor,
+        input.rows.map(({ key, value }) => ({
+          id: key,
+          key: "note:" + key,
+          version: 1,
+          at,
+          digest: createHash("sha256").update(JSON.stringify(value)).digest("hex"),
+          value,
+        })),
+      );
+      return { notes: docs.map(saved) };
+    }
     case "deck":
       return saveDeck(actor, input);
     case "rules": {

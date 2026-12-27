@@ -13,8 +13,9 @@ const GAP = 3;
 const MAX_RETRIES = 3;
 
 export const typedModes = ["recall", "cloze", "listen", "pinyin"] as const satisfies PracticeMode[];
-export const isTyped = (mode: PracticeMode) => (typedModes as readonly string[]).includes(mode);
+export const isTyped = (mode: PracticeMode) => mode === "topic" || (typedModes as readonly string[]).includes(mode);
 export const modeNames: Record<PracticeMode, string> = {
+  topic: "Học theo chủ đề",
   recall: "Nhớ từ nghĩa",
   cloze: "Điền vào câu",
   listen: "Nghe rồi gõ",
@@ -150,7 +151,8 @@ export function startSession(
     startedAt,
     queue: [
       ...(copy ? all.map(slot("copy")) : []),
-      ...shuffle(all, id).map(slot("test")),
+      // Keep the same gap between seeing each model and recalling it.
+      ...(mode === "topic" ? all : shuffle(all, id)).map(slot("test")),
     ],
     answered: [],
   };
@@ -179,6 +181,11 @@ export function advance(state: SessionState, receipt: Receipt): SessionState {
     return { ...state, answered };
   if (phase === "copy" || receipt.correct)
     return { ...state, answered, queue: rest, correcting: undefined };
+  // Topic practice ends only after an independent recall of every word.
+  if (state.mode === "topic") {
+    rest.splice(GAP, 0, { ...current, retries: current.retries + 1 });
+    return { ...state, answered, queue: rest };
+  }
   if (current.retries < MAX_RETRIES)
     rest.splice(GAP, 0, { ...current, retries: current.retries + 1 });
   // A word that was only chosen has nothing to type again.

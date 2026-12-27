@@ -156,7 +156,7 @@ export function SyncBar({ device }: { device: DeviceState }) {
         {device.offline &&
           `Đang mất mạng, dùng gói lưu lúc ${device.syncedAt ? stamp(device.syncedAt) : "chưa rõ"}. `}
         {waiting > 0 && `${waiting} lượt chờ gửi. `}
-        {blocked > 0 && `${blocked} lượt cần xem lại trong Thiết bị. `}
+        {blocked > 0 && `${blocked} lượt cần xem lại trong Cài đặt, phần Thiết bị. `}
         {device.stopped}
       </span>
       {waiting > 0 && (
@@ -460,10 +460,13 @@ export function DevicePanel({
   data,
   device,
   refresh,
+  hideSettings,
 }: {
   data: Dashboard;
   device: DeviceState;
   refresh: () => void;
+  // The learning settings have a tab of their own.
+  hideSettings?: boolean;
 }) {
   const { busy, error, run } = useTask();
   const [removing, setRemoving] = useState(false);
@@ -517,7 +520,7 @@ export function DevicePanel({
       {error && <p role="alert">{error}</p>}
       {!device.offline && (
         <>
-          <SettingsPanel data={data} refresh={refresh} />
+          {!hideSettings && <SettingsPanel data={data} refresh={refresh} />}
           <div className="sh-gap">
             <BackupPanel data={data} device={device} refresh={refresh} />
           </div>

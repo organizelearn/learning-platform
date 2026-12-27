@@ -93,3 +93,28 @@ test("Ứng dụng Windows nói đúng trạng thái máy chủ, chỉ dùng câ
   // Nothing the server wrote is shown.
   assert.doesNotMatch(JSON.stringify(at({ status: 500, body: { error: "chuỗi lạ" } })), /chuỗi lạ/);
 });
+
+test("Phím tắt toàn cục gọi showQuick nếu có, nút lấy clipboard vẫn gọi show", async () => {
+  const events: string[] = [];
+  const keys = new Map<string, () => void>();
+  const helper = createHelper(
+    {
+      readClipboard: () => "negotiate",
+      register: (k: string, run: () => void) => (keys.set(k, run), true),
+      unregister: (k: string) => void keys.delete(k),
+      show: (t: string) => events.push("launcher:" + t),
+      showQuick: (t: string) => events.push("popup:" + t),
+      setTray: () => {},
+      setAtLogin: () => {},
+      openUrl: () => {},
+      notify: () => {},
+      save: () => {},
+    },
+    { lookup: true },
+  );
+  helper.start();
+  keys.get("Control+Alt+L")!();
+  await new Promise((r) => setImmediate(r));
+  await helper.look();
+  assert.deepEqual(events, ["popup:negotiate", "launcher:negotiate"]);
+});

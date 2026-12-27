@@ -66,7 +66,7 @@ export function describeServer(reply, address, online = true) {
   const locked = parts.some((p) => p.locked);
   return say(
     locked ? "locked" : "tight",
-    parts.map((p) => p.text).join(" ") + (locked ? " Mở mục Thiết bị trong phần học để xem và mở lại." : ""),
+    parts.map((p) => p.text).join(" ") + (locked ? " Mở Cài đặt, phần Thiết bị trong phần học để xem và mở lại." : ""),
   );
 }
 
@@ -79,11 +79,16 @@ export function createHelper(system, initial) {
   const look = async () => {
     system.show(cleanTerm(await system.readClipboard()));
   };
+  const lookQuick = async () => {
+    const text = cleanTerm(await system.readClipboard());
+    if (system.showQuick) system.showQuick(text);
+    else system.show(text);
+  };
   function applyShortcut(next) {
     if (registered) system.unregister(registered);
     registered = "";
     if (!next.lookup) return true;
-    if (!system.register(next.shortcut, () => void look())) return false;
+    if (!system.register(next.shortcut, () => void lookQuick())) return false;
     registered = next.shortcut;
     return true;
   }

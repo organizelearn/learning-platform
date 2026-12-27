@@ -1,4 +1,5 @@
 import type { Blueprint, RunSummary } from "./exam";
+import type { PackId } from "./packs";
 import type { Passage, PassageDetail } from "./passage";
 import type { Path, Revision } from "./plan";
 import type { Game, Settings } from "./settings";
@@ -55,6 +56,9 @@ export type Summary = {
   // Sentences that can be typed or translated.
   lines?: number;
   personal?: boolean;
+  // Only for a built-in pack from LearnAndType.
+  packId?: PackId;
+  emoji?: string;
   // Only for a deck of the owner. An answer names this version, and is graded with it.
   deckVersion?: number;
 };
@@ -73,6 +77,11 @@ export type Card = {
   meaning: string;
   pronunciation: string;
   context: string;
+  contextVi?: string;
+  partOfSpeech?: string;
+  emoji?: string;
+  imageUrl?: string;
+  cefr?: string;
   wordFamily?: string[];
   synonyms?: string[];
   collocations?: string[];
@@ -121,8 +130,8 @@ export type Lesson = {
   // An answer sheet exists. It is only sent when the reader asks for it.
   sheet?: boolean;
 };
-// The first four are typed. The others ask about the word itself and never move its schedule.
-export type PracticeMode = "recall" | "cloze" | "listen" | "pinyin" | "meaning" | WordList;
+// The first five are typed. The others ask about the word itself and never move its schedule.
+export type PracticeMode = "topic" | "recall" | "cloze" | "listen" | "pinyin" | "meaning" | WordList;
 export type PracticeDetail = {
   session: string;
   mode: PracticeMode;
@@ -133,6 +142,8 @@ export type PracticeDetail = {
   ms: number;
   // Upper and lower case count.
   exact?: boolean;
+  // Character mistakes typed during an English practice step, e.g. "e>i".
+  wrongKeys?: string[];
   // On the first answer of a session: enough to rebuild its queue anywhere.
   // `cards` names one card per topic in the list. Older sessions had one card per lesson.
   start?: { topics: string[]; cards?: string[]; copy: boolean };

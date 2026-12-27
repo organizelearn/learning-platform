@@ -3,13 +3,231 @@
 @import "../../app/hoc/study.css";
 @source "./";
 
+/* Native dark/light UI adaptation (scrollbars, form controls, canvas). */
+:root {
+  color-scheme: light;
+  accent-color: var(--primary);
+  --scrollbar-thumb: #8d97a6;
+  --scrollbar-track: transparent;
+}
+.dark {
+  color-scheme: dark;
+  --scrollbar-thumb: #4b5566;
+  --scrollbar-track: transparent;
+}
+
+/* Standard modern thin scrollbars (Chrome 121+, Firefox, Safari 18.2+). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
+
+.lib-reader-shell {
+  container-type: inline-size;
+}
+
 .lib-reading {
-  padding: 28px 34px;
+  padding: clamp(22px, 3cqi, 36px) clamp(20px, 4.5cqi, 48px) 88px;
 }
 .lib-reading > :first-child {
   margin-top: 0;
 }
 .lib-reading h1 {
-  font-size: 30px;
+  font-size: clamp(1.5rem, 1.25rem + 1.1cqi, 1.95rem);
   line-height: 1.25;
+}
+.lib-reading h1,
+.lib-reading h2,
+.lib-reading h3,
+.lib-reading h4 {
+  scroll-margin-top: 20px;
+  outline: none;
+}
+.lib-reading h4 {
+  margin-top: 18px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.lib-reading p {
+  margin: 0.75em 0;
+}
+.lib-reading hr {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Clickable Markdown links */
+.lib-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--primary) 38%, transparent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: color 140ms ease, text-decoration-color 140ms ease, background-color 140ms ease;
+}
+.lib-link:hover {
+  text-decoration-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.lib-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.lib-link-icon {
+  display: inline-block;
+  width: 0.78em;
+  height: 0.78em;
+  margin-left: 0.25em;
+  vertical-align: -0.06em;
+  opacity: 0.7;
+}
+.lib-link-missing {
+  color: var(--muted-foreground);
+  text-decoration-style: dashed;
+  text-decoration-color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+}
+.lib-link-missing:hover {
+  color: var(--foreground);
+  text-decoration-color: var(--foreground);
+}
+
+/* Subtle highlight when landing on a heading from TOC or #hash */
+.lib-heading-target {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+  transition: background-color 900ms ease;
+}
+
+/* Sidebar drag-to-resize handles */
+.lib-resizer,
+.lib-resizer-left {
+  position: absolute;
+  inset-block: 0;
+  z-index: 20;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.lib-resizer {
+  inset-inline-end: -3px;
+}
+.lib-resizer-left {
+  inset-inline-start: -3px;
+}
+.lib-resizer::after,
+.lib-resizer-left::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 150ms ease;
+}
+.lib-resizer:hover::after,
+.lib-resizer:focus-visible::after,
+.lib-resizer[data-dragging="true"]::after,
+.lib-resizer-left:hover::after,
+.lib-resizer-left:focus-visible::after,
+.lib-resizer-left[data-dragging="true"]::after {
+  background: var(--primary);
+}
+.lib-resizer:focus-visible,
+.lib-resizer-left:focus-visible {
+  outline: none;
+}
+
+/* Refined inline & overlay Table of Contents with continuous subtle rail */
+.lib-toc-inline {
+  position: relative;
+  width: clamp(200px, 23cqi, 268px);
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-left: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  background: color-mix(in srgb, var(--sidebar) 35%, var(--card));
+  padding: 18px 14px 32px 16px;
+}
+.lib-toc-drawer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  width: min(276px, 84%);
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  padding: 16px 14px 32px 16px;
+  box-shadow: -10px 0 28px rgb(0 0 0 / 0.22);
+}
+.lib-toc-list {
+  scroll-target-group: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+.lib-toc-link {
+  display: block;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+  padding-block: 5px;
+  padding-right: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+.lib-toc-link:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.lib-toc-link:is(:target-current, [data-active="true"]) {
+  border-left-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+/* Contextual floating bar when text is highlighted */
+.lib-selection-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  backdrop-filter: blur(8px);
+  padding: 5px 6px 5px 14px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
 }

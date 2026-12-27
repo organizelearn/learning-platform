@@ -22,7 +22,7 @@ export type NavItem = {
 };
 
 export const NAV: NavItem[] = [
-  { href: "/hoc", label: "Kho bài học", icon: GraduationCap },
+  { href: "/hoc", label: "Học tập", icon: GraduationCap },
   { href: "/", label: "Hôm nay", icon: Home, primary: true },
   { href: "/tai-lieu", label: "Tài liệu", icon: FileText, primary: true },
   { href: "/ghi-chu", label: "Ghi chú", icon: NotebookPen },

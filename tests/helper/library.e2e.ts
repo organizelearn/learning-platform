@@ -15,8 +15,10 @@ async function openShelf(app: ElectronApplication, pick?: string) {
   const errors: string[] = [];
   const first = await app.firstWindow();
   const popup = app.waitForEvent("window");
-  await first.getByRole("button", { name: "Thư viện", exact: true }).click();
+  await first.getByRole("button", { name: "Kho tài liệu máy", exact: true }).click();
   const win = await popup;
+  // Wide enough for every side panel, whatever the screen: on a small one Windows shrinks the window.
+  await win.setViewportSize({ width: 1280, height: 800 });
   win.on("pageerror", (e) => errors.push(e.message));
   win.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   if (pick) {
@@ -249,6 +251,110 @@ test("Xem Markdown · Sửa ngoài thấy ngay, giữ chỗ đọc, chọn đo�
   }
 });
 
+test("Xem Markdown · Mục lục, liên kết nội bộ/ngoài và thanh bên responsive", async ({}, info) => {
+  const root = info.outputPath("kb");
+  mkdirSync(path.join(root, "english/reference"), { recursive: true });
+  writeFileSync(
+    path.join(root, "catalog.md"),
+    "# Mục lục chung\n\n[Nhảy xuống phần hai](#phần-hai)\n\n[Ngữ pháp Anh – Việt](english/reference/grammar.md#đối-chiếu-với-tiếng-việt)\n\n[Nguồn ngoài](https://example.org/doc)\n\n[Không an toàn](javascript:alert(1))\n\n" +
+      "Đoạn dẫn.\n\n".repeat(60) +
+      "## Phần hai\n\nNội dung phần hai.\n",
+  );
+  writeFileSync(
+    path.join(root, "english/reference/grammar.md"),
+    "# Ngữ pháp tiếng Anh\n\n" + "Chi tiết ngữ pháp.\n\n".repeat(70) + "## Đối chiếu với tiếng Việt\n\nĐiểm giống và khác.\n",
+  );
+
+  const app = await launch(info.outputPath("data"));
+  try {
+    const { win, errors } = await openShelf(app, root);
+    const opened: string[] = [];
+    await app.evaluate(({ shell }) => {
+      (globalThis as unknown as { __opened: string[] }).__opened = [];
+      shell.openExternal = async (u: string) => {
+        (globalThis as unknown as { __opened: string[] }).__opened.push(u);
+      };
+    });
+
+    await row(win, "catalog.md").click();
+    const toc = win.getByRole("complementary", { name: "Mục lục" });
+    await expect(toc).toBeVisible();
+    await expect(toc.getByRole("link", { name: "Phần hai" })).toBeVisible();
+
+    // Jump via TOC and verify scroll moves to target section.
+    const area = win.getByLabel("Nội dung tệp");
+    await toc.getByRole("link", { name: "Phần hai" }).click();
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+
+    // Unsafe javascript: link is not clickable as an anchor.
+    await expect(win.locator("article a", { hasText: "Không an toàn" })).toHaveCount(0);
+
+    // External link opens via shell.openExternal.
+    await win.locator("article a", { hasText: "Nguồn ngoài" }).click();
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened)).toEqual(["https://example.org/doc"]);
+
+    // Internal relative link with #hash opens target file and scrolls to target heading.
+    await win.locator("article a", { hasText: "Ngữ pháp Anh – Việt" }).click();
+    await expect(win.getByRole("heading", { name: "grammar.md" })).toBeVisible();
+    await expect(win.getByText("Điểm giống và khác.")).toBeVisible();
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+
+    // Back to previous file button restores catalog.md.
+    await win.getByRole("button", { name: "Quay lại tệp trước" }).click();
+    await expect(win.getByRole("heading", { name: "catalog.md" })).toBeVisible();
+
+    // Content-first Markdown reading: Info starts collapsed; folder tree expands on demand.
+    await expect(win.getByRole("complementary", { name: "Thông tin mục" })).toBeHidden();
+    await win.getByRole("button", { name: "Mở rộng english" }).click();
+    await expect(win.getByRole("navigation", { name: "Kho tài liệu máy" }).getByRole("button", { name: "reference", exact: true })).toBeVisible();
+
+    // Resizable left sidebar & TOC: keyboard/drag widens both and stays responsive.
+    const nav = win.getByRole("navigation", { name: "Kho tài liệu máy" });
+    const resizer = win.getByRole("separator", { name: "Kéo để chỉnh độ rộng thanh thư viện" });
+    const beforeW = (await nav.boundingBox())!.width;
+    await resizer.focus();
+    await win.keyboard.press("ArrowRight");
+    await win.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await nav.boundingBox())!.width).toBeGreaterThan(beforeW + 20);
+
+    const tocResizer = win.getByRole("separator", { name: "Kéo để chỉnh độ rộng mục lục" });
+    const beforeTocW = (await toc.boundingBox())!.width;
+    await tocResizer.focus();
+    await win.keyboard.press("ArrowLeft");
+    await win.keyboard.press("ArrowLeft");
+    await expect.poll(async () => (await toc.boundingBox())!.width).toBeGreaterThan(beforeTocW + 20);
+
+    // Capture a dark-mode reading screenshot to verify scrollbars and panel aesthetics.
+    await win.emulateMedia({ colorScheme: "dark" });
+    await win.screenshot({ path: "test-results/library-markdown-dark.png" });
+    await win.emulateMedia({ colorScheme: "light" });
+
+    // Responsive sidebars: toggling on wide screen and auto-drawer on narrow viewport.
+    await win.getByRole("button", { name: "Hiện thông tin" }).click();
+    await expect(win.getByRole("complementary", { name: "Thông tin mục" })).toBeVisible();
+    await win.getByRole("button", { name: "Ẩn thông tin" }).click();
+    await expect(win.getByRole("complementary", { name: "Thông tin mục" })).toBeHidden();
+    await win.getByRole("button", { name: "Ẩn thanh thư viện" }).click();
+    await expect(win.getByRole("navigation", { name: "Kho tài liệu máy" })).toBeHidden();
+
+    await win.setViewportSize({ width: 760, height: 760 });
+    await win.getByRole("button", { name: "Mở thanh thư viện" }).click();
+    await expect(win.getByRole("navigation", { name: "Kho tài liệu máy" })).toBeVisible();
+    await win.getByRole("button", { name: "Đóng thanh thư viện" }).click();
+    await expect(win.getByRole("navigation", { name: "Kho tài liệu máy" })).toBeHidden();
+
+    await win.getByRole("button", { name: "Hiện thông tin" }).click();
+    await expect(win.getByRole("complementary", { name: "Thông tin mục" })).toBeVisible();
+    await win.getByRole("button", { name: "Đóng thông tin" }).click();
+    await expect(win.getByRole("complementary", { name: "Thông tin mục" })).toBeHidden();
+
+    expect(errors).toEqual([]);
+    void opened;
+  } finally {
+    await app.close();
+  }
+});
+
 // Answers like the study server, as far as decks go. `up` is false while it cannot be reached.
 function hubServer() {
   const decks = new Map<string, { key: string; version: number; at: string; title: string; archived: boolean; value: unknown }>();
@@ -413,5 +519,79 @@ test("Bộ bài · Soạn bằng mẫu khi không có máy chủ, duyệt, mở 
     await app.close().catch(() => undefined);
     hub.server.closeAllConnections();
     hub.server.close();
+  }
+});
+
+test("Kho tài liệu máy · Chuyển sang Học tập và Tiện ích, giữ bài đang mở, vẫn không có mạng", async ({}, info) => {
+  const root = info.outputPath("kho"), data = info.outputPath("data");
+  mkdirSync(root, { recursive: true });
+  mkdirSync(data, { recursive: true });
+  writeFileSync(path.join(root, "bài.md"), "# Bài\n");
+  let loads = 0;
+  const server = createServer((req, res) => {
+    if (req.url === "/hoc") loads++;
+    res.setHeader("content-type", req.url === "/api/study" ? "application/json" : "text/html");
+    res.end(req.url === "/api/study" ? '{"demo":true}' : "<h1>Lessons</h1>");
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  writeFileSync(path.join(data, "helper.json"), JSON.stringify({ address }));
+  const app = await launch(data);
+  // By address: the launcher is the only page opened from a file, packaged or not.
+  const shown = (part: string) =>
+    app.evaluate(({ BrowserWindow }, text) => BrowserWindow.getAllWindows().some((w: { isVisible(): boolean; webContents: { getURL(): string } }) => w.isVisible() && w.webContents.getURL().includes(text)), part);
+  try {
+    const { win } = await openShelf(app, root);
+    await expect(row(win, "bài.md")).toBeVisible();
+    await expect(win).toHaveTitle("Kho tài liệu máy · Study Hub");
+    await expect.poll(() => shown("file:")).toBe(false);
+    const go = (name: string) => win.getByRole("group", { name: "Chuyển cửa sổ" }).getByRole("button", { name }).click();
+    await win.screenshot({ path: "test-results/library-switch.png" });
+
+    const popup = app.waitForEvent("window");
+    await go("Học tập");
+    const study = await popup;
+    await expect(study.getByText("Lessons")).toBeVisible();
+    expect(await study.evaluate(() => "helper" in window || "library" in window || "require" in window)).toBe(false);
+    expect(await study.evaluate(() => fetch("study-local://item/x").then(() => true, () => false))).toBe(false);
+
+    // Leaving and coming back keeps the lesson that is open.
+    await study.evaluate(() => void (location.hash = "bai=x"));
+    await go("Học tập");
+    await expect.poll(() => shown("/hoc#bai=x")).toBe(true);
+    expect(loads).toBe(1);
+
+    await go("Tiện ích Windows");
+    await expect.poll(() => shown("file:")).toBe(true);
+
+    // The same from the keyboard. Keys sent by Playwright never reach a native menu.
+    const press = (part: string, keyCode: string) =>
+      app.evaluate(({ BrowserWindow }, [text, key]) => {
+        const target = BrowserWindow.getAllWindows().find((w: { webContents: { getURL(): string } }) => w.webContents.getURL().includes(text))!;
+        target.focus();
+        for (const type of ["rawKeyDown", "keyUp"]) target.webContents.sendInputEvent({ type, keyCode: key, modifiers: ["control"] });
+      }, [part, keyCode]);
+    await press("study-local", "1");
+    await expect.poll(() => shown("file:")).toBe(false);
+    await press("study-local", "3");
+    await expect.poll(() => shown("file:")).toBe(true);
+    expect(loads).toBe(1);
+
+    // The buttons gave the library nothing but two windows.
+    expect(await win.evaluate((url) => fetch(url).then(() => true, () => false), address + "/api/study")).toBe(false);
+    expect(await app.evaluate(({ session }, url) => session.fromPartition("study-library").fetch(url).then(() => true, () => false), address + "/api/study")).toBe(false);
+    expect(await win.evaluate(() => "helper" in window || "require" in window)).toBe(false);
+
+    // Without a server it says so and stays where it is.
+    await study.close();
+    server.closeAllConnections();
+    server.close();
+    await go("Học tập");
+    await expect(win.getByText(/Không kết nối được/)).toBeVisible();
+    await expect(row(win, "bài.md")).toBeVisible();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    await app.close();
   }
 });

@@ -101,7 +101,7 @@ export async function requireRoom(
         () => undefined,
       );
     throw new StudyError(
-      `${serviceNames[service]} đang khóa ghi. ${reason}. Mở mục Thiết bị để kiểm tra lại.`,
+      `${serviceNames[service]} đang khóa ghi. ${reason}. Mở Cài đặt, phần Thiết bị để kiểm tra lại.`,
       423,
     );
   }

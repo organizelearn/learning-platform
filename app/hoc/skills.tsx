@@ -11,6 +11,7 @@ import Text from "./markdown";
 import { langNames, Session, useVoice, type Deck } from "./practice";
 import { QuestionView, questionNames } from "./question";
 import { request } from "./request";
+import type { RouteState } from "./route-state";
 import Speed from "./speed";
 import { useSubmit } from "./use-submit";
 
@@ -31,20 +32,24 @@ function useCards() {
   }, []);
   return { deck, error };
 }
-const Waiting = ({ error, back }: { error: string; back: () => void }) => (
+const SKILLS = "Về các kỹ năng";
+const Waiting = ({ error, back, backName }: { error: string; back: () => void; backName: string }) => (
   <section className="sh-box sh-card">
     {error ? <p role="alert">{error}</p> : <p role="status">Đang mở…</p>}
-    <button className="sh-search" onClick={back}>Về các kỹ năng</button>
+    <button className="sh-search" onClick={back}>{backName}</button>
   </section>
 );
 
 type Run = { mode: PracticeMode; lang: Lang; ids?: string[] };
-function CardRun({ run, data, save, exit }: { run: Run; data: Dashboard; save: Save; exit: () => void }) {
+// `backName` says where leaving a run goes, because it can be started from several places.
+// `inFlow` means it is one step of a longer sitting, which has its own way to stop.
+type Leave = { exit: () => void; backName?: string; inFlow?: boolean };
+export function CardRun({ run, data, save, exit, backName = SKILLS, inFlow }: { run: Run; data: Dashboard; save: Save } & Leave) {
   const { deck, error } = useCards();
-  if (!deck) return <Waiting error={error} back={exit} />;
-  return <CardSession run={run} deck={deck} data={data} save={save} exit={exit} />;
+  if (!deck) return <Waiting error={error} back={exit} backName={backName} />;
+  return <CardSession run={run} deck={deck} data={data} save={save} exit={exit} backName={backName} inFlow={inFlow} />;
 }
-function CardSession({ run, deck, data, save, exit }: { run: Run; deck: Deck; data: Dashboard; save: Save; exit: () => void }) {
+function CardSession({ run, deck, data, save, exit, backName, inFlow }: { run: Run; deck: Deck; data: Dashboard; save: Save } & Leave) {
   const begin = (ids?: string[]): SessionState | undefined => {
     const tracks = new Map(cardItems(data).map((i) => [i.id, i.track]));
     const { due, fresh, later } = buildDeck(cardItems(data), data.events, data.today, data.timezone, data.rules);
@@ -64,27 +69,27 @@ function CardSession({ run, deck, data, save, exit }: { run: Run; deck: Deck; da
     return (
       <section className="sh-box sh-card">
         <p>Các thẻ đang mở chưa có dữ liệu cho dạng này.</p>
-        <button className="sh-primary" onClick={exit}>Về các kỹ năng</button>
+        <button className="sh-primary" onClick={exit}>{backName}</button>
       </section>
     );
   return (
-    <Session key={state.id} initial={state} copy={false} exact={false} deck={deck} data={data} save={save} exit={exit}
+    <Session key={state.id} initial={state} copy={false} exact={false} deck={deck} data={data} save={save} exit={exit} next={inFlow ? backName : undefined}
       again={(cards) => setState(begin(cards.map((c) => c.card.id)))} />
   );
 }
-function SpeedRun({ lang, data, refresh, again, back }: { lang: "en" | "zh"; data: Dashboard; refresh: () => void; again: (ids: string[]) => void; back: () => void }) {
+export function SpeedRun({ lang, data, refresh, again, back, backName = SKILLS }: { lang: "en" | "zh"; data: Dashboard; refresh: () => void; again: (ids: string[]) => void; back: () => void; backName?: string }) {
   const { deck, error } = useCards();
   const [tracks] = useState(() => new Map(cardItems(data).map((i) => [i.id, i.track])));
   const cards = deck?.cards.filter((c) => langOf(tracks.get(c.topicId)) === lang).map((c) => c.card);
   const [kept, setKept] = useState<typeof cards>();
   if (cards && !kept) setKept(cards);
-  if (!kept?.length) return <Waiting error={deck ? "Chưa có thẻ nào cho ngôn ngữ này." : error} back={back} />;
-  return <Speed cards={kept} lang={lang} data={data} refresh={refresh} again={again} back={back} />;
+  if (!kept?.length) return <Waiting error={deck ? "Chưa có thẻ nào cho ngôn ngữ này." : error} back={back} backName={backName} />;
+  return <Speed cards={kept} lang={lang} data={data} refresh={refresh} again={again} back={back} backName={backName} />;
 }
 
 type Asked = { lesson: Lesson; digest: string; question: Question };
 type Quiz = { kind?: QuestionKind; items: Summary[]; only?: string[] };
-function QuizRun({ quiz, data, save, open, exit }: { quiz: Quiz; data: Dashboard; save: Save; open: (i: Summary) => void; exit: () => void }) {
+export function QuizRun({ quiz, data, save, open, exit, backName = SKILLS, inFlow }: { quiz: Quiz; data: Dashboard; save: Save; open: (i: Summary) => void } & Leave) {
   const [asked, setAsked] = useState<Asked[]>();
   const [error, setError] = useState("");
   const first = useRef({ quiz, events: data.events });
@@ -110,15 +115,15 @@ function QuizRun({ quiz, data, save, open, exit }: { quiz: Quiz; data: Dashboard
     );
     return () => { current = false; };
   }, []);
-  if (!asked) return <Waiting error={error} back={exit} />;
+  if (!asked) return <Waiting error={error} back={exit} backName={backName} />;
   if (!asked.length)
     return (
       <section className="sh-box sh-card">
         <p>Các câu này không còn trong bài. Hãy chọn dạng khác.</p>
-        <button className="sh-primary" onClick={exit}>Về các kỹ năng</button>
+        <button className="sh-primary" onClick={exit}>{backName}</button>
       </section>
     );
-  return <Questions asked={asked} save={save} open={open} exit={exit} />;
+  return <Questions asked={asked} save={save} open={open} exit={exit} backName={backName} inFlow={inFlow} />;
 }
 // Words of the lesson that occur in its text.
 function Lookup({ lesson }: { lesson: Lesson }) {
@@ -136,7 +141,7 @@ function Lookup({ lesson }: { lesson: Lesson }) {
     </>
   );
 }
-function Questions({ asked, save, open, exit }: { asked: Asked[]; save: Save; open: (i: Summary) => void; exit: () => void }) {
+function Questions({ asked, save, open, exit, backName, inFlow }: { asked: Asked[]; save: Save; open: (i: Summary) => void } & Leave) {
   const [list, setList] = useState(asked);
   const [index, setIndex] = useState(0);
   const [value, setValue] = useState("");
@@ -181,7 +186,7 @@ function Questions({ asked, save, open, exit }: { asked: Asked[]; save: Save; op
         </ul>
         <div className="sh-start">
           {wrong.length > 0 && <button className="sh-primary" onClick={() => restart(wrong)}><RotateCcw size={16} /> Luyện lại {wrong.length} câu sai</button>}
-          <button className={wrong.length ? "sh-search" : "sh-primary"} onClick={exit}>Về các kỹ năng</button>
+          <button className={wrong.length ? "sh-search" : "sh-primary"} onClick={exit}>{backName}</button>
         </div>
       </section>
     );
@@ -193,7 +198,7 @@ function Questions({ asked, save, open, exit }: { asked: Asked[]; save: Save; op
     <section className="sh-box sh-card" key={question.id}>
       <div className="sh-kicker">
         {questionNames[kind]} · Câu {index + 1}/{list.length}
-        <button className="sh-link" onClick={exit}>Dừng</button>
+        {!inFlow && <button className="sh-link" onClick={exit}>Dừng</button>}
       </div>
       {lesson.reading && (kind !== "listening" || receipt) && (
         <details className="sh-gap" open={kind === "reading" || undefined}>
@@ -237,27 +242,37 @@ type Row = {
   action?: string;
   needs?: string;
   lesson?: Summary;
+  // The button leads to a switch and not to an exercise.
+  off?: boolean;
 };
+const canStart = (row: Row) => !!row.start && !row.off;
+function Rows({ rows, open }: { rows: Row[]; open: (i: Summary) => void }) {
+  return (
+    <ul className="sh-list sh-rows">
+      {rows.map(({ name, ready, start, action = "Bắt đầu", needs, lesson }) => (
+        <li key={name}>
+          <span>
+            <strong>{name}</strong>
+            <small>{ready ?? needs ?? (lesson ? `Học trước bài “${lesson.title}”` : "Chưa bài nào có dữ liệu cho dạng này")}</small>
+          </span>
+          {start ? (
+            <button className="sh-search" aria-label={`${action} ${name}`} onClick={start}>{action} <ArrowRight size={15} /></button>
+          ) : (
+            lesson && <button className="sh-link" aria-label={`Mở bài ${lesson.title} cho ${name}`} onClick={() => open(lesson)}>Mở bài</button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 function Group({ title, rows, open, children }: { title: string; rows: Row[]; open: (i: Summary) => void; children?: React.ReactNode }) {
+  const ready = rows.filter(canStart);
+  if (!ready.length && !children) return null;
   return (
     <section className="sh-box sh-gap" aria-label={title}>
       <h2>{title}</h2>
       {children}
-      <ul className="sh-list sh-rows">
-        {rows.map(({ name, ready, start, action = "Bắt đầu", needs, lesson }) => (
-          <li key={name}>
-            <span>
-              <strong>{name}</strong>
-              <small>{ready ?? needs ?? (lesson ? `Học trước bài “${lesson.title}”` : "Chưa bài nào có dữ liệu cho dạng này")}</small>
-            </span>
-            {start ? (
-              <button className="sh-search" aria-label={`${action} ${name}`} onClick={start}>{action} <ArrowRight size={15} /></button>
-            ) : (
-              lesson && <button className="sh-link" aria-label={`Mở bài ${lesson.title} cho ${name}`} onClick={() => open(lesson)}>Mở bài</button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {ready.length > 0 && <Rows rows={ready} open={open} />}
     </section>
   );
 }
@@ -268,7 +283,7 @@ export default function Skills({ data, save, refresh, open, go }: {
   refresh: () => void;
   // With `order`, straight to putting its sentences together.
   open: (item: Summary, order?: boolean) => void;
-  go: (view: "review" | "practice" | "game" | "device" | "library") => void;
+  go: (to: RouteState) => void;
 }) {
   const { items, events } = data;
   const done = completedTopics(items, events);
@@ -295,8 +310,8 @@ export default function Skills({ data, save, refresh, open, go }: {
 
   const mine = items.filter((i) => langOf(i.track) === lang);
   const learned = mine.filter((i) => done.has(i.id));
-  const words = data.words.filter((w) => langOf(w.item.track) === lang).length;
-  const cards = learned.reduce((n, i) => n + cardIdsOf(i).length, words);
+  const { due, fresh, later } = buildDeck(all, events, data.today, data.timezone, data.rules);
+  const cards = [...due, ...fresh, ...later].filter((d) => langOf(d.item.track) === lang).length;
   const toCards = nextFor(mine, done, (i) => cardIdsOf(i).length);
   const wrong = mistakes(data, lang);
   const byCard = (mode: PracticeMode): Row => ({
@@ -321,13 +336,27 @@ export default function Skills({ data, save, refresh, open, go }: {
     const item = lines.find((i) => i.id === events[0]?.topicId) ?? lines[0];
     return { name, ...(item ? { ready: `${lines.length} bài có câu`, start: () => open(item, order) } : { lesson: nextFor(mine, done, (i) => i.lines ?? 0) }) };
   };
-  const game = (row: Row): Row => (data.settings.games ? row : { name: row.name, needs: "Trò chơi đang tắt", start: () => go("device"), action: "Bật trong Cài đặt" });
+  const game = (row: Row): Row => (data.settings.games ? row : { name: row.name, needs: "Trò chơi đang tắt", off: true, start: () => go({ view: "settings", tab: "learning" }), action: "Bật trong Cài đặt" });
   const typed = lang !== "vi";
-  const { due } = buildDeck(all, events, data.today, data.timezone, data.rules);
   const dueHere = due.filter((d) => langOf(d.item.track) === lang).length;
   const { streak, best, done: today, goal, week } = motivation(data);
   const kinds = [...new Set(wrong.questions.map((q) => q.kind))];
   const weak = weakLessons(data, lang);
+  const words: Row[] = [
+    { name: "Lật thẻ", ...(cards ? { ready: `${cards} thẻ, ${dueHere} đến hạn`, start: () => go({ view: "practice", tab: "due" }) } : { lesson: toCards }) },
+    game({ name: "Ghép cặp", ...(cards > 1 ? { ready: `${data.game.xp} điểm chơi`, start: () => go({ view: "practice", tab: "more" }) } : { lesson: toCards }) }),
+    byCard("meaning"), byList("wordFamily"), byList("synonyms"), byList("collocations"),
+  ];
+  const typing: Row[] = [
+    { name: "Gõ theo mẫu rồi gõ nhớ", ...(cards || toCards ? { ready: cards ? `${cards} thẻ` : "Học theo chủ đề", start: () => go({ view: "practice", tab: "more" }) } : { lesson: toCards }) },
+    ...(lang === "zh" ? [byCard("pinyin")] : []),
+    ...(typed ? [game({ name: "Thử thách tốc độ", ...(cards ? { ready: data.game.best?.[lang] ? `Nhanh nhất ${data.game.best[lang].speed} ${lang === "zh" ? "chữ/phút" : "WPM"}` : "60 giây chép từ", start: () => start({ speed: lang }) } : { lesson: toCards }) })] : []),
+    { name: "Từ hay sai", ...(wrong.cards.length ? { ready: `${wrong.cards.length} thẻ sai ở lần gần nhất`, start: () => start({ cards: { mode: "recall", lang, ids: wrong.cards } }) } : { needs: "Chưa có từ nào sai" }) },
+  ];
+  const hearing = [heard(byCard("listen")), heard(withLines("Nghe chép câu", false)), heard(byQuestion("listening"))];
+  const reading = [byQuestion("reading"), byQuestion("fill"), withLines("Xếp câu", true), byQuestion("error"), byQuestion("grammar")];
+  const missing = [...words, ...typing, ...hearing, ...reading].filter((row) => !canStart(row));
+  const nothing = missing.length === words.length + typing.length + hearing.length + reading.length;
   return (
     <>
       <div className="sh-heading">
@@ -336,22 +365,11 @@ export default function Skills({ data, save, refresh, open, go }: {
           {langs.map((l) => <button key={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{l === "vi" ? "Kiến thức" : langNames[l]}</button>)}
         </div>
       </div>
-      <p>Dùng chính thẻ và câu của bài đã học, nên kết quả nằm chung với bài gốc.</p>
-      <Group title="Từ vựng" open={open} rows={[
-        { name: "Lật thẻ", ...(cards ? { ready: `${cards} thẻ, ${dueHere} đến hạn`, start: () => go("review") } : { lesson: toCards }) },
-        game({ name: "Ghép cặp", ...(cards > 1 ? { ready: `${data.game.xp} điểm chơi`, start: () => go("game") } : { lesson: toCards }) }),
-        byCard("meaning"), byList("wordFamily"), byList("synonyms"), byList("collocations"),
-      ]} />
-      <Group title="Gõ" open={open} rows={[
-        { name: "Gõ theo mẫu rồi gõ nhớ", ...(cards ? { ready: `${cards} thẻ`, start: () => go("practice") } : { lesson: toCards }) },
-        ...(lang === "zh" ? [byCard("pinyin")] : []),
-        ...(typed ? [game({ name: "Thử thách tốc độ", ...(cards ? { ready: data.game.best?.[lang] ? `Nhanh nhất ${data.game.best[lang].speed} ${lang === "zh" ? "chữ/phút" : "WPM"}` : "60 giây chép từ", start: () => start({ speed: lang }) } : { lesson: toCards }) })] : []),
-        { name: "Từ hay sai", ...(wrong.cards.length ? { ready: `${wrong.cards.length} thẻ sai ở lần gần nhất`, start: () => start({ cards: { mode: "recall", lang, ids: wrong.cards } }) } : { needs: "Chưa có từ nào sai" }) },
-      ]} />
-      <Group title="Nghe" open={open} rows={[heard(byCard("listen")), heard(withLines("Nghe chép câu", false)), heard(byQuestion("listening"))]} />
-      <Group title="Đọc và ngữ pháp" open={open} rows={[
-        byQuestion("reading"), byQuestion("fill"), withLines("Xếp câu", true), byQuestion("error"), byQuestion("grammar"),
-      ]} />
+      <p>Bạn có thể luyện gõ theo chủ đề trước khi đọc bài. Kết quả được lưu cùng bài gốc.</p>
+      <Group title="Từ vựng" open={open} rows={words} />
+      <Group title="Gõ" open={open} rows={typing} />
+      <Group title="Nghe" open={open} rows={hearing} />
+      <Group title="Đọc và ngữ pháp" open={open} rows={reading} />
       <Group title="Ôn tập và động lực" open={open} rows={[
         ...kinds.map((kind): Row => {
           const list = wrong.questions.filter((q) => q.kind === kind);
@@ -365,8 +383,8 @@ export default function Skills({ data, save, refresh, open, go }: {
           return item ? [{ name: "Câu chép hoặc xếp sai · " + item.title, ready: "Làm lại trong bài", start: () => open(item, true) }] : [];
         }),
         ...weak.map(({ item, wrong, total }): Row => ({ name: "Điểm yếu · " + item.title, ready: `Sai ${wrong}/${total} lượt trong 30 ngày`, start: () => open(item), action: "Xem lại" })),
-        ...(dueHere ? [{ name: "Thẻ đến hạn", ready: `${dueHere} thẻ`, start: () => go("review") }] : []),
-        ...(goal ? [] : [{ name: "Mục tiêu mỗi ngày", needs: "Chưa đặt", start: () => go("device"), action: "Đặt trong Cài đặt" }]),
+        ...(dueHere ? [{ name: "Thẻ đến hạn", ready: `${dueHere} thẻ`, start: () => go({ view: "practice", tab: "due" }) }] : []),
+        ...(goal ? [] : [{ name: "Mục tiêu mỗi ngày", needs: "Chưa đặt", start: () => go({ view: "settings", tab: "learning" }), action: "Đặt trong Cài đặt" }]),
       ]}>
         <dl className="sh-facts">
           <div><dt><Flame size={14} /> Chuỗi ngày</dt><dd>{streak} ngày</dd><small>Dài nhất {best}</small></div>
@@ -374,6 +392,12 @@ export default function Skills({ data, save, refresh, open, go }: {
           {goal && <div><dt>Thử thách tuần</dt><dd>{Math.min(week, 5)}/5 ngày</dd><small>{week >= 5 ? "Đã xong thử thách" : "Đạt mục tiêu 5 trong 7 ngày gần nhất"}</small></div>}
         </dl>
       </Group>
+      {missing.length > 0 && (
+        <details key={lang} className="sh-box sh-gap" open={nothing || undefined}>
+          <summary>Chưa sẵn sàng ({missing.length} dạng bài)</summary>
+          <Rows rows={missing} open={open} />
+        </details>
+      )}
     </>
   );
 }

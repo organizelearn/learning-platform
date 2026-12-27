@@ -11,7 +11,7 @@ const dist = join("desktop", "dist");
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 await build({
-  entryPoints: { main: join(ui, "main.tsx") },
+  entryPoints: { main: join(ui, "main.tsx"), quick: join(ui, "quick.tsx") },
   outdir: dist,
   bundle: true,
   format: "esm",
@@ -30,6 +30,12 @@ const css = join(ui, "app.css");
 const styled = await postcss([tailwind({ optimize: true })]).process(await readFile(css, "utf8"), { from: css, to: join(dist, "app.css") });
 await writeFile(join(dist, "app.css"), styled.css);
 await copyFile(join(ui, "index.html"), join(dist, "index.html"));
+await copyFile(join(ui, "quick.html"), join(dist, "quick.html"));
+await mkdir(join(dist, "study-data"), { recursive: true });
+await copyFile(
+  join("public", "study-data", "wordnet-topics.json"),
+  join(dist, "study-data", "wordnet-topics.json"),
+);
 for (const name of ["study-mark.svg", "study-hills.svg"]) await copyFile(join("public", name), join(dist, name));
 // PDF.js reads these while drawing: its worker, character maps for Chinese, fonts that files leave out.
 const pdf = join("node_modules", "pdfjs-dist");

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CalendarPlus } from "lucide-react";
+import { weeklyReport } from "@/lib/study/analytics/series";
 import {
   buildReport,
   percent,
@@ -9,7 +10,12 @@ import {
   type Ratio,
 } from "@/lib/study/report";
 import { shortDay, titles } from "@/lib/study/plan";
-import type { Dashboard, Summary } from "@/lib/study/types";
+import type { Dashboard, Receipt, Summary } from "@/lib/study/types";
+import { AnalyticsCharts } from "./charts";
+import { Heatmap16 } from "./heatmap";
+import { MistakeAnalysis } from "./mistake-analysis";
+import { CardRun } from "./skills";
+import { WeeklySummary } from "./weekly-summary";
 
 const periods = [
   [7, "7 ngày"],
@@ -51,12 +57,18 @@ export default function ReportView({
   data,
   open,
   commit,
+  save,
+  refresh,
 }: {
   data: Dashboard;
   open: (item: Summary) => void;
   // Puts topics into a draft of the path. Nothing changes before the owner confirms there.
   commit: (topics: string[]) => void;
+  save?: (r: Receipt) => void;
+  refresh?: () => void;
 }) {
+  const [mistakeIds, setMistakeIds] = useState<string[]>();
+  const thisWeek = useMemo(() => weeklyReport(data, 0), [data]);
   const goals = data.plan?.plan.goals ?? [];
   const exams = data.exams.filter((e) => !e.value.archived);
   const tracks = [...new Set(data.items.map((i) => i.track))];
@@ -127,6 +139,20 @@ export default function ReportView({
       )}
     </>
   );
+  if (mistakeIds && save) {
+    return (
+      <CardRun
+        run={{ mode: "recall", lang: "en", ids: mistakeIds }}
+        data={data}
+        save={save}
+        backName="Về Báo cáo"
+        exit={() => {
+          setMistakeIds(undefined);
+          refresh?.();
+        }}
+      />
+    );
+  }
   return (
     <>
       <div className="sh-fields sh-scope">
@@ -272,6 +298,17 @@ export default function ReportView({
         <button className="sh-primary" onClick={() => commit(picked)}>
           <CalendarPlus size={16} /> Đưa {picked.length} bài vào hôm nay
         </button>
+      )}
+      {data.events.length > 0 && (
+        <>
+          <WeeklySummary report={thisWeek} />
+          <Heatmap16 data={data} />
+          <AnalyticsCharts data={data} />
+          <MistakeAnalysis
+            data={data}
+            onPracticeCards={save ? (ids) => setMistakeIds(ids) : undefined}
+          />
+        </>
       )}
     </>
   );

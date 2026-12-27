@@ -18,7 +18,9 @@ import {
 } from "./logic";
 import { isDeckTopic } from "./deck";
 import { deckCatalog } from "./deck-store";
+import { isPackTopic, packCatalogFor } from "./packs";
 import { withWords } from "./personal-store";
+import { reviewAccess } from "./review";
 import { missingBefore } from "./search";
 import { completedTopics, type Receipt, type Submission } from "./types";
 import { isWordTopic } from "./words";
@@ -70,6 +72,11 @@ export async function catalogFor(actor: Actor): Promise<Catalog> {
 const gradable = async (actor: Actor, input: Submission) => {
   const { topicId } = input;
   if (isDeckTopic(topicId)) return deckCatalog(actor, input);
+  if (isPackTopic(topicId)) {
+    const pack = packCatalogFor(topicId, input.digest);
+    if (!pack) throw new StudyError("Không tìm thấy chủ đề trong gói có sẵn.", 404);
+    return pack;
+  }
   const catalog = await catalogFor(actor);
   return isWordTopic(topicId) ? withWords(actor, catalog) : catalog;
 };
@@ -119,14 +126,13 @@ export async function submit(
     const revision = catalog.entries.find(
       (x) => x.lesson.item.id === input.topicId,
     )?.lesson.item.revision;
-    const done =
-      isWordTopic(input.topicId) ||
-      events.some(
-      (r) =>
-        r.topicId === input.topicId &&
-        r.kind === "complete" &&
-        (cardKinds.has(input.kind) || r.revision === revision),
-    );
+    const done = isWordTopic(input.topicId) ||
+      (cardKinds.has(input.kind) && input.cardId
+        ? reviewAccess(events)(input.topicId, input.cardId)
+        : events.some((r) =>
+            r.topicId === input.topicId && r.kind === "complete" &&
+            (cardKinds.has(input.kind) || r.revision === revision),
+          ));
     if (input.replaces)
       checkCorrection(
         input,
@@ -165,21 +171,31 @@ export async function submit(
   }
   const revision = catalog.entries.find((x) => x.lesson.item.id === topicId)
     ?.lesson.item.revision;
-  const completed =
-    isWordTopic(topicId) ||
-    revision &&
-    (await db.studyEvent.findFirst({
+  // Reading opens the lesson. Topic practice opens only the named card.
+  const practisedCard = cardKinds.has(kind) && input.cardId ? {
+    kind: "practice",
+    AND: [
+      { receipt: { path: ["practice", "mode"], equals: "topic" } },
+      { receipt: { path: ["cardId"], equals: input.cardId } },
+    ],
+  } : undefined;
+  const canSubmit = isWordTopic(topicId) || input.practice?.mode === "topic" ||
+    await db.studyEvent.findFirst({
       where: {
         ownerId,
         topicId,
-        kind: "complete",
-        // Cards stay reviewable after the reading changes. Quiz and typing do not.
-        ...(cardKinds.has(kind)
-          ? {}
-          : { receipt: { path: ["revision"], equals: revision } }),
+        OR: [
+          {
+            kind: "complete",
+            ...(cardKinds.has(kind)
+              ? {}
+              : { receipt: { path: ["revision"], equals: revision } }),
+          },
+          ...(practisedCard ? [practisedCard] : []),
+        ],
       },
       select: { id: true },
-    }));
+    });
   if (input.replaces) {
     const [target, replaced] = await Promise.all([
       db.studyEvent.findUnique({
@@ -219,10 +235,9 @@ export async function submit(
       ),
     );
   }
-  const receipt = grade(catalog, input, !!completed);
-  // Own words and decks can be practised before any lesson is published. A deck has its own versions,
-  // so its rows always point to this empty edition, whatever was published when it was open.
-  const edition = isDeckTopic(topicId) ? EMPTY.digest : digest;
+  const receipt = grade(catalog, input, !!canSubmit);
+  // Own words, decks and built-in packs can be practised before any lesson is published.
+  const edition = isDeckTopic(topicId) || isPackTopic(topicId) ? EMPTY.digest : digest;
   if (edition === EMPTY.digest)
     await db.studyEdition.createMany({
       data: [{ digest: edition, catalog: { ...EMPTY } }],

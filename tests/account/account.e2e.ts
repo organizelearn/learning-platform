@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { _electron, test, expect, type Page } from "@playwright/test";
 import path from "node:path";
 import { MANY } from "./lessons";
+import { nav, openSettings, practise } from "../fixtures";
 import { OTHER, OWNER, PASSWORD } from "./people";
 
 const CODE = "ma-mo-may-nay";
@@ -57,7 +58,7 @@ test("TC-02 · Thu hồi phiên từ máy khác, đăng xuất rồi Back không
   const other = await (await browser.newContext({ baseURL })).newPage();
   await signIn(other);
   await ready(other);
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await expect(page.getByText("Máy này", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Thu hồi" }).first().click();
   await expect.poll(async () => (await other.request.get("/api/study")).status()).toBe(401);
@@ -79,7 +80,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
 }) => {
   await signIn(page);
   await ready(page);
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill(CODE);
   await page.getByLabel("Nhập lại mã mở").fill(CODE);
   await page.getByLabel("Mật khẩu đăng nhập").fill("sai-mat-khau-nay");
@@ -119,7 +120,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
     await page.getByRole("button", { name: "Mở khóa" }).click();
   };
   await unlock();
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Phần muốn tải").selectOption("plan");
   await page.getByRole("button", { name: "Tải về máy" }).click();
   await expect(page.getByText("Đã sẵn sàng dùng khi mất mạng, 1 bài.")).toBeVisible();
@@ -131,7 +132,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
   await expect(page.getByRole("alert").filter({ hasText: "Mã mở không đúng" })).toBeVisible();
   await unlock();
   await expect(page.getByText(/Đang mất mạng/)).toBeVisible();
-  await page.getByRole("button", { name: "Vào bài học" }).click();
+  await page.getByRole("button", { name: /^Chỉ mở bài/ }).click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await page.locator(".sh-option").first().click();
   await page.getByRole("button", { name: "Nộp đáp án" }).click();
@@ -190,7 +191,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
 
   // Revoked elsewhere while an answer waits: locked, not sent, still there after signing in.
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Kho bài học" }).first().click();
+  await nav(page, "Bài học");
   await page.locator(".sh-row").filter({ hasText: "Đã học" }).first().click();
   await page.locator(".sh-option").first().click();
   await page.getByRole("button", { name: "Nộp đáp án" }).click();
@@ -198,7 +199,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
   const second = await (await browser.newContext({ baseURL })).newPage();
   await signIn(second);
   await ready(second);
-  await second.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(second, "Thiết bị & Dữ liệu");
   await second.getByRole("button", { name: "Thu hồi" }).first().click();
   await expect(second.getByRole("button", { name: "Thu hồi" })).toHaveCount(0);
   await context.setOffline(false);
@@ -215,7 +216,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
   });
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Gói học đang khóa" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Thiết bị, 1 lượt chưa gửi" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cài đặt, 1 lượt chưa gửi" })).toBeVisible();
   await unlock();
   await expect.poll(async () => (await read(page)).events.length).toBe(3);
   await api.close();
@@ -232,7 +233,7 @@ test("TC-04, TC-23 · Khóa ghi trên máy chủ thật: từ chối, giữ dữ
     rows: [{ key: randomUUID(), value: { lang: "en", term, meaning: "nghĩa của " + term } }],
   });
   expect((await post("?my", word("bank"))).status()).toBe(200);
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await expect(page.getByText(/trên 512 MB/)).toBeVisible();
   await page.getByRole("button", { name: "Khóa ghi" }).first().click();
   await expect(page.getByText(/Đang khóa ghi/)).toBeVisible();
@@ -258,13 +259,15 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   const pick = (word: string) =>
     bank.getByRole("button", { name: word, exact: true, disabled: false }).first().click();
   const learn = async (query: string) => {
-    await button("Kho bài học").click();
+    await nav(page, "Bài học");
     await page.getByRole("searchbox").fill(query);
     await page.locator(".sh-list .sh-row").first().click();
     await button("Xác nhận đã học").click();
     await button("Xếp câu").click();
     await expect(bank).toBeVisible();
+    await button("Mở rộng").click();
     await expect(page.locator(".sh-reading")).toHaveCount(0);
+    await expect(bank).toBeVisible();
   };
   await learn("family life");
   await expect(button("Kiểm tra câu")).toBeDisabled();
@@ -277,11 +280,11 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   await expect(page.getByText("Đúng thứ tự")).toBeVisible();
   await page.reload();
   await ready(page);
-  await page.getByRole("button", { name: /^Xếp câu/ }).click();
+  // The address keeps the place, so a reload comes back to the same exercise.
   await expect(page.getByText("Academic · Câu 1")).toBeVisible();
   await page.screenshot({ path: "test-results/order.png" });
   await page.setViewportSize({ width: 360, height: 790 });
-  await button("Thiết bị").click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill(CODE);
   await page.getByLabel("Nhập lại mã mở").fill(CODE);
   await page.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
@@ -310,7 +313,7 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   expect(rows).toHaveLength(3);
   expect(rows.map((e: { accuracy: number }) => e.accuracy)).toEqual([100, 0, 100]);
   expect(rows[2].passage.hinted).toBe(true);
-  await button("Tiến độ").click();
+  await nav(page, "Tiến độ");
   await button("Lịch sử").click();
   await expect(page.locator("summary").first()).toContainText("Xếp câu");
 });
@@ -320,7 +323,7 @@ test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng
   await ready(page);
   const mine = async () => (await read(page)).events.filter((e: { topicId: string }) => e.topicId === MANY.id);
   const lesson = async () => {
-    await page.getByRole("button", { name: "Kho bài học" }).first().click();
+    await nav(page, "Bài học");
     await page.getByRole("searchbox").fill("nhieu the");
     await page.locator(".sh-list .sh-row").filter({ hasText: MANY.title }).click();
   };
@@ -358,7 +361,7 @@ test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng
 
   // The pack holds every card and question, and the answer names the one that was open.
   await page.reload();
-  await page.getByRole("button", { name: /^Thiết bị/ }).click();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill(CODE);
   await page.getByLabel("Nhập lại mã mở").fill(CODE);
   await page.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
@@ -372,7 +375,7 @@ test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng
   await page.getByRole("button", { name: "Đáp án b" }).click();
   await page.getByRole("button", { name: "Nộp đáp án" }).click();
   await expect(page.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
-  await page.getByRole("button", { name: "Ôn thẻ" }).first().click();
+  await practise(page, "Ôn đến hạn");
   await page.getByRole("button", { name: /^Ôn \d+ thẻ mới/ }).click();
   // Cards from the other tests may stand between these two.
   const terms = new Set<string>();
@@ -415,12 +418,16 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await page.goto("/");
   await expect(page).toHaveURL(/\/hoc$/);
   await ready(page);
-  await link("Thư viện").click();
+  await expect(link("Tài liệu máy chủ")).toHaveCount(0);
+  await page.goto("/tai-lieu");
   await navigate("Bộ sưu tập");
   await add("Kỹ năng");
   await expect(btn("Kỹ năng · 0")).toBeVisible();
   await navigate("Ghi chú");
   await add("Bài đọc mới\nHọc cách ghi chú");
+  // Now there is something on the server, so the lessons link to it.
+  await page.goto("/hoc");
+  await expect(link("Tài liệu máy chủ")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Bài đọc mới/ }).click();
@@ -722,7 +729,7 @@ test("Windows và điện thoại · Tệp trên máy thành bộ bài, học kh
     await signIn(phone);
     await ready(phone);
     const lesson = async () => {
-      await phone.getByRole("button", { name: /Kho bài/ }).first().click();
+      await nav(phone, "Bài học");
       await phone.getByRole("searchbox").fill("bo tu windows");
       await phone.locator(".sh-list .sh-row").filter({ hasText: "Bộ từ Windows" }).click();
     };
@@ -730,7 +737,7 @@ test("Windows và điện thoại · Tệp trên máy thành bộ bài, học kh
     const [item] = await deck();
     expect(item).toMatchObject({ deckVersion: 1, questionCount: 3, fills: 1 });
     const mine = async () => (await read(phone)).events.filter((e: { topicId: string }) => e.topicId === item.id);
-    await phone.getByRole("button", { name: /^Thiết bị/ }).first().click();
+    await openSettings(phone, "Thiết bị & Dữ liệu");
     await phone.getByLabel("Mã mở mới").fill(CODE);
     await phone.getByLabel("Nhập lại mã mở").fill(CODE);
     await phone.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
@@ -811,6 +818,7 @@ test("Windows · Lượt học khi mất mạng còn nguyên sau khi đóng hẳ
 
   let { app, launcher, network, enter } = await open();
   try {
+    await launcher.locator("#win-settings").evaluate((el) => void ((el as HTMLDetailsElement).open = true));
     await launcher.getByLabel("Địa chỉ Study Hub").fill(baseURL!);
     await launcher.getByLabel("Địa chỉ Study Hub").blur();
     await expect(launcher.getByRole("status")).toContainText("Bạn cần đăng nhập");
@@ -819,7 +827,7 @@ test("Windows · Lượt học khi mất mạng còn nguyên sau khi đóng hẳ
     await win.getByLabel(/mật khẩu/i).fill(PASSWORD);
     await win.locator("button[type=submit]").click();
     await ready(win);
-    await win.getByRole("button", { name: /^Thiết bị/ }).click();
+    await openSettings(win, "Thiết bị & Dữ liệu");
     await win.getByLabel("Mã mở mới").fill(CODE);
     await win.getByLabel("Nhập lại mã mở").fill(CODE);
     await win.getByLabel("Mật khẩu đăng nhập").fill(PASSWORD);
@@ -827,7 +835,7 @@ test("Windows · Lượt học khi mất mạng còn nguyên sau khi đóng hẳ
     await win.getByLabel("Phần muốn tải").selectOption("HSK 1");
     await win.getByRole("button", { name: "Tải về máy" }).click();
     await expect(win.getByText(/Đã sẵn sàng dùng khi mất mạng/)).toBeVisible();
-    await win.getByRole("button", { name: "Kho bài học" }).first().click();
+    await nav(win, "Bài học");
     await win.getByRole("searchbox").fill("HSK 1");
     await win.locator(".sh-list .sh-row").filter({ hasNotText: "Đã học" }).first().click();
     await network(true);
@@ -899,7 +907,7 @@ test("PWA · Đủ điều kiện cài, đăng xuất ở thư viện rồi Back
   expect(left).toEqual({ databases: [], caches: [], workers: 0 });
 });
 
-test("Windows · Chuyển thư viện cũ về thư mục, hủy thì không mất gì, dọn xong trang chủ mở Kho bài học", async ({ page, baseURL }, info) => {
+test("Windows · Chuyển thư viện cũ về thư mục, hủy thì không mất gì, dọn xong trang chủ mở phần học", async ({ page, baseURL }, info) => {
   test.skip(!process.env.STUDY_PACKAGED, "Chạy với đường dẫn tới bản desktop đã đóng gói.");
   test.setTimeout(120_000);
   await signIn(page);

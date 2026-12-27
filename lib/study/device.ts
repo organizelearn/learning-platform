@@ -272,11 +272,17 @@ export function provisional(
   };
 }
 
-function overlay(dashboard: Dashboard): Dashboard {
+async function overlay(dashboard: Dashboard): Promise<Dashboard> {
   const have = new Set(dashboard.events.map((e) => e.id));
-  const waiting = state.ops
-    .filter((op) => op.state !== "blocked" && !have.has(op.id))
-    .map((op) => provisional(op.body, dashboard));
+  const pending = state.ops.filter((op) => op.state !== "blocked" && !have.has(op.id));
+  // Replaying an offline topic session needs the grade of each recall to rebuild its queue.
+  const topics = new Set(pending
+    .filter(({ body }) => body.practice?.mode === "topic")
+    .map(({ body }) => body.topicId));
+  const lessons = new Map(await Promise.all([...topics].map(async (id) =>
+    [id, await readKept<Lesson>("lesson:" + id)] as const,
+  )));
+  const waiting = pending.map(({ body }) => provisional(body, dashboard, lessons.get(body.topicId)));
   return {
     ...dashboard,
     events: [...waiting, ...dashboard.events].sort((a, b) =>
@@ -325,7 +331,7 @@ export async function fromPack(path: string): Promise<unknown> {
     return { lesson, digest: dashboard.digest };
   }
   if (params.has("review")) {
-    const now = overlay(dashboard);
+    const now = await overlay(dashboard);
     const deck = buildDeck(
       cardItems(now),
       now.events,
@@ -430,7 +436,7 @@ export async function submitThroughQueue(body: Submission): Promise<Receipt> {
   const op = state.ops.find((o) => o.id === body.id);
   if (op?.state === "blocked")
     throw Object.assign(
-      Error(op.error + " Lượt được giữ trong mục Thiết bị."),
+      Error(op.error + " Lượt được giữ trong Cài đặt, phần Thiết bị."),
       { status: 409 },
     );
   const own = kept.dashboard.words.find((w) => w.item.id === body.topicId);

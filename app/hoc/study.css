@@ -113,6 +113,18 @@
   font-size: 13px;
   padding: 8px 12px;
 }
+.sh-badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .sh-demo,
 .sh-kicker,
 .sh-date {
@@ -682,6 +694,32 @@
   align-items: end;
   gap: 0 14px;
 }
+.sh-topic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  max-height: min(42vh, 360px);
+  overflow-y: auto;
+  padding: 5px;
+  margin: 16px -5px 0;
+}
+.sh .sh-topic-grid button {
+  justify-content: space-between;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 15px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.sh-topic-grid button[aria-pressed="true"],
+.sh-topic-grid button:enabled:hover {
+  border-color: var(--primary);
+}
+.sh-topic-grid small {
+  display: block;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+}
 .sh-week {
   grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
 }
@@ -805,14 +843,12 @@
   .sh-bar nav button {
     padding: 9px;
   }
-  .sh .sh-install span {
+  .sh .sh-install span,
+  .sh .sh-device span {
     display: none;
   }
 }
 @media (max-width: 900px) {
-  .sh .sh-install span {
-    display: none;
-  }
   .sh-hero:before {
     background-size: auto 87%;
     background-position: right bottom;
@@ -891,9 +927,22 @@
   }
   .sh-bar nav button {
     font-size: 12px;
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    position: relative;
     flex-direction: column;
     gap: 3px;
     padding: 7px 4px;
+  }
+  .sh-bar nav .sh-badge {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 6px);
+    min-width: 17px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 17px;
   }
   .sh-bar nav button svg {
     display: block;
@@ -1053,10 +1102,10 @@
   justify-content: center;
   border-radius: 9px;
   position: relative;
-  display: grid;
-  place-items: center;
+  padding: 0 10px;
   min-width: 40px;
   min-height: 40px;
+  font-size: 13px;
 }
 .sh-device b {
   position: absolute;
@@ -1269,11 +1318,6 @@
 }
 .sh-heading .sh-finished {
   white-space: nowrap;
-}
-.sh-drills {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  column-gap: 16px;
 }
 .sh-order {
   max-width: 710px;

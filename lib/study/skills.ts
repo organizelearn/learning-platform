@@ -1,6 +1,6 @@
 import { recentActivity } from "./activity";
 import { weakCards } from "./practice";
-import { addDays, dayFormatter } from "./review";
+import { addDays, dayFormatter, reviewAccess } from "./review";
 import {
   cardIdsOf,
   completedTopics,
@@ -26,7 +26,12 @@ export function mistakes(data: Pick<Dashboard, "items" | "events" | "words">, la
   const { items, events } = data;
   const done = completedTopics(items, events);
   const lessons = new Map(items.filter((i) => done.has(i.id) && langOf(i.track) === lang).map((i) => [i.id, i]));
-  const cards = new Set([...lessons.values(), ...data.words.map((w) => w.item).filter((i) => langOf(i.track) === lang)].flatMap(cardIdsOf));
+  const canReview = reviewAccess(events);
+  const cards = new Set(items
+    .filter((item) => langOf(item.track) === lang)
+    .flatMap((item) => cardIdsOf(item).filter((id) => canReview(item.id, id))));
+  for (const { item, card } of data.words)
+    if (langOf(item.track) === lang) cards.add(card.id);
   const seen = new Set<string>();
   const questions: Mistakes["questions"] = [];
   const lines = new Set<string>();
