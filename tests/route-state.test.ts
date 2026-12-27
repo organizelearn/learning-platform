@@ -6,7 +6,7 @@ test("Địa chỉ · Mọi màn hình ghi ra rồi đọc lại như cũ", () =
   const states: RouteState[] = [
     { view: "today" },
     { view: "plan" },
-    ...(["due", "skills", "more"] as const).map((tab) => ({ view: "practice" as const, tab })),
+    ...(["due", "typing", "skills", "more"] as const).map((tab) => ({ view: "practice" as const, tab })),
     ...(["lessons", "decks", "words", "notes", "drafts"] as const).map((tab) => ({ view: "library" as const, tab })),
     { view: "library", tab: "lessons", track: "TOEIC" },
     { view: "library", tab: "lessons", track: "Kiến thức" },
@@ -15,6 +15,7 @@ test("Địa chỉ · Mọi màn hình ghi ra rồi đọc lại như cũ", () =
     ...(["learning", "device"] as const).map((tab) => ({ view: "settings" as const, tab })),
     { view: "lesson", topicId: "topic-zh-hsk-01-02" },
     { view: "lesson", topicId: "topic-queue", mode: "order" },
+    { view: "lesson", topicId: "topic-queue", mode: "practice" },
     { view: "lesson", topicId: "a/b?c=d&e%#" },
   ];
   for (const state of states) assert.deepEqual(parseHash(toHash(state)), state, toHash(state));
@@ -26,6 +27,9 @@ test("Địa chỉ · Dạng ngắn mở tab đầu tiên", () => {
   assert.deepEqual(parseHash("#today"), { view: "today" });
   assert.deepEqual(parseHash("#practice"), { view: "practice", tab: "due" });
   assert.deepEqual(parseHash("#practice/due"), { view: "practice", tab: "due" });
+  assert.deepEqual(parseHash("#practice/typing"), { view: "practice", tab: "typing" });
+  assert.deepEqual(parseHash("#lesson/topic-queue?mode=practice"), { view: "lesson", topicId: "topic-queue", mode: "practice" });
+  assert.deepEqual(parseHash("#lesson/topic-queue?mode=khong-co"), { view: "lesson", topicId: "topic-queue" });
   assert.deepEqual(parseHash("#library"), { view: "library", tab: "lessons" });
   assert.deepEqual(parseHash("#report"), { view: "report", tab: "overview" });
   assert.deepEqual(parseHash("#settings"), { view: "settings", tab: "learning" });

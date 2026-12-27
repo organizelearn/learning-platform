@@ -12,10 +12,11 @@ import {
 const GAP = 3;
 const MAX_RETRIES = 3;
 
-export const typedModes = ["recall", "cloze", "listen", "pinyin"] as const satisfies PracticeMode[];
+export const typedModes = ["copy", "recall", "cloze", "listen", "pinyin"] as const satisfies PracticeMode[];
 export const isTyped = (mode: PracticeMode) => mode === "topic" || (typedModes as readonly string[]).includes(mode);
 export const modeNames: Record<PracticeMode, string> = {
   topic: "Học theo chủ đề",
+  copy: "Chép từ",
   recall: "Nhớ từ nghĩa",
   cloze: "Điền vào câu",
   listen: "Nghe rồi gõ",
@@ -150,9 +151,9 @@ export function startSession(
     ...(cards ? { cards } : {}),
     startedAt,
     queue: [
-      ...(copy ? all.map(slot("copy")) : []),
+      ...(copy || mode === "copy" ? all.map(slot("copy")) : []),
       // Keep the same gap between seeing each model and recalling it.
-      ...(mode === "topic" ? all : shuffle(all, id)).map(slot("test")),
+      ...(mode === "copy" ? [] : mode === "topic" ? all : shuffle(all, id)).map(slot("test")),
     ],
     answered: [],
   };
@@ -222,7 +223,9 @@ export type SessionReport = {
   hard: string[];
 };
 export function report(state: SessionState, chinese: boolean): SessionReport {
-  const tests = state.answered.filter((e) => e.practice!.phase === "test");
+  // A session that only copies has no test, so its copies are what there is to count.
+  const counted = state.mode === "copy" ? "copy" : "test";
+  const tests = state.answered.filter((e) => e.practice!.phase === counted);
   const first = new Map<string, Receipt>();
   for (const e of tests) {
     const card = keyIn(state, e);

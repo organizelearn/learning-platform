@@ -171,15 +171,12 @@ export async function submit(
   }
   const revision = catalog.entries.find((x) => x.lesson.item.id === topicId)
     ?.lesson.item.revision;
-  // Reading opens the lesson. Topic practice opens only the named card.
+  // Reading opens the lesson. Practice needs only a named card, and opens only that one.
   const practisedCard = cardKinds.has(kind) && input.cardId ? {
     kind: "practice",
-    AND: [
-      { receipt: { path: ["practice", "mode"], equals: "topic" } },
-      { receipt: { path: ["cardId"], equals: input.cardId } },
-    ],
+    receipt: { path: ["cardId"], equals: input.cardId },
   } : undefined;
-  const canSubmit = isWordTopic(topicId) || input.practice?.mode === "topic" ||
+  const canSubmit = isWordTopic(topicId) || (kind === "practice" && !!input.cardId) ||
     await db.studyEvent.findFirst({
       where: {
         ownerId,

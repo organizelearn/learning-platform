@@ -118,6 +118,21 @@ test("Chủ đề một từ chỉ hoàn tất khi tự gõ đúng, kể cả sa
   assert.ok(isDone(sessions(state.answered.toReversed())[0]));
   assert.equal(report(state, false).firstTry, 0);
 });
+test("Chép từ chỉ có pha chép, có số liệu tổng kết và không nói gì về trí nhớ", () => {
+  const topics = ["topic-a", "topic-a"], cards = ["vocab-a", "vocab-b"];
+  // Copying is the whole session, whatever the switch says.
+  assert.deepEqual(startSession("s", "copy", topics, false, "", cards).queue.map((q) => [q.cardId, q.phase]), [["vocab-a", "copy"], ["vocab-b", "copy"]]);
+  let s = startSession("s", "copy", topics, true, "", cards);
+  for (const [i, correct] of [false, true].entries())
+    s = advance(s, { ...answer(s, "topic-a", "copy", correct, { mode: "copy", ...(i ? {} : { start: { topics, cards, copy: true } }) }), cardId: cards[i] });
+  assert.ok(isDone(s));
+  const r = report(s, false);
+  assert.deepEqual([r.tested, r.firstTry, r.hard], [2, 1, ["vocab-a"]]);
+  assert.ok(r.speed);
+  const events = s.answered.toReversed();
+  assert.ok(isDone(sessions(events)[0]));
+  assert.equal(weakCards(events).size, 0);
+});
 test("Hai máy nộp cùng một bước thì giữ cả hai lượt, vị trí chỉ tiến một lần", () => {
   let s = startSession("s", "recall", ["topic-a", "topic-b"], false, "");
   const first = s.queue[0].topicId;
@@ -174,6 +189,19 @@ test("Máy chủ tự chấm lượt gõ và từ chối dữ liệu lạ", () =
   const r = grade(catalog, input, true);
   assert.deepEqual([r.correct, r.answer, r.cardId], [false, "desk", "vocab-x"]);
   assert.throws(() => grade(catalog, input, false), /đã đọc/);
+  // Naming the card is enough to practise it before the lesson is read, and for nothing else.
+  const modes = ["topic", "copy", "recall", "listen", "cloze", "meaning"] as const;
+  for (const mode of modes) {
+    const phase = mode === "copy" ? "copy" : "test";
+    const named: Submission = { ...input, cardId: "vocab-x", practice: detail({ session: randomUUID(), mode, phase }) };
+    assert.ok(submission.safeParse(named).success, mode);
+    assert.equal(grade(catalog, named, false).cardId, "vocab-x", mode);
+    assert.throws(() => grade(catalog, { ...named, cardId: undefined }, false), /đã đọc/, mode);
+  }
+  assert.throws(() => grade(catalog, { ...input, cardId: "vocab-x", kind: "recall", response: "remember", practice: undefined }, false), /đã đọc/);
+  const copy = (extra: Partial<PracticeDetail>) =>
+    submission.safeParse({ ...input, cardId: "vocab-x", practice: detail({ session: randomUUID(), mode: "copy", phase: "copy", ...extra }) }).success;
+  assert.deepEqual([copy({}), copy({ phase: "test" }), copy({ hinted: true })], [true, false, false]);
   assert.throws(
     () => grade(catalog, { ...input, practice: detail({ mode: "pinyin" }) }, true),
     /Pinyin/,

@@ -43,11 +43,15 @@ import {
   type PracticeDetail,
   type PracticeMode,
   type Receipt,
+  type Summary,
 } from "@/lib/study/types";
+import { topicProgress, wordStates } from "@/lib/study/topics";
 import { hasVietnamese } from "@/lib/study/vocab/smart-parse";
+import { isWordTopic } from "@/lib/study/words";
 import { request } from "./request";
 import { sfx } from "./sfx";
-import TopicPicker from "./topic-picker";
+import TopicDetail from "./topic-detail";
+import TopicPicker, { PackHint } from "./topic-picker";
 import { useLocalPrefs } from "./typing-prefs";
 import { TypingSlots } from "./typing-slots";
 import { useSubmit } from "./use-submit";
@@ -75,6 +79,19 @@ async function loadTopics(ids: string[]): Promise<Deck> {
     }
   }
   return { digest, cards };
+}
+// The review deck has the owner's words, but not a card that this session has yet to reach.
+async function loadSession({ mode, topics, cards }: SessionState): Promise<Deck> {
+  if (mode === "topic") return loadTopics(topics);
+  const deck = await request<Deck>("?review=1");
+  const have = new Set(deck.cards.map((c) => (cards ? c.card.id : c.topicId)));
+  const missing = topics.filter((id, i) => !isWordTopic(id) && !have.has(cards?.[i] ?? id));
+  // Without them the session still opens, and says so when it gets to such a card.
+  const more = missing.length ? await loadTopics(missing).catch(() => undefined) : undefined;
+  if (!more) return deck;
+  if (more.digest !== deck.digest) throw Error("Kho bài đã đổi. Hãy mở lại phiên.");
+  const known = new Set(deck.cards.map((c) => c.card.id));
+  return { ...deck, cards: [...deck.cards, ...more.cards.filter((c) => !known.has(c.card.id))] };
 }
 
 // A voice for the language, respecting user's local voiceURI & speechRate preferences.
@@ -166,6 +183,7 @@ export function Session({
   exit,
   again,
   next,
+  textOnly,
 }: {
   initial: SessionState;
   exact: boolean;
@@ -177,6 +195,8 @@ export function Session({
   again: (cards: ReviewCard[]) => void;
   // Names what follows when this is one step of a longer sitting, which has its own way to stop.
   next?: string;
+  // Leaves the pictures out, so only the words can help.
+  textOnly?: boolean;
 }) {
   const prefs = useLocalPrefs();
   const [state, setState] = useState(initial);
@@ -200,6 +220,7 @@ export function Session({
   const trackOf = (id: string) => items.find((i) => i.id === id)?.track;
   const chinese = isChinese(trackOf(state.topics[0]));
   const topicMode = mode === "topic";
+  const copyMode = mode === "copy";
   const lang: Lang = langOf(trackOf(state.topics[0]));
   const speak = useVoice(lang);
   const title = titles(items);
@@ -212,7 +233,7 @@ export function Session({
   const total = state.topics.length;
   const passed = new Set(
     state.answered
-      .filter((e) => e.practice!.phase === "test" && e.correct)
+      .filter((e) => (copyMode ? e.practice!.phase === "copy" : e.practice!.phase === "test" && e.correct))
       .map(slotKey),
   ).size;
 
@@ -296,6 +317,7 @@ export function Session({
       <section className="sh-box sh-card">
         <h2>Tổng kết phiên {isTyped(mode) ? "gõ" : "luyện"}</h2>
         {topicMode && <p>Đã tự gõ đúng {passed}/{total} từ. Bạn có thể ôn lại tất cả trong mục Ôn thẻ.</p>}
+        {copyMode && <p>Đã chép {passed}/{total} từ. Chép để quen mặt chữ, chưa tính là đã nhớ.</p>}
         <dl className="sh-facts">
           <div>
             <dt>Đúng ngay lần đầu</dt>
@@ -303,10 +325,10 @@ export function Session({
               {r.firstTry}/{r.tested}
             </dd>
           </div>
-          <div>
+          {!copyMode && <div>
             <dt>{topicMode ? "Từ cần thử lại" : "Lượt dùng gợi ý"}</dt>
             <dd>{topicMode ? r.hard.length : r.hinted}</dd>
-          </div>
+          </div>}
           <div>
             <dt>Thời gian gõ</dt>
             <dd>
@@ -325,7 +347,7 @@ export function Session({
         </dl>
         {r.hard.length > 0 && (
           <>
-            <h3>{topicMode ? "Đã nhớ sau khi thử lại" : "Cần luyện thêm"}</h3>
+            <h3>{topicMode ? "Đã nhớ sau khi thử lại" : copyMode ? "Chép chưa khớp" : "Cần luyện thêm"}</h3>
             <ul className="sh-changes">
               {r.hard.map((id) => (
                 <li key={id}>
@@ -337,7 +359,7 @@ export function Session({
           </>
         )}
         <p>
-          {isTyped(mode) && (state.cards ?? state.topics).some((id) =>
+          {isTyped(mode) && !copyMode && (state.cards ?? state.topics).some((id) =>
             ["leitner", "fsrs"].includes(data.rules[byKey.get(id)?.card.id ?? ""]?.algorithm),
           )
             ? "Thẻ đang tính lịch theo cách gõ dùng lần gõ đầu của phiên này. Thẻ khác không đổi lịch."
@@ -346,7 +368,7 @@ export function Session({
         <div className="sh-start">
           {r.hard.length > 0 && (
             <button className="sh-primary" onClick={() => again(r.hard.flatMap((id) => byKey.get(id) ?? []))}>
-              Luyện lại {r.hard.length} từ khó
+              {copyMode ? `Chép lại ${r.hard.length} từ` : `Luyện lại ${r.hard.length} từ khó`}
             </button>
           )}
           <button
@@ -398,7 +420,7 @@ export function Session({
       }}
     >
       <div className="sh-kicker">
-        <Keyboard size={16} /> {passed}/{total} từ {topicMode ? "hoàn tất" : "đã nhớ"}
+        <Keyboard size={16} /> {passed}/{total} từ {topicMode ? "hoàn tất" : copyMode ? "đã chép" : "đã nhớ"}
         <button className="sh-link" onClick={pause}>
           <Pause size={14} /> Tạm dừng
         </button>
@@ -459,7 +481,7 @@ export function Session({
                     ? "Gõ lại cho đúng"
                     : topicMode ? "Nhìn nghĩa và tự gõ từ" : modeNames[mode]}
               </p>
-              {prefs.showWordImage && (card.imageUrl || card.emoji) && (
+              {prefs.showWordImage && !textOnly && (card.imageUrl || card.emoji) && (
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
                   <WordImage emoji={card.emoji} imageUrl={card.imageUrl} alt={card.term} size="lg" />
                 </div>
@@ -647,14 +669,16 @@ export default function Practice({
   save,
   refresh,
   browse,
-  children,
+  packs,
+  read,
 }: {
   data: Dashboard;
   save: Save;
   refresh: () => void;
   browse: () => void;
-  // Other things to choose from. They make room once a session runs.
-  children?: React.ReactNode;
+  packs: () => void;
+  // Opens the text of the lesson that a topic comes from.
+  read: (item: Summary) => void;
 }) {
   const { events, today, timezone } = data;
   const { due, fresh, later } = buildDeck(
@@ -666,7 +690,8 @@ export default function Practice({
   );
   const all = [...fresh, ...due, ...later];
   const topics = data.items.filter((item) => cardIdsOf(item).length);
-  const [byTopic, setByTopic] = useState(!all.length);
+  const stateOf = wordStates(data);
+  const [byTopic, setByTopic] = useState(true);
   const showTopics = topics.length > 0 && (byTopic || !all.length);
   const available = (["en", "zh"] as const).filter((l) =>
     all.some((d) => isChinese(d.item.track) === (l === "zh")),
@@ -685,6 +710,7 @@ export default function Practice({
     copy: boolean;
     exact: boolean;
   }>();
+  const [detail, setDetail] = useState<{ item: Summary; deck: Deck }>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const chinese = lang === "zh";
@@ -716,14 +742,15 @@ export default function Practice({
     try {
       const { resume: old, retry } = options;
       const topicIds = old?.mode === "topic" ? old.topics : options.topics;
-      const deck = topicIds ? await loadTopics(topicIds) : await request<Deck>("?review=1");
+      const deck = old ? await loadSession(old) : topicIds ? await loadTopics(topicIds) : await request<Deck>("?review=1");
+      const nextMode = topicIds ? "topic" : retry ?? usable;
       const byId = new Map(deck.cards.map((c) => [c.card.id, c]));
       const ready = ids.flatMap((id) => byId.get(id) ?? []);
       if (topicIds && (old?.cards ?? ids).some((id) => !byId.has(id)))
         throw Error("Danh sách từ đã thay đổi. Hãy tải lại trang và chọn lại chủ đề.");
       if (!(old ? deck.cards.some((c) => old.topics.includes(c.topicId)) : ready.length))
         throw Error("Các thẻ này chưa có trên máy. Hãy nối mạng hoặc tải thêm bài.");
-      const withCopy = !!topicIds || (copy && !retry);
+      const withCopy = nextMode === "topic" || nextMode === "copy" || (copy && !retry);
       setActive({
         deck,
         copy: withCopy,
@@ -734,7 +761,7 @@ export default function Practice({
           old ??
           startSession(
             crypto.randomUUID(),
-            topicIds ? "topic" : retry ?? usable,
+            nextMode,
             ready.map((c) => c.topicId),
             withCopy,
             new Date().toISOString(),
@@ -748,6 +775,35 @@ export default function Practice({
       setLoading(false);
     }
   }
+  async function openTopic(item: Summary) {
+    setLoading(true);
+    setError("");
+    try {
+      setDetail({ item, deck: await loadTopics([item.id]) });
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không mở được chủ đề.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  if (detail)
+    return (
+      <TopicDetail
+        key={detail.item.id}
+        item={detail.item}
+        deck={detail.deck}
+        data={data}
+        save={save}
+        refresh={refresh}
+        back={() => {
+          setDetail(undefined);
+          window.scrollTo(0, 0);
+        }}
+        backName="Tất cả chủ đề"
+        read={() => read(detail.item)}
+      />
+    );
   if (active)
     return (
       <Session
@@ -783,6 +839,7 @@ export default function Practice({
       </div>
       {!all.length && !topics.length ? (
         <>
+          <PackHint data={data} refresh={refresh} more={packs} />
           <p>Mục Bài học chưa có chủ đề chứa thẻ từ.</p>
           <button className="sh-primary" onClick={browse}>
             Chọn bài học <ArrowRight size={16} />
@@ -809,21 +866,26 @@ export default function Practice({
           )}
           {topics.length > 0 && all.length > 0 && (
             <div className="sh-choicebar" role="group" aria-label="Nguồn từ vựng">
+              <button aria-pressed={showTopics} disabled={loading} onClick={() => setByTopic(true)}>
+                Theo chủ đề
+              </button>
               <button aria-pressed={!showTopics} disabled={loading} onClick={() => setByTopic(false)}>
                 Thẻ đã mở
-              </button>
-              <button aria-pressed={showTopics} disabled={loading} onClick={() => setByTopic(true)}>
-                Học theo chủ đề
               </button>
             </div>
           )}
           {error && <p role="alert">{error}</p>}
           {showTopics ? (
+            <>
+            <PackHint data={data} refresh={refresh} more={packs} />
             <TopicPicker
               topics={topics}
+              progressOf={(item) => topicProgress(item, stateOf)}
               loading={loading}
+              open={(item) => void openTopic(item)}
               start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.map((item) => item.id) })}
             />
+            </>
           ) : (
           <form
             className="sh-box sh-form"
@@ -909,14 +971,14 @@ export default function Practice({
               </label>
             </div>
             <div className="sh-goalbar">
-              <label>
+              {usable !== "copy" && <label>
                 <input
                   type="checkbox"
                   checked={copy}
                   onChange={(e) => setCopy(e.target.checked)}
                 />{" "}
                 Chép một lượt trước khi nhớ
-              </label>
+              </label>}
               {!chinese && (
                 <label>
                   <input
@@ -939,7 +1001,6 @@ export default function Practice({
           )}
         </>
       )}
-      {children}
     </>
   );
 }

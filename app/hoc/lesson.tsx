@@ -22,6 +22,8 @@ type Props = {
   note: (link: Link) => void;
   // Opens putting sentences together on a screen of its own.
   order: () => void;
+  // Opens typing its words on a screen of its own. Left out inside a longer sitting.
+  practise?: () => void;
   nextLesson?: Summary;
   onNextLesson?: (item: Summary) => void;
   // Stands where the next lesson would, when something else follows this one.
@@ -76,6 +78,7 @@ function Practice({
   open,
   note,
   order,
+  practise,
   nextLesson,
   onNextLesson,
   after,
@@ -332,6 +335,11 @@ function Practice({
             controls
           )}
         </>
+      )}
+      {practise && cards.length > 0 && (
+        <button className="sh-search sh-practise" disabled={!!pending || busy} onClick={practise}>
+          <Keyboard size={17} /> Luyện gõ chủ đề này ({cards.length} từ)
+        </button>
       )}
       {done && after}
       {done && nextLesson && onNextLesson && (

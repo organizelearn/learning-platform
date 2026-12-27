@@ -133,7 +133,7 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   });
   await home(page);
   await page.evaluate(() => navigator.clipboard.writeText("bí mật"));
-  await practise(page, "Tự chọn & Trò chơi");
+  await practise(page, "Xếp câu & Trò chơi");
   await expect(page.getByRole("button", { name: "Bật trò chơi trong Cài đặt" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Chơi ghép cặp" })).toHaveCount(0);
   // Looking a word up starts from what was typed, never from the clipboard.
@@ -154,7 +154,7 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   await settings(page, { games: true });
   await home(page);
   const before = await data(page);
-  await practise(page, "Tự chọn & Trò chơi");
+  await practise(page, "Xếp câu & Trò chơi");
   await page.getByRole("button", { name: "Chơi ghép cặp" }).click();
   await page.getByRole("button", { name: "bank" }).click();
   await page.getByRole("button", { name: "con sông" }).click();

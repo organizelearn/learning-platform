@@ -343,7 +343,7 @@ test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng
   await expect(steps.getByRole("button", { name: "Câu 1, chưa đúng" })).toBeVisible();
   await page.getByRole("button", { name: "Câu tiếp theo" }).click();
   await expect(page.getByText("Câu hỏi thử b?")).toBeVisible();
-  await page.getByRole("button", { name: "Luyện gõ" }).click();
+  await page.getByRole("button", { name: "Luyện gõ", exact: true }).click();
   await page.getByRole("group", { name: "Chọn thẻ" }).getByRole("button", { name: "Thẻ 2" }).click();
   await expect(page.getByRole("heading", { name: "nghĩa của LIFO" })).toBeVisible();
   await page.screenshot({ path: "test-results/many.png", fullPage: true });

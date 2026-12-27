@@ -130,8 +130,8 @@ export type Lesson = {
   // An answer sheet exists. It is only sent when the reader asks for it.
   sheet?: boolean;
 };
-// The first five are typed. The others ask about the word itself and never move its schedule.
-export type PracticeMode = "topic" | "recall" | "cloze" | "listen" | "pinyin" | "meaning" | WordList;
+// The first six are typed, "copy" only with the word in sight. The others ask about the word itself and never move its schedule.
+export type PracticeMode = "topic" | "copy" | "recall" | "cloze" | "listen" | "pinyin" | "meaning" | WordList;
 export type PracticeDetail = {
   session: string;
   mode: PracticeMode;

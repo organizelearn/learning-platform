@@ -1,81 +1,162 @@
 import { useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ListChecks, Package } from "lucide-react";
 import { DECK_LIMIT } from "@/lib/study/deck";
+import { PACK_INFOS } from "@/lib/study/packs";
+import type { PersonalInput } from "@/lib/study/personal-store";
 import { searchLessons } from "@/lib/study/search";
-import { cardIdsOf, langOf, type Summary } from "@/lib/study/types";
+import type { topicProgress } from "@/lib/study/topics";
+import { cardIdsOf, langOf, type Dashboard, type Lang, type Summary } from "@/lib/study/types";
+import { useDevice } from "./device";
+import { useSubmit } from "./use-submit";
 
+const PAGE = 24;
+const langs: [Lang, string][] = [["en", "Tiếng Anh"], ["zh", "Tiếng Trung"], ["vi", "Kiến thức"]];
 const course = (item: Summary) => item.track + " " + item.level;
+// The owner's decks and the packs have many words to a topic. Most lessons have a single one.
+const place = (item: Summary) => (item.deckVersion ? 0 : item.packId ? 1 : 2);
+
+/** Shown until a pack of words is on. Everything stays off until the owner asks for it. */
+export function PackHint({ data, refresh, more }: { data: Dashboard; refresh: () => void; more: () => void }) {
+  const { offline } = useDevice();
+  const { busy, error, send } = useSubmit<PersonalInput, unknown>(refresh, "?my");
+  const enabled = data.settings.enabledPacks ?? [];
+  const basic = PACK_INFOS.find((p) => p.id === "basic")!;
+  if (PACK_INFOS.some((p) => p.kind === "vocab" && enabled.includes(p.id))) return null;
+  return (
+    <section className="sh-box sh-gap sh-pack-hint" aria-label="Gói từ có sẵn">
+      <span>
+        <strong>{basic.emoji} {basic.name}</strong>
+        <small>{basic.topics} chủ đề · {basic.items} từ có hình, phiên âm và câu ví dụ, lấy từ LearnAndType</small>
+      </span>
+      <div className="sh-start">
+        <button
+          className="sh-primary"
+          disabled={offline || busy}
+          onClick={() => void send({
+            op: "settings",
+            baseVersion: data.settingsVersion,
+            value: { ...data.settings, enabledPacks: [...enabled, basic.id] },
+          })}
+        >
+          <Package size={16} /> {busy ? "Đang bật…" : `Bật gói ${basic.name}`}
+        </button>
+        <button className="sh-link" onClick={more}>Xem các gói khác</button>
+      </div>
+      {offline && <p role="status">Cần nối mạng để bật gói.</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
 
 export default function TopicPicker({
   topics,
+  progressOf,
   loading,
+  open,
   start,
 }: {
   topics: Summary[];
+  progressOf: (item: Summary) => ReturnType<typeof topicProgress>;
   loading: boolean;
+  open: (item: Summary) => void;
   start: (topics: Summary[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
+  const [spoken, setSpoken] = useState<Lang | "">("");
+  const [limit, setLimit] = useState(PAGE);
+  // Ticking several topics for one session, instead of opening one.
+  const [several, setSeveral] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const chosen = topics.filter((item) => selected.includes(item.id));
   const count = chosen.reduce((sum, item) => sum + cardIdsOf(item).length, 0);
-  const lang = chosen.length ? langOf(chosen[0].track) : undefined;
-  const available = topics.filter((item) => !lang || langOf(item.track) === lang);
+  // One session has one language.
+  const lang = chosen.length ? langOf(chosen[0].track) : spoken;
+  const available = topics.filter((item) => !lang || langOf(item.track) === lang).sort((a, b) => place(a) - place(b));
   const groups = [...new Set(available.map(course))];
   const matches = searchLessons(available.filter((item) => !group || course(item) === group), { query });
+  const present = langs.filter(([id]) => topics.some((item) => langOf(item.track) === id));
 
   return (
     <section className="sh-box sh-form">
-      <h2>Học theo chủ đề</h2>
-      <p>Chọn một hoặc nhiều chủ đề cùng ngôn ngữ. Gõ theo mẫu trước, sau đó nhìn nghĩa và tự gõ lại.</p>
+      <div className="sh-heading">
+        <h2>Luyện gõ theo chủ đề</h2>
+        <button className="sh-search" aria-pressed={several} disabled={loading}
+          onClick={() => { setSeveral(!several); setSelected([]); }}>
+          <ListChecks size={16} /> Chọn nhiều chủ đề
+        </button>
+      </div>
+      <p>{several
+        ? "Chọn các chủ đề cùng ngôn ngữ để luyện chung một phiên. Gõ theo mẫu trước, sau đó nhìn nghĩa và tự gõ lại."
+        : "Bấm một chủ đề để xem từ và chọn cách luyện. Không cần đọc bài trước."}</p>
+      {present.length > 1 && (
+        <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
+          {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
+            <button key={id} aria-pressed={lang === id} disabled={chosen.length > 0}
+              onClick={() => { setSpoken(id); setGroup(""); setLimit(PAGE); }}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="sh-fields">
         <label>
           Tìm chủ đề
           <input className="sh-input" type="search" value={query}
             placeholder="Tên chủ đề hoặc từ vựng"
-            onChange={(e) => setQuery(e.target.value)} />
+            onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
         </label>
         <label>
           Chương trình
-          <select className="sh-input" value={group} onChange={(e) => setGroup(e.target.value)}>
+          <select className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); setLimit(PAGE); }}>
             <option value="">Tất cả</option>
             {groups.map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
       </div>
       <div className="sh-topic-grid" role="group" aria-label="Chủ đề">
-        {matches.map((item) => {
+        {matches.slice(0, limit).map((item) => {
           const checked = selected.includes(item.id);
-          const size = cardIdsOf(item).length;
+          const { total, learned, mastered, due } = progressOf(item);
           return (
-            <button key={item.id} aria-pressed={checked}
-              disabled={loading || (!checked && count + size > DECK_LIMIT)}
-              onClick={() => setSelected(checked
+            <button key={item.id} aria-pressed={several ? checked : undefined}
+              disabled={loading || (several && !checked && count + total > DECK_LIMIT)}
+              onClick={() => (!several ? open(item) : setSelected(checked
                 ? selected.filter((id) => id !== item.id)
-                : [...selected, item.id])}>
+                : [...selected, item.id]))}>
               <span>
                 <strong>{item.title}</strong>
-                <small>{course(item)} · {size} từ</small>
+                <small>{course(item)} · {total} từ</small>
               </span>
-              {checked && <Check size={18} />}
+              {several ? checked && <Check size={18} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
+              <progress max={total} value={learned} aria-hidden />
+              <small>
+                {learned}/{total} đã học
+                {due > 0 ? <span className="sh-tag" data-state="due">{due} cần ôn</span>
+                  : mastered === total && <span className="sh-tag" data-state="mastered">Đã thuộc</span>}
+              </small>
             </button>
           );
         })}
       </div>
       {!matches.length && <p role="status">Không tìm thấy chủ đề. Hãy thử từ khóa hoặc chương trình khác.</p>}
-      <div className="sh-start">
-        <button className="sh-primary" disabled={loading || !count} onClick={() => start(chosen)}>
-          {loading ? "Đang mở…" : count ? `Bắt đầu ${count} từ` : "Bắt đầu luyện gõ"}
-          <ArrowRight size={16} />
-        </button>
-        {count > 0 && (
-          <button className="sh-link" disabled={loading} onClick={() => setSelected([])}>
-            Bỏ chọn {chosen.length} chủ đề
+      {matches.length > limit && (
+        <button className="sh-more" onClick={() => setLimit(limit + PAGE)}>Xem thêm {matches.length - limit} chủ đề</button>
+      )}
+      {several && (
+        <div className="sh-start sh-topic-start">
+          <button className="sh-primary" disabled={loading || !count} onClick={() => start(chosen)}>
+            {loading ? "Đang mở…" : count ? `Bắt đầu ${count} từ` : "Chọn chủ đề để bắt đầu"}
+            <ArrowRight size={16} />
           </button>
-        )}
-      </div>
-      {available.some((item) => !selected.includes(item.id) && count + cardIdsOf(item).length > DECK_LIMIT) &&
+          {count > 0 && (
+            <button className="sh-link" disabled={loading} onClick={() => setSelected([])}>
+              Bỏ chọn {chosen.length} chủ đề
+            </button>
+          )}
+        </div>
+      )}
+      {several && available.some((item) => !selected.includes(item.id) && count + cardIdsOf(item).length > DECK_LIMIT) &&
         <p role="status">Mỗi phiên luyện tối đa {DECK_LIMIT} từ.</p>}
     </section>
   );

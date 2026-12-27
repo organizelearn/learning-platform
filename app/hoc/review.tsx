@@ -331,7 +331,7 @@ export default function Review({
   refresh: () => void;
   go: (to: RouteState) => void;
 }) {
-  const practice = () => go({ view: "practice", tab: "more" });
+  const practice = () => go({ view: "practice", tab: "typing" });
   const [deck, setDeck] = useState<Deck>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

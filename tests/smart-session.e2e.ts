@@ -99,8 +99,8 @@ test("Màn hình 360 px · Không tab nào cuộn ngang", async ({ device }) => 
   await home(page);
   const id = (await (await page.request.get("/api/study")).json()).items[0].id;
   for (const hash of [
-    "today", "practice", "practice/skills", "practice/more", "library", "library?track=TOEIC", "library/decks", "library/words", "library/notes",
-    "plan", "report", "report/exams", "report/history", "settings", "settings/device", "lesson/" + encodeURIComponent(id),
+    "today", "practice", "practice/typing", "practice/skills", "practice/more", "library", "library?track=TOEIC", "library/decks", "library/words", "library/notes",
+    "plan", "report", "report/exams", "report/history", "settings", "settings/device", "lesson/" + encodeURIComponent(id), "lesson/" + encodeURIComponent(id) + "?mode=practice",
   ]) {
     await page.evaluate((to) => { location.hash = to; }, "#" + hash);
     await expect(page.locator("main h1, main h2").first(), hash).toBeVisible();

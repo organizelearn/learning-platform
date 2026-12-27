@@ -33,6 +33,7 @@ import {
 import { signOutAction } from "@/app/actions/auth";
 import {
   cardItems,
+  cardsOf,
   completedTopics,
   placeOf,
   type Dashboard,
@@ -70,6 +71,7 @@ import { parseHash, toHash, type RouteState } from "./route-state";
 import SentenceOrder from "./order";
 import SettingsHub from "./settings-hub";
 import SmartSession from "./smart-session";
+import TopicDetail from "./topic-detail";
 import QuickPanel, { type PanelMode } from "./quick-panel";
 import WebDecks, { type DeckDraft } from "./web-decks";
 import { Reminders } from "./settings";
@@ -560,6 +562,8 @@ export default function Study({
     : route.tab === "drafts" && !data?.settings.drafts ? "lessons" : route.tab;
   // Sentences can only be answered once the lesson is confirmed, also when the address asks for them.
   const ordering = route.view === "lesson" && route.mode === "order" && !absent && completed.has(route.topicId);
+  // Its words can be typed at any time, read or not.
+  const typing = route.view === "lesson" && route.mode === "practice" && !absent && !!selected && cardsOf(selected.lesson).length > 0;
   const sentenceLessons = items.filter((i) => i.lines && completed.has(i.id));
   const corrected = new Set(events.map((e) => e.replaces));
   const due = data
@@ -1197,6 +1201,26 @@ export default function Study({
             />
           </>
         )}
+        {typing && selected && data && (
+          <TopicDetail
+            key={selected.lesson.item.id}
+            item={selected.lesson.item}
+            deck={{
+              digest: selected.digest,
+              cards: cardsOf(selected.lesson).map((card) => ({
+                topicId: selected.lesson.item.id,
+                title: selected.lesson.item.title,
+                deckVersion: selected.lesson.item.deckVersion,
+                card,
+              })),
+            }}
+            data={data}
+            save={save}
+            refresh={refresh}
+            back={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}
+            backName="Về bài học"
+          />
+        )}
         {view === "lesson" && absent && data && (
           <div className="sh-loading">
             {error ? (
@@ -1210,7 +1234,7 @@ export default function Study({
             )}
           </div>
         )}
-        {view === "lesson" && selected && !absent && !ordering && (
+        {view === "lesson" && selected && !absent && !ordering && !typing && (
           <div className={focused ? "sh-reader is-focused" : "sh-reader"} style={{ "--reader-size": fontSize + "px" } as React.CSSProperties}>
             <div className="sh-reader-tools">
             <button
@@ -1264,6 +1288,10 @@ export default function Study({
               onNextLesson={open}
               order={() => {
                 navigate({ view: "lesson", topicId: selected.lesson.item.id, mode: "order" });
+                window.scrollTo(0, 0);
+              }}
+              practise={() => {
+                navigate({ view: "lesson", topicId: selected.lesson.item.id, mode: "practice" });
                 window.scrollTo(0, 0);
               }}
               lesson={selected.lesson}

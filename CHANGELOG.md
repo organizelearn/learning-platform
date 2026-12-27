@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Luyện gõ** thành tab riêng trong **Luyện tập** (`#practice/typing`) và mở sẵn phần **Theo chủ đề**. Tab **Tự chọn & Trò chơi** đổi tên thành **Xếp câu & Trò chơi**.
+- Mỗi chủ đề có trang riêng: số từ đã học, đã thuộc và cần ôn, bộ lọc, danh sách từ có nút nghe, và các chế độ gõ chạy trên đúng những từ đang lọc. Thẻ chủ đề có thanh tiến độ. Nút **Chọn nhiều chủ đề** giữ cách luyện gộp trước đây.
+- Thêm chế độ **Chép từ**, chỉ gõ theo mẫu. Lượt chép không tính là đã nhớ.
+- Bài học có thẻ từ có nút **Luyện gõ chủ đề này**, dùng được cả khi chưa xác nhận đã học. Luyện kiểu nào cũng chỉ mở ôn đúng những thẻ đã gõ, bài vẫn là chưa đọc.
+- Khi chưa bật gói từ nào, tab Luyện gõ có nút bật **Từ vựng cơ bản**. Các gói vẫn tắt sẵn.
 - **Phiên học hôm nay** gộp ôn thẻ đến hạn, sửa lỗi sai và một bài mới, bắt đầu bằng một nút. Có thể bỏ qua từng chặng.
 - Phần học còn 5 mục: Hôm nay, Luyện tập, Bài học, Lộ trình, Tiến độ. **Kho bài học** đổi tên thành **Bài học**, **Ôn thẻ** và **Luyện theo kỹ năng** gộp vào **Luyện tập**. Cài đặt tách khỏi Thiết bị. Mỗi màn hình có địa chỉ riêng nên Back, Forward và F5 giữ đúng chỗ. Liên kết cũ như `/hoc#kien-thuc` vẫn chạy.
 - **Bộ bài của tôi** soạn, sửa và cất được ngay trên web. Nếu máy khác đã lưu bản mới hơn thì ghép chứ không ghi đè.
