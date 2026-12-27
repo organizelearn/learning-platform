@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ArrowRight, Check, Undo2 } from "lucide-react";
 import {
   shortDay,
@@ -18,6 +18,7 @@ import { useSubmit } from "./use-submit";
 
 export default function Agenda({
   data,
+  quiet,
   save,
   refresh,
   open,
@@ -25,6 +26,8 @@ export default function Agenda({
   edit,
 }: {
   data: Dashboard;
+  // A sitting for today is offered above, so a proposal waits folded instead of asking too.
+  quiet: boolean;
   save: (r: Revision) => void;
   refresh: () => void;
   open: (item: Summary) => void;
@@ -41,6 +44,7 @@ export default function Agenda({
   );
   // Folded once the day is settled. The browser tells when it is opened, by hand or by the rule below.
   const [opened, setOpened] = useState(false);
+  const name = useId();
   const title = titles(items);
   const dayOf = dayFormatter(timezone);
   const completed = completedTopics(items, events);
@@ -84,21 +88,23 @@ export default function Agenda({
   }
 
   return (
-    <section className="sh-box sh-agenda" aria-label="Lịch hôm nay">
+    <section className="sh-box sh-agenda" aria-label="Lịch lộ trình hôm nay">
       <details
         className="sh-agenda-wrap"
         // Anything that still needs an answer is in plain sight.
-        open={opened || preview || !!pending || !!error}
+        open={opened || (preview && !quiet) || minutes !== undefined || !!pending || !!error}
         onToggle={(e) => {
           if (e.target === e.currentTarget) setOpened(e.currentTarget.open);
         }}
       >
       <summary>
-        <h2>{preview ? "Đề xuất cho hôm nay" : "Lịch hôm nay"}</h2>
+        <span className="sh-agenda-title" id={name}>Lịch lộ trình hôm nay</span>
         <small>
+          {preview && "Đề xuất · "}
           {shown.items.filter(done).length}/{shown.items.length} việc · {spent} phút
         </small>
       </summary>
+      <div role="group" aria-labelledby={name}>
       <div className="sh-agendahead">
         <p>
           {preview ? "Dự kiến " : "Đã xếp "}{spent} phút trong {shown.budget} phút
@@ -190,7 +196,7 @@ export default function Agenda({
       <div className="sh-start">
         {(preview || pending) && (
           <button
-            className="sh-primary"
+            className="sh-search"
             disabled={busy || (!pending && next.blockers.length > 0)}
             onClick={apply}
           >
@@ -226,6 +232,7 @@ export default function Agenda({
             <Undo2 size={15} /> Hoàn tác lần xếp lịch
           </button>
         )}
+      </div>
       </div>
       </details>
     </section>

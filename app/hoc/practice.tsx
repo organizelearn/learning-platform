@@ -834,8 +834,20 @@ export default function Practice({
   return (
     <>
       <div className="sh-heading">
-        <h1>Luyện gõ</h1>
-        <small>{all.length} thẻ đã mở</small>
+        <div>
+          <h1>Luyện gõ</h1>
+          <small>{all.length} thẻ đã mở</small>
+        </div>
+        {topics.length > 0 && all.length > 0 && (
+          <div className="sh-choicebar" role="group" aria-label="Nguồn từ vựng">
+            <button aria-pressed={showTopics} disabled={loading} onClick={() => setByTopic(true)}>
+              Theo chủ đề
+            </button>
+            <button aria-pressed={!showTopics} disabled={loading} onClick={() => setByTopic(false)}>
+              Thẻ đã mở
+            </button>
+          </div>
+        )}
       </div>
       {!all.length && !topics.length ? (
         <>
@@ -863,16 +875,6 @@ export default function Practice({
               </span>
               <ArrowRight size={18} />
             </button>
-          )}
-          {topics.length > 0 && all.length > 0 && (
-            <div className="sh-choicebar" role="group" aria-label="Nguồn từ vựng">
-              <button aria-pressed={showTopics} disabled={loading} onClick={() => setByTopic(true)}>
-                Theo chủ đề
-              </button>
-              <button aria-pressed={!showTopics} disabled={loading} onClick={() => setByTopic(false)}>
-                Thẻ đã mở
-              </button>
-            </div>
           )}
           {error && <p role="alert">{error}</p>}
           {showTopics ? (

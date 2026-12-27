@@ -39,7 +39,7 @@ export function DetailSidebar({ item, collections }: DetailData) {
           <Button disabled={busy}>Lưu thông tin</Button>
           <Button type="button" size="icon" variant="ghost" disabled={busy} aria-label="Đánh dấu yêu thích" aria-pressed={item.favorite}
             onClick={() => run(() => updateItem(id, { favorite: !item.favorite }))}>
-            <Star className={item.favorite ? "fill-primary text-primary" : ""} />
+            <Star className={item.favorite ? "fill-progress text-progress" : ""} />
           </Button>
           <Button type="button" size="icon" variant="ghost" disabled={busy} aria-label="Chuyển vào thùng rác"
             onClick={() => run(() => softDeleteItem(id), () => {

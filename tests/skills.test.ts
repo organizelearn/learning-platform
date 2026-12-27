@@ -9,7 +9,7 @@ import { grade } from "../lib/study/logic";
 import { advance, checkTyping, choicesFor, isDone, mask, report, startSession, weakCards } from "../lib/study/practice";
 import { buildDeck } from "../lib/study/review";
 import { buildReport } from "../lib/study/report";
-import { mistakes, motivation, weakLessons } from "../lib/study/skills";
+import { langOfCards, mistakes, motivation, weakLessons } from "../lib/study/skills";
 import { firstTests } from "../lib/study/srs";
 import { typingSpeed } from "../lib/study/settings";
 import { langOf, questionsIn, type Card, type Dashboard, type PracticeDetail, type Receipt, type Submission } from "../lib/study/types";
@@ -109,6 +109,14 @@ test("Câu theo kỹ năng · Đếm từng dạng, chấm từng câu, làm đ�
   assert.deepEqual(weakLessons(board(first), "en").map(({ wrong, total }) => [wrong, total]), [[3, 4]]);
   const later = [...first, quiz(2, "go", "2026-12-27T01:00:00Z")];
   assert.deepEqual(mistakes(board(later), "en").questions.map((q) => q.kind), ["listening"]);
+});
+
+test("Luyện lại từ sai · Ngôn ngữ lấy từ thẻ, lẫn hai thứ tiếng thì chạy phần nhiều hơn", () => {
+  const own = (id: string, track: string) => ({ item: { ...item, id: "word:" + id, track, cardId: id, cardIds: undefined }, card: plain });
+  const data = { items: [item], words: [own("nihao", "Tiếng Trung"), own("xiexie", "Tiếng Trung"), own("bank", "Tiếng Anh")] } as unknown as Dashboard;
+  assert.deepEqual(langOfCards(data, ["nihao"]), { lang: "zh", ids: ["nihao"], left: 0 });
+  assert.deepEqual(langOfCards(data, ["bank", "nihao", "xiexie", "nihao"]), { lang: "zh", ids: ["nihao", "xiexie"], left: 1 });
+  assert.equal(langOfCards(data, ["không còn"]), undefined);
 });
 
 test("Động lực · Ngày theo múi giờ tài khoản, làm lại hay gửi lại không cộng thêm, thử thách tuần cần đủ mục tiêu", () => {

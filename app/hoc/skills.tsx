@@ -320,8 +320,12 @@ export default function Skills({ data, save, refresh, open, go }: {
   });
   const byList = (key: WordList): Row => {
     const has = (i: Summary) => i.skills?.[key] ?? 0;
-    const n = learned.reduce((sum, i) => sum + has(i), 0);
-    return { name: modeNames[key], ...(n ? { ready: `${n} thẻ có dữ liệu`, start: () => start({ cards: { mode: key, lang } }) } : { lesson: nextFor(mine, done, has) }) };
+    // Own words are open from the moment they are saved.
+    const n = [...learned, ...data.words.map((w) => w.item).filter((i) => langOf(i.track) === lang)].reduce((sum, i) => sum + has(i), 0);
+    if (n) return { name: modeNames[key], ready: `${n} thẻ có dữ liệu`, start: () => start({ cards: { mode: key, lang } }) };
+    const lesson = nextFor(mine, done, has);
+    return lesson || lang === "vi" ? { name: modeNames[key], lesson }
+      : { name: modeNames[key], needs: "Chưa có dữ liệu. Điền thêm khi sửa một từ của bạn", off: true, start: () => go({ view: "library", tab: "words" }), action: "Mở Từ của tôi" };
   };
   const byQuestion = (kind: QuestionKind): Row => {
     const has = learned.filter((i) => questionsIn(i, kind) > 0);

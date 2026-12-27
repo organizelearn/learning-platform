@@ -80,23 +80,23 @@ export function TypingSlots({
                 borderBottom: cur ? "2px solid var(--primary)" : "2px solid transparent",
               }}
             >
-              {has && !ok ? <span style={{ color: "#e11d48", fontSize: 18 }}>{input[i]}</span> : ""}
+              {has && !ok ? <span style={{ color: "var(--destructive)", fontSize: 18 }}>{input[i]}</span> : ""}
             </span>
           );
         }
         const border =
           variant === "live" && has
             ? ok
-              ? "#10b981"
-              : "#e11d48"
+              ? "var(--success)"
+              : "var(--destructive)"
             : cur
               ? "var(--primary)"
               : "var(--border)";
         const color =
           variant === "live" && has
             ? ok
-              ? "#059669"
-              : "#e11d48"
+              ? "var(--success)"
+              : "var(--destructive)"
             : has
               ? "var(--foreground)"
               : "var(--muted-foreground)";
@@ -112,7 +112,7 @@ export function TypingSlots({
               justifyContent: "center",
               borderRadius: 8,
               border: `1.5px solid ${border}`,
-              background: variant === "live" && has && !ok ? "rgba(225, 29, 72, 0.08)" : "var(--card)",
+              background: variant === "live" && has && !ok ? "color-mix(in srgb, var(--destructive) 10%, var(--card))" : "var(--card)",
               fontSize: 20,
               fontWeight: 600,
               color,
@@ -134,11 +134,11 @@ export function TypingSlots({
             alignItems: "center",
             justifyContent: "center",
             borderRadius: 8,
-            border: "1.5px solid #e11d48",
-            background: "rgba(225, 29, 72, 0.1)",
+            border: "1.5px solid var(--destructive)",
+            background: "color-mix(in srgb, var(--destructive) 10%, var(--card))",
             fontSize: 20,
             fontWeight: 600,
-            color: "#e11d48",
+            color: "var(--destructive)",
           }}
         >
           {ch}

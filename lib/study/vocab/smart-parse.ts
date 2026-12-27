@@ -517,7 +517,7 @@ function csvCell(s: string | undefined): string {
 
 /** Xuất danh sách từ cá nhân thành CSV UTF-8 có BOM (mở thẳng Excel không lỗi font tiếng Việt). */
 export function wordsToCsv(words: readonly Word[]): string {
-  const header = ["word", "meaning", "ipa", "partOfSpeech", "group", "cefr", "emoji", "example", "exampleVi", "tags"];
+  const header = ["word", "meaning", "ipa", "partOfSpeech", "group", "cefr", "emoji", "example", "exampleVi", "tags", "family", "synonyms", "collocations", "cloze"];
   const lines = [
     header.join(","),
     ...words.map((w) =>
@@ -532,6 +532,10 @@ export function wordsToCsv(words: readonly Word[]): string {
         w.context,
         w.contextVi,
         w.tags?.join("; "),
+        w.wordFamily?.join("; "),
+        w.synonyms?.join("; "),
+        w.collocations?.join("; "),
+        w.cloze,
       ]
         .map(csvCell)
         .join(","),

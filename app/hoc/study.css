@@ -29,7 +29,9 @@
 .sh button:focus-visible,
 .sh summary:focus-visible,
 .sh select:focus-visible,
-.sh input:focus-visible {
+.sh input:focus-visible,
+.sh textarea:focus-visible,
+.sh a:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
@@ -89,9 +91,11 @@
 }
 .sh-bar nav button,
 .sh-install,
-.sh-back,
-.sh-search {
+.sh-back {
   color: var(--muted-foreground);
+}
+.sh-search {
+  color: var(--foreground);
 }
 .sh button[aria-pressed="true"],
 .sh button[aria-current],
@@ -182,7 +186,7 @@
   background: url(/study-hills.svg) right center/auto 100% no-repeat;
 }
 .sh-hero .sh-kicker {
-  color: #ffdb98;
+  color: #e2f4ed;
 }
 .sh-hero h2 {
   font-size: clamp(30px, 4vw, 43px);
@@ -254,20 +258,29 @@
 .sh-icon {
   display: grid;
   place-items: center;
-  background: #e5f2eb;
-  color: #116949;
+  --track: #116949;
+  background: color-mix(in oklab, var(--track) 13%, var(--card));
+  color: var(--track);
   width: 44px;
   height: 44px;
   flex-shrink: 0;
   border-radius: 13px;
 }
+/* Away from amber, which only ever means "in progress". */
 .sh-icon.IELTS {
-  background: #eae8fc;
-  color: #6253bf;
+  --track: #6253bf;
 }
 .sh-icon.HSK {
-  background: #fbe9db;
-  color: #a04d20;
+  --track: #a3386b;
+}
+.dark .sh-icon {
+  --track: #74d3ab;
+}
+.dark .sh-icon.IELTS {
+  --track: #b5aaf6;
+}
+.dark .sh-icon.HSK {
+  --track: #f0a3c4;
 }
 .sh-course > div span:nth-child(2),
 .sh-row > span:nth-child(2) {
@@ -293,16 +306,26 @@
   height: 6px;
   display: block;
   appearance: none;
+  border: 0;
   border-radius: 10px;
-  background: var(--muted);
+  background: var(--progress-track);
   overflow: hidden;
   margin: 20px 0 7px;
 }
 .sh progress::-webkit-progress-bar {
-  background: var(--muted);
+  background: var(--progress-track);
 }
 .sh progress::-webkit-progress-value {
   background: var(--progress);
+}
+.sh progress::-moz-progress-bar {
+  background: var(--progress);
+}
+.sh progress[data-done]::-webkit-progress-value {
+  background: var(--success);
+}
+.sh progress[data-done]::-moz-progress-bar {
+  background: var(--success);
 }
 .sh .sh-row {
   justify-content: flex-start;
@@ -374,7 +397,9 @@
   transform: translateX(-50%);
   background: var(--card);
   padding: 10px 20px;
+  border: 1px solid var(--border);
   border-radius: 15px;
+  box-shadow: 0 8px 28px #0c322d33;
   z-index: 4;
 }
 .sh-detail {
@@ -419,9 +444,52 @@
   background: var(--muted);
   border-radius: 12px;
 }
+/* One row. What does not fit is reached by scrolling, and the edges fade where there is more. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes sh-fade-edges {
+  from {
+    --fade-start: 0px;
+    --fade-end: 26px;
+  }
+  12%,
+  88% {
+    --fade-start: 26px;
+    --fade-end: 26px;
+  }
+  to {
+    --fade-start: 26px;
+    --fade-end: 0px;
+  }
+}
+.sh .sh-choicebar {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .sh .sh-choicebar {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    animation: sh-fade-edges linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+.sh .sh-choicebar button:focus-visible {
+  outline-offset: -3px;
+}
 .sh .sh-choicebar button {
-  flex: 1;
-  padding: 8px 3px;
+  flex: 1 0 auto;
+  padding: 8px 12px;
   justify-content: center;
   font-size: 13px;
   white-space: nowrap;
@@ -653,6 +721,14 @@
 .sh .sh-start .sh-primary {
   margin-top: 0;
 }
+.sh .sh-start > .sh-primary,
+.sh .sh-start > .sh-search {
+  min-height: 46px;
+}
+.sh-practice .sh-start > .sh-primary {
+  flex: 1 1 auto;
+  width: auto;
+}
 .sh-row > .sh-word {
   flex: 1;
   min-width: 0;
@@ -763,7 +839,7 @@
 .sh-box:has(> .sh-topic-start) {
   overflow: clip;
 }
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   /* Above the main navigation, which is at the bottom here. */
   .sh-topic-start {
     bottom: calc(68px + env(safe-area-inset-bottom));
@@ -771,6 +847,10 @@
 }
 .sh-form > .sh-heading {
   flex-wrap: wrap;
+}
+.sh-pick-head p {
+  flex: 1 1 260px;
+  margin: 0;
 }
 .sh-form > .sh-heading h2 {
   margin: 0;
@@ -801,6 +881,12 @@
 .sh .sh-topic-options .sh-choicebar button {
   padding: 8px 14px;
 }
+.sh h3:has(+ .sh-modes) {
+  margin: 18px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
 .sh-modes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
@@ -817,7 +903,7 @@
   border-radius: 14px;
   background: var(--card);
 }
-.sh .sh-modes button:first-child {
+.sh .sh-modes[data-lead] button:first-child {
   border-color: var(--primary);
 }
 .sh-modes button:enabled:hover {
@@ -920,18 +1006,18 @@
   border-top: 1px solid var(--border);
 }
 .sh-goalbar,
-.sh-exam {
+span.sh-exam {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 20px;
   margin-top: 6px;
 }
-.sh-exam {
+span.sh-exam {
   margin-top: 0;
   gap: 4px 10px;
 }
-.sh-exam .sh-input {
+span.sh-exam .sh-input {
   width: auto;
   padding: 6px 10px;
 }
@@ -1030,7 +1116,8 @@
     padding: 9px;
   }
   .sh .sh-install span,
-  .sh .sh-device span {
+  .sh .sh-device span,
+  .sh .sh-docs span {
     display: none;
   }
 }
@@ -1060,7 +1147,7 @@
     font-size: 12px;
   }
 }
-@media (max-width: 900px) and (min-width: 761px) {
+@media (max-width: 900px) and (min-width: 768px) {
   .sh-bar nav {
     gap: 0;
   }
@@ -1072,7 +1159,7 @@
     gap: 6px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 767.98px) {
   .sh-confirm {
     bottom: 84px;
   }
@@ -1301,7 +1388,7 @@
   padding: 0 5px;
   border-radius: 9px;
   background: var(--destructive);
-  color: #fff;
+  color: var(--card);
   font-size: 11px;
   line-height: 18px;
 }
@@ -1414,7 +1501,7 @@
   font-size: 18px;
 }
 .sh-scope + p,
-.sh-exam {
+ol.sh-exam {
   margin: 14px 0;
 }
 .sh-gap {
@@ -1463,7 +1550,7 @@
   margin: 14px 0;
   min-width: 0;
 }
-.sh-exam {
+ol.sh-exam {
   display: grid;
   gap: 14px;
   padding: 0;

@@ -50,22 +50,22 @@ export default function PacksView({
           const on = enabled.has(pack.id);
           const count = data.items.filter((i) => i.packId === pack.id).length;
           return (
-            <div key={pack.id} className="sh-box" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div className="sh-heading" style={{ marginBottom: 0 }}>
-                <strong style={{ fontSize: 16 }}>
+            <div key={pack.id} className="sh-box sh-pack">
+              <div className="sh-heading">
+                <strong>
                   {pack.emoji} {pack.name}
                 </strong>
                 {on && (
-                  <span className="sh-demo" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span className="sh-demo">
                     <Check size={13} /> Đang bật
                   </span>
                 )}
               </div>
-              <p style={{ margin: 0 }}>{pack.description}</p>
-              <small style={{ color: "var(--muted-foreground)" }}>
+              <p>{pack.description}</p>
+              <small>
                 {pack.topics} chủ đề · {pack.items.toLocaleString("vi-VN")} {pack.unit} · {pack.highlights}
               </small>
-              <div className="sh-start" style={{ marginTop: "auto", paddingTop: 6 }}>
+              <div className="sh-start">
                 <button
                   className={on ? "sh-search" : "sh-primary"}
                   disabled={offline || busy}

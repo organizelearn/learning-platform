@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, ExternalLink, Star, Trash2 } from "lucide-react";
+import { ChevronRight, ExternalLink, FolderOpen, SearchX, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { readItem, editLibrary } from "@/app/actions/library";
 import { purgeItem, restoreItem, retryEnrich, softDeleteItem, updateItem } from "@/app/actions/items";
@@ -18,14 +18,16 @@ import { ListToolbar, sorted, type Sort } from "./items/list-toolbar";
 import { icons } from "./items/thumb";
 import { useView } from "./items/view-toggle";
 import { PageHeader, PageShell } from "./page-header";
+import { EmptyState } from "./empty-state";
 import { QuickAdd } from "./quick-add";
 import { StatsRow } from "./stats-row";
 import { PurgeAllButton } from "./trash/purge-all-button";
 import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { useMutation } from "./use-mutation";
+import { cn } from "@/lib/utils";
 
 const Diagram = dynamic(() => import("./diagram"), { ssr: false });
 const titles = {
@@ -50,10 +52,14 @@ function DetailView({ item, collections, close }: {
       .catch(() => { if (alive) setDetail(null); });
     return () => { alive = false; };
   }, [id]);
+  // Reads the item again after a change. What is shown stays when that fails.
+  const reload = useCallback(() => readItem(id).then((d) => { if (d) setDetail(d); }).catch(() => undefined), [id]);
   if (!detail) return <p>{detail === null ? "Không mở được mục này." : "Đang tải…"}</p>;
   const source = "/api/files/" + id;
   const progress = ["video", "book", "document"].includes(type);
   const finish = () => { toast.success("Đã lưu thay đổi"); close(); };
+  // The dialog stays open: there is often a second note or a page number to write.
+  const saved = () => { toast.success("Đã lưu"); void reload(); };
   return (
     <>
       <Button asChild variant="secondary" className="justify-self-start">
@@ -94,7 +100,7 @@ function DetailView({ item, collections, close }: {
             progressCurrent: fields.get("current") ? Number(fields.get("current")) : null,
             progressTotal: fields.get("total") ? Number(fields.get("total")) : null,
           } : {}),
-        }), finish);
+        }), saved);
       }}>
         <label>Tiêu đề<Input name="title" required maxLength={400} defaultValue={item.title} /></label>
         <label>Mô tả<Textarea name="description" maxLength={5000} defaultValue={detail.description ?? ""} /></label>
@@ -119,7 +125,7 @@ function DetailView({ item, collections, close }: {
         <Textarea aria-label="Nội dung ghi chú" placeholder="Ghi lại điều bạn vừa học…" maxLength={20000}
           value={note} onChange={(e) => setNote(e.target.value)} />
         <Button disabled={busy || !note.trim()} variant="outline" onClick={() =>
-          run(() => editLibrary({ op: "note", id, noteId: noteId || crypto.randomUUID(), text: note }), finish)}>
+          run(() => editLibrary({ op: "note", id, noteId: noteId || crypto.randomUUID(), text: note }), () => { setNote(""); setNoteId(""); saved(); })}>
           {noteId ? "Lưu ghi chú" : "Thêm ghi chú"}
         </Button>
       </div>
@@ -156,8 +162,10 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
   const [sort, order] = useState<Sort>("recent");
   const [view, setView] = useView();
   const { run, busy } = useMutation();
+  const [purging, purge] = useState<Item>();
   const router = useRouter();
   const trash = section === "trash";
+  const initial = section === "board" ? "board" : section === "collections" ? "collection" : "text";
   const current = items.find((i) => i.id === selected);
   const filtered = sorted(items.filter((i) =>
     (!favorites || i.favorite) && (!collection || i.groups.includes(collection)) &&
@@ -172,7 +180,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
   return (
     <PageShell>
       <PageHeader title={tag ? "#" + tag : titles[section]} count={filtered.length}>
-        {!trash && <QuickAdd initial={section === "board" ? "board" : section === "collections" ? "collection" : "text"} />}
+        {!trash && items.length > 0 && <QuickAdd initial={initial} />}
         {trash && items.length > 0 && <PurgeAllButton ids={items.map((i) => i.id)} />}
       </PageHeader>
       {section === "home" && !tag && (
@@ -201,28 +209,42 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
       </ListToolbar>
       {view === "grid" && !trash && filtered.length > 0 ? (
         section === "image" ? <ImagesMasonry items={filtered.slice(0, limit)} /> : <ItemGrid items={filtered.slice(0, limit)} />
+      ) : !filtered.length ? (
+        query || favorites ? (
+          <EmptyState icon={SearchX} title="Không có mục phù hợp" hint="Thử từ khóa khác hoặc bỏ bớt điều kiện lọc."
+            action={<Button variant="outline" onClick={() => { search(""); filter(false); }}>Xóa bộ lọc</Button>} />
+        ) : trash ? (
+          <EmptyState icon={Trash2} title="Thùng rác trống" hint="Mục bạn xóa nằm ở đây để còn khôi phục được."
+            action={<Button asChild variant="outline"><Link href="/tai-lieu">Về Tài liệu</Link></Button>} />
+        ) : collection ? (
+          <EmptyState icon={FolderOpen} title="Bộ sưu tập này chưa có mục nào" hint="Mở một mục rồi đánh dấu bộ sưu tập này."
+            action={<Button variant="outline" onClick={() => choose("")}>Xem mọi mục</Button>} />
+        ) : (
+          <EmptyState icon={FolderOpen} title="Chưa có mục nào" hint="Dán liên kết, viết ghi chú hoặc tải tệp lên để bắt đầu."
+            action={items.length ? <Button variant="outline" onClick={() => choose("")}>Xem mọi mục</Button> : <QuickAdd initial={initial} />} />
+        )
       ) : (
-      <ul className="divide-y rounded-2xl border bg-card">
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
         {filtered.slice(0, limit).map((i) => {
           const Icon = icons[i.type];
           const { percent } = i;
+          const unfinished = percent !== null && percent > 0 && percent < 100;
           return (
-            <li key={i.id} className="flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4">
+            <li key={i.id} className={cn("flex flex-wrap items-center gap-2 p-3 sm:gap-4 sm:p-4", unfinished && "resume-rail")}
+              style={unfinished ? { "--rail-fill": percent + "%" } as React.CSSProperties : undefined}>
               <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground"><Icon size={20} /></div>
               <button className="min-w-0 flex-1 cursor-pointer text-left disabled:cursor-default" disabled={trash} onClick={() => select(i.id)}>
                 <strong className="block truncate font-semibold">{i.title}</strong>
                 <span className="block truncate text-xs leading-6 text-muted-foreground">
                   {[titles[i.type], humanSize(i.size), ...i.tags.map((t) => "#" + t),
-                    i._count.notes ? i._count.notes + " ghi chú" : "", percent !== null ? percent + "%" : ""].filter(Boolean).join(" · ")}
+                    i._count.notes ? i._count.notes + " ghi chú" : ""].filter(Boolean).join(" · ")}
+                  {percent !== null && <> · <span className={cn("tabular", unfinished && "text-progress-text")}>{percent}%</span></>}
                 </span>
-                {percent !== null && <progress className="block h-1 w-full max-w-xs overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-progress-track [&::-webkit-progress-value]:bg-progress" value={percent} max={100} />}
               </button>
               {trash ? (
                 <div className="flex gap-2">
                   <Button disabled={busy} variant="outline" onClick={() => run(() => restoreItem(i.id))}>Khôi phục</Button>
-                  <Button disabled={busy} variant="destructive" onClick={() => {
-                    if (confirm("Xóa vĩnh viễn “" + i.title + "” và toàn bộ ghi chú kèm theo?")) void run(() => purgeItem(i.id));
-                  }}>Xóa hẳn</Button>
+                  <Button disabled={busy} variant="destructive" onClick={() => purge(i)}>Xóa hẳn</Button>
                 </div>
               ) : (
                 <>
@@ -231,7 +253,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
                   </Button>
                   <Button size="icon" variant="ghost" disabled={busy} aria-label="Đánh dấu yêu thích" aria-pressed={i.favorite}
                     onClick={() => run(() => updateItem(i.id, { favorite: !i.favorite }))}>
-                    <Star className={i.favorite ? "fill-primary text-primary" : ""} />
+                    <Star className={i.favorite ? "fill-progress text-progress" : ""} />
                   </Button>
                   <Button size="icon" variant="ghost" disabled={busy} aria-label="Chuyển vào thùng rác"
                     onClick={() => run(() => softDeleteItem(i.id), () => toast.success("Đã chuyển vào thùng rác", {
@@ -242,11 +264,6 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
             </li>
           );
         })}
-        {!filtered.length && <li className="p-8 text-center text-sm text-muted-foreground">
-          {query || favorites ? "Không có mục phù hợp." : trash ? "Thùng rác trống." : collection
-            ? "Chọn Tất cả, mở một mục rồi đánh dấu bộ sưu tập này."
-            : "Chưa có mục nào. Chọn Thêm mục để bắt đầu."}
-        </li>}
       </ul>
       )}
       {limit < filtered.length && <Button className="mt-4" onClick={() => more(limit + 30)}>Xem thêm</Button>}
@@ -255,6 +272,16 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
           className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-auto p-6 sm:max-w-2xl">
           <DialogTitle className="break-words pr-6">{current.title}</DialogTitle>
           <DetailView key={current.id} item={current} collections={collections} close={() => select("")} />
+        </DialogContent>}
+      </Dialog>
+      <Dialog open={!!purging} onOpenChange={(open) => { if (!open) purge(undefined); }}>
+        {purging && <DialogContent>
+          <DialogTitle className="pr-6 leading-snug break-words">Xóa vĩnh viễn “{purging.title}”?</DialogTitle>
+          <DialogDescription>Toàn bộ ghi chú kèm theo cũng mất, không lấy lại được.</DialogDescription>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button autoFocus variant="outline" onClick={() => purge(undefined)}>Giữ lại</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => run(() => purgeItem(purging.id), () => purge(undefined))}>Xóa hẳn</Button>
+          </div>
         </DialogContent>}
       </Dialog>
     </PageShell>

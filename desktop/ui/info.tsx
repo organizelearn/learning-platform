@@ -79,7 +79,7 @@ export default function Info({ item, state, at, jump, removed, onClose, classNam
         <div className="flex flex-wrap items-center gap-1">
           <Button size="sm" variant="outline" disabled={item.missing}>Đổi tên</Button>
           <Button type="button" size="icon-sm" variant="ghost" aria-label="Đánh dấu yêu thích" aria-pressed={!!item.favorite} onClick={() => update({ favorite: !item.favorite })}>
-            <Star className={item.favorite ? "fill-primary text-primary" : ""} />
+            <Star className={item.favorite ? "fill-progress text-progress" : ""} />
           </Button>
           {item.trashed ? (
             <Button type="button" size="sm" variant="ghost" onClick={() => update({ trashed: false })}><Undo2 /> Khôi phục</Button>

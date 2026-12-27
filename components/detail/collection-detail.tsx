@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FolderOpen, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { editLibrary } from "@/app/actions/library";
 import { fold } from "@/lib/study/types";
 import { ItemGrid } from "../items/item-grid";
 import { ListToolbar, sorted, type Sort } from "../items/list-toolbar";
 import { PageHeader, PageShell } from "../page-header";
+import { EmptyState } from "../empty-state";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -58,9 +61,13 @@ export function CollectionDetail({ id, name, description, items }: CollectionDat
             onClick={() => run(() => editLibrary({ op: "membership", id: item.id, collection: id, add: false }))}>Bỏ khỏi bộ</Button>
         )} />
       ) : (
-        <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
-          {items.length ? "Không có mục phù hợp." : "Chưa có mục nào. Mở một mục trong thư viện rồi đánh dấu bộ sưu tập này."}
-        </p>
+        items.length ? (
+          <EmptyState icon={SearchX} title="Không có mục phù hợp" hint="Thử từ khóa khác."
+            action={<Button variant="outline" onClick={() => search("")}>Xóa từ khóa</Button>} />
+        ) : (
+          <EmptyState icon={FolderOpen} title="Bộ sưu tập này chưa có mục nào" hint="Mở một mục trong thư viện rồi đánh dấu bộ sưu tập này."
+            action={<Button asChild variant="outline"><Link href="/tai-lieu">Mở thư viện</Link></Button>} />
+        )
       )}
     </PageShell>
   );

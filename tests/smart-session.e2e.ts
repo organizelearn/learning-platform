@@ -94,6 +94,26 @@ test("Địa chỉ · Back, Forward và F5 giữ đúng màn hình, liên kết 
   await expect(page.getByRole("heading", { name: "Phiên học hôm nay" })).toBeVisible();
 });
 
+test("Mở bài từ đâu thì quay lại đúng nơi đó", async ({ page }) => {
+  await home(page);
+  const back = page.locator(".sh-reader .sh-back");
+  const current = page.getByRole("navigation").locator("[aria-current]");
+  await page.getByRole("button", { name: /^Chỉ mở bài:/ }).click();
+  await expect(back).toHaveText("Hôm nay");
+  await expect(current).toHaveText("Hôm nay");
+  await back.click();
+  await expect(page.getByRole("heading", { name: "Phiên học hôm nay" })).toBeVisible();
+  await page.evaluate(() => { location.hash = "#report"; });
+  await page.getByText(/^Chưa học: \d+ bài$/).click();
+  await page.getByRole("list").getByRole("button").first().click();
+  await expect(back).toHaveText("Tiến độ");
+  const title = await page.locator(".sh-reading h1").innerText();
+  await expect(page).toHaveTitle(title + " · Study Hub");
+  await back.click();
+  await expect(page).toHaveURL(/#report$/);
+  await expect(page.getByRole("heading", { name: "Tiến độ", level: 1 })).toBeVisible();
+});
+
 test("Màn hình 360 px · Không tab nào cuộn ngang", async ({ device }) => {
   const page = await device(phone);
   await home(page);

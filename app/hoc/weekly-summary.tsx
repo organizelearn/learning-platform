@@ -8,7 +8,7 @@ function Delta({ current, previous, unit = "" }: { current: number | null; previ
   if (current === null || previous === null) return null;
   const diff = current - previous;
   if (diff === 0) return <small>không đổi</small>;
-  const color = diff > 0 ? "#10b981" : "#e11d48";
+  const color = diff > 0 ? "var(--success)" : "var(--destructive)";
   return (
     <small style={{ color }}>
       {diff > 0 ? `+${diff}` : diff}
@@ -33,7 +33,7 @@ export function WeeklySummary({
       <div className="sh-heading" style={{ marginBottom: 10 }}>
         <div>
           <h2>{title ?? "Tổng kết tuần này"}</h2>
-          <small style={{ color: "var(--muted-foreground)" }}>{range} · so với tuần trước</small>
+          <small>{range} · so với tuần trước</small>
         </div>
         {onDismiss && (
           <button type="button" className="sh-link" onClick={onDismiss}>

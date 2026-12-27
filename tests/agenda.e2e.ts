@@ -35,10 +35,16 @@ test("TC-11 · Xem trước, áp dụng, giảm phút, hoàn tác ở Hôm nay",
   });
   expect(saved.status()).toBe(200);
   await home(page);
-  const box = page.getByRole("region", { name: "Lịch hôm nay" });
+  const box = page.getByRole("region", { name: "Lịch lộ trình hôm nay" });
+  // The sitting above is the one thing to start, so a proposal waits folded.
+  await expect(page.getByRole("button", { name: "Bắt đầu phiên hôm nay" })).toBeVisible();
+  await expect(box.getByText(/^Đề xuất · 0\/3 việc/)).toBeVisible();
+  await expect(box.getByRole("button", { name: "Áp dụng lịch này" })).toBeHidden();
+  await expect(page.locator(".sh-primary:visible")).toHaveCount(1);
+  await box.locator("summary").first().click();
   await expect(box.getByText("80 phút trong 90 phút")).toBeVisible();
   await box.getByRole("button", { name: "Áp dụng lịch này" }).click();
-  await expect(box.getByRole("heading", { name: "Lịch hôm nay" })).toBeVisible();
+  await expect(box.getByText(/^0\/3 việc/)).toBeVisible();
   await box.getByLabel("Số phút").fill("30");
   await expect(box.getByText(/Sẽ bỏ khỏi hôm nay: “.+”, “.+”/)).toBeVisible();
   await box.getByText("Để lại sau: 2 việc").click();
@@ -61,6 +67,6 @@ test("TC-11 · Xem trước, áp dụng, giảm phút, hoàn tác ở Hôm nay",
   await page.reload();
   await expect(box.getByText("0/3 việc · 80 phút")).toBeVisible();
   await expect(box.getByLabel("Số phút")).toBeHidden();
-  await box.getByRole("heading", { name: "Lịch hôm nay" }).click();
+  await box.getByText("Lịch lộ trình hôm nay").click();
   await expect(box.getByLabel("Số phút")).toBeVisible();
 });

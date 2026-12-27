@@ -78,17 +78,16 @@ export default function TopicPicker({
   const present = langs.filter(([id]) => topics.some((item) => langOf(item.track) === id));
 
   return (
-    <section className="sh-box sh-form">
-      <div className="sh-heading">
-        <h2>Luyện gõ theo chủ đề</h2>
+    <section className="sh-box sh-form" aria-label="Luyện gõ theo chủ đề">
+      <div className="sh-heading sh-pick-head">
+        <p>{several
+          ? "Chọn các chủ đề cùng ngôn ngữ để luyện chung một phiên. Gõ theo mẫu trước, sau đó nhìn nghĩa và tự gõ lại."
+          : "Bấm một chủ đề để xem từ và chọn cách luyện. Không cần đọc bài trước."}</p>
         <button className="sh-search" aria-pressed={several} disabled={loading}
           onClick={() => { setSeveral(!several); setSelected([]); }}>
           <ListChecks size={16} /> Chọn nhiều chủ đề
         </button>
       </div>
-      <p>{several
-        ? "Chọn các chủ đề cùng ngôn ngữ để luyện chung một phiên. Gõ theo mẫu trước, sau đó nhìn nghĩa và tự gõ lại."
-        : "Bấm một chủ đề để xem từ và chọn cách luyện. Không cần đọc bài trước."}</p>
       {present.length > 1 && (
         <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
           {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
@@ -129,7 +128,7 @@ export default function TopicPicker({
                 <small>{course(item)} · {total} từ</small>
               </span>
               {several ? checked && <Check size={18} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
-              <progress max={total} value={learned} aria-hidden />
+              <progress max={total} value={learned} data-done={(total > 0 && learned === total) || undefined} aria-hidden />
               <small>
                 {learned}/{total} đã học
                 {due > 0 ? <span className="sh-tag" data-state="due">{due} cần ôn</span>

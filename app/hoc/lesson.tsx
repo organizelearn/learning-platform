@@ -1,13 +1,16 @@
 import { useRef, useState } from "react";
 import { ArrowRight, BookOpenCheck, Check, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
-import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
+import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
+import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
 import LabRun from "./lab";
 import Text from "./markdown";
 import SentenceOrder from "./order";
 import PassagePractice from "./passage";
 import { QuestionView } from "./question";
+import type { PanelMode } from "./quick-panel";
 import { request } from "./request";
+import SelectTools from "./select-tools";
 import { useSubmit } from "./use-submit";
 
 type Props = {
@@ -20,6 +23,9 @@ type Props = {
   missing: Summary[];
   open: (item: Summary) => void;
   note: (link: Link) => void;
+  words: Dashboard["words"];
+  // Opens the panel next to the lesson with the text that was selected.
+  take: (mode: PanelMode, seed: Seed) => void;
   // Opens putting sentences together on a screen of its own.
   order: () => void;
   // Opens typing its words on a screen of its own. Left out inside a longer sitting.
@@ -322,6 +328,7 @@ function Practice({
                   <p>{receipt.explanation || card?.pronunciation}</p>
                 </div>
               )}
+              <div className="sh-start">
               {more > 0 && (
                 <button className="sh-primary" onClick={() => { clear(); setAt({ ...at, [step]: at[step] + 1 }); }}>
                   {step === "quiz" ? "Câu tiếp theo" : "Thẻ tiếp theo"} <ArrowRight size={16} />
@@ -330,6 +337,7 @@ function Practice({
               <button className={more > 0 ? "sh-search" : "sh-primary"} onClick={clear}>
                 <RotateCcw size={16} /> Làm lại
               </button>
+              </div>
             </div>
           ) : (
             controls
@@ -361,6 +369,8 @@ export default function LessonView(props: Props) {
   const [general, setGeneral] = useState(false);
   const [sheet, setSheet] = useState("");
   const [failed, setFailed] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  const article = useRef<HTMLElement>(null);
   const render = (body: string) => <Text>{body}</Text>;
   const inside = contents(lesson);
   return (
@@ -371,13 +381,18 @@ export default function LessonView(props: Props) {
       </li>
       {inside.length > 0 && (
         <li aria-current={props.done ? "step" : undefined}>
-          2. Luyện tập <small>{inside.join(" · ")}</small>
+          <button onClick={() => body.current?.querySelector(".sh-practice")?.scrollIntoView({
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          })}>
+            2. Luyện tập
+          </button>
+          <small>{inside.join(" · ")}</small>
         </li>
       )}
       {props.nextLesson && <li>{inside.length ? 3 : 2}. Bài tiếp theo</li>}
     </ol>
-    <div className="sh-columns">
-      <article className="sh-box sh-reading">
+    <div className="sh-columns" ref={body}>
+      <article className="sh-box sh-reading" ref={article}>
         <div className="sh-kicker">
           {lesson.item.track === "Kiến thức" ? (
             <>
@@ -450,6 +465,7 @@ export default function LessonView(props: Props) {
         </small>
       </article>
       <Practice {...props} />
+      <SelectTools area={article} lesson={lesson} words={props.words} take={props.take} />
     </div>
     </>
   );

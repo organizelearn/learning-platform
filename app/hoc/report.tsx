@@ -10,8 +10,10 @@ import {
   type Ratio,
 } from "@/lib/study/report";
 import { shortDay, titles } from "@/lib/study/plan";
+import { langOfCards } from "@/lib/study/skills";
 import type { Dashboard, Receipt, Summary } from "@/lib/study/types";
 import { AnalyticsCharts } from "./charts";
+import { CoverageTable } from "./coverage";
 import { Heatmap16 } from "./heatmap";
 import { MistakeAnalysis } from "./mistake-analysis";
 import { CardRun } from "./skills";
@@ -140,17 +142,23 @@ export default function ReportView({
     </>
   );
   if (mistakeIds && save) {
+    const run = langOfCards(data, mistakeIds);
     return (
-      <CardRun
-        run={{ mode: "recall", lang: "en", ids: mistakeIds }}
-        data={data}
-        save={save}
-        backName="Về Báo cáo"
-        exit={() => {
-          setMistakeIds(undefined);
-          refresh?.();
-        }}
-      />
+      <>
+        {!!run?.left && (
+          <small role="status">Còn {run.left} thẻ ở ngôn ngữ khác, luyện riêng sau phiên này.</small>
+        )}
+        <CardRun
+          run={{ mode: "recall", lang: run?.lang ?? "en", ids: run?.ids ?? mistakeIds }}
+          data={data}
+          save={save}
+          backName="Về Báo cáo"
+          exit={() => {
+            setMistakeIds(undefined);
+            refresh?.();
+          }}
+        />
+      </>
     );
   }
   return (
@@ -261,6 +269,18 @@ export default function ReportView({
           </div>
         );
       })}
+      {data.events.length > 0 && (
+        <>
+          <WeeklySummary report={thisWeek} />
+          <Heatmap16 data={data} />
+          <AnalyticsCharts data={data} />
+          <MistakeAnalysis
+            data={data}
+            onPracticeCards={save ? (ids) => setMistakeIds(ids) : undefined}
+          />
+        </>
+      )}
+      <CoverageTable items={data.items.filter((i) => topics.includes(i.id))} />
       {report.labs.length > 0 && (
         <details className="sh-box sh-gap">
           <summary>Bài thực hành: {report.labs.length}</summary>
@@ -282,33 +302,15 @@ export default function ReportView({
         </>
       )}
       {report.missing.length > 0 && (
-        <>
-          <div className="sh-section">
-            <h2>Chưa học: {report.missing.length} bài</h2>
-            {picked.length > 0 && (
-              <button onClick={() => commit(picked)}>
-                <CalendarPlus size={16} /> Đưa {picked.length} bài vào hôm nay
-              </button>
-            )}
-          </div>
+        <details className="sh-box sh-gap sh-fold">
+          <summary>Chưa học: {report.missing.length} bài</summary>
           {list(report.missing)}
-        </>
+        </details>
       )}
-      {picked.length > 0 && !report.missing.length && (
+      {picked.length > 0 && (
         <button className="sh-primary" onClick={() => commit(picked)}>
           <CalendarPlus size={16} /> Đưa {picked.length} bài vào hôm nay
         </button>
-      )}
-      {data.events.length > 0 && (
-        <>
-          <WeeklySummary report={thisWeek} />
-          <Heatmap16 data={data} />
-          <AnalyticsCharts data={data} />
-          <MistakeAnalysis
-            data={data}
-            onPracticeCards={save ? (ids) => setMistakeIds(ids) : undefined}
-          />
-        </>
       )}
     </>
   );

@@ -101,6 +101,36 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
   const filtering = isFiltering(filter);
   const levels = valuesOf(cards, "cefr"), types = valuesOf(cards, "partOfSpeech");
   const change = (more: Partial<WordFilter>) => setFilter({ ...filter, ...more });
+  const all = ways
+    .filter((w) => !w.extra || ((w.mode !== "pinyin" || lang === "zh") && wordsFor(w.mode, cards, stateOf).length > 0))
+    .map((way) => {
+      const { mode, needs } = way;
+      const chosen = pickWords(mode, shown, stateOf, size);
+      const missing =
+        !chosen.length ? (shown.length ? needs : "Bộ lọc không còn từ nào")
+          : mode === "listen" && !speak ? `Máy chưa có giọng đọc ${langNames[lang].replace("T", "t")}`
+            // With a single word there is no wrong meaning to choose from.
+            : mode === "meaning" && cards.length < 2 ? "Chủ đề cần từ 2 từ trở lên"
+              : "";
+      return { ...way, chosen, missing };
+    });
+  const suggested = (mode: TopicMode) => mode === "topic" || mode === "due";
+  const lead = all.filter((w) => !w.missing && suggested(w.mode));
+  const more = all.filter((w) => !w.missing && !suggested(w.mode));
+  const waiting = all.filter((w) => w.missing);
+  const wayButton = ({ mode, icon: Icon, name, about, chosen, missing }: (typeof all)[number]) => {
+    const fresh = chosen.filter((c) => !stateOf(c.id).learned).length;
+    return (
+      <button key={mode} disabled={!!missing} onClick={() => begin(mode === "due" ? "recall" : mode, chosen)}>
+        <Icon size={22} aria-hidden />
+        <span>
+          <strong>{name ?? modeNames[mode as PracticeMode]}</strong>
+          <small>{about}</small>
+          <b>{missing || `${chosen.length} từ` + (mode === "topic" ? (fresh ? ` · ${fresh} từ mới` : " · ôn lại từ yếu") : "")}</b>
+        </span>
+      </button>
+    );
+  };
   return (
     <>
       <button className="sh-back" onClick={back}>
@@ -127,6 +157,43 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
         <small>Đã học là từng trả lời đúng hoặc đã ôn thẻ. Đã thuộc là lịch ôn đã giãn tới 14 ngày trở lên.</small>
       </section>
 
+      {cards.length > 1 && (
+        <section className="sh-gap" aria-label="Lọc từ">
+          <h2>
+            Chọn từ để luyện <small>{shown.length}/{cards.length} từ</small>
+          </h2>
+          <div className="sh-filters" role="group" aria-label="Trạng thái từ">
+            {statuses.map(([id, name]) => (
+              <button key={id} aria-pressed={filter.status === id} onClick={() => change({ status: id })}>{name}</button>
+            ))}
+          </div>
+          <div className="sh-fields">
+            <label>
+              Tìm từ trong chủ đề
+              <input className="sh-input" type="search" value={filter.query} placeholder="Từ hoặc nghĩa" onChange={(e) => change({ query: e.target.value })} />
+            </label>
+            {levels.length > 0 && (
+              <label>
+                Cấp độ CEFR
+                <select className="sh-input" value={filter.cefr} onChange={(e) => change({ cefr: e.target.value })}>
+                  <option value="">Tất cả</option>
+                  {levels.map((l) => <option key={l}>{l}</option>)}
+                </select>
+              </label>
+            )}
+            {types.length > 0 && (
+              <label>
+                Từ loại
+                <select className="sh-input" value={filter.pos} onChange={(e) => change({ pos: e.target.value })}>
+                  <option value="">Tất cả</option>
+                  {types.map((t) => <option key={t} value={t}>{typeName(t)}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        </section>
+      )}
+
       <section className="sh-gap" aria-label="Chế độ luyện gõ">
         <h2>
           Chọn chế độ luyện gõ
@@ -147,29 +214,24 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
             </label>
           )}
         </div>
-        <div className="sh-modes">
-          {ways.filter((w) => !w.extra || ((w.mode !== "pinyin" || lang === "zh") && wordsFor(w.mode, cards, stateOf).length > 0)).map(({ mode, icon: Icon, name, about, needs }) => {
-            const chosen = pickWords(mode, shown, stateOf, size);
-            const label = name ?? modeNames[mode as PracticeMode];
-            const fresh = chosen.filter((c) => !stateOf(c.id).learned).length;
-            const missing =
-              !chosen.length ? (shown.length ? needs : "Bộ lọc không còn từ nào")
-                : mode === "listen" && !speak ? `Máy chưa có giọng đọc ${langNames[lang].replace("T", "t")}`
-                  // With a single word there is no wrong meaning to choose from.
-                  : mode === "meaning" && cards.length < 2 ? "Chủ đề cần từ 2 từ trở lên"
-                    : "";
-            return (
-              <button key={mode} disabled={!!missing} onClick={() => begin(mode === "due" ? "recall" : mode, chosen)}>
-                <Icon size={22} aria-hidden />
-                <span>
-                  <strong>{label}</strong>
-                  <small>{about}</small>
-                  <b>{missing || `${chosen.length} từ` + (mode === "topic" ? (fresh ? ` · ${fresh} từ mới` : " · ôn lại từ yếu") : "")}</b>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {lead.length > 0 && (
+          <>
+            <h3>Gợi ý</h3>
+            <div className="sh-modes" data-lead>{lead.map(wayButton)}</div>
+          </>
+        )}
+        {more.length > 0 && (
+          <>
+            <h3>Luyện thêm</h3>
+            <div className="sh-modes">{more.map(wayButton)}</div>
+          </>
+        )}
+        {waiting.length > 0 && (
+          <details className="sh-gap" open={!lead.length && !more.length ? true : undefined}>
+            <summary>Chưa sẵn sàng ({waiting.length} chế độ)</summary>
+            <div className="sh-modes">{waiting.map(wayButton)}</div>
+          </details>
+        )}
         {size === Infinity && shown.length > 50 && (
           <p><small>Mỗi phiên tối đa 50 từ, riêng Học bài mới tối đa {DECK_LIMIT} từ. Từ lâu chưa luyện được chọn trước.</small></p>
         )}
@@ -179,39 +241,6 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
         <h2>
           Danh sách từ <small role="status">{shown.length}/{cards.length} từ</small>
         </h2>
-        {cards.length > 1 && (
-          <>
-            <div className="sh-filters" role="group" aria-label="Trạng thái từ">
-              {statuses.map(([id, name]) => (
-                <button key={id} aria-pressed={filter.status === id} onClick={() => change({ status: id })}>{name}</button>
-              ))}
-            </div>
-            <div className="sh-fields">
-              <label>
-                Tìm từ trong chủ đề
-                <input className="sh-input" type="search" value={filter.query} placeholder="Từ hoặc nghĩa" onChange={(e) => change({ query: e.target.value })} />
-              </label>
-              {levels.length > 0 && (
-                <label>
-                  Cấp độ CEFR
-                  <select className="sh-input" value={filter.cefr} onChange={(e) => change({ cefr: e.target.value })}>
-                    <option value="">Tất cả</option>
-                    {levels.map((l) => <option key={l}>{l}</option>)}
-                  </select>
-                </label>
-              )}
-              {types.length > 0 && (
-                <label>
-                  Từ loại
-                  <select className="sh-input" value={filter.pos} onChange={(e) => change({ pos: e.target.value })}>
-                    <option value="">Tất cả</option>
-                    {types.map((t) => <option key={t} value={t}>{typeName(t)}</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-          </>
-        )}
         {shown.length > 0 ? (
           <ul className="sh-list sh-words">
             {shown.map((card) => {

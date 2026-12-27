@@ -29,11 +29,24 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   expect(new Set(words.map((w: { item: { id: string } }) => w.item.id)).size).toBe(2);
   expect(items.some((i: { keyword: string }) => i.keyword === "bank")).toBe(false);
 
+  // The note is written next to the word: the search and the open word stay.
+  const search = page.getByLabel("Tra từ");
+  await search.fill("bank");
   const river = page.locator("details").filter({ hasText: "bờ sông" });
   await river.locator("summary").click();
   await river.getByRole("button", { name: "Ghi chú" }).click();
-  await page.getByLabel("Tiêu đề").fill("Bờ sông");
-  await page.getByLabel("Nội dung Markdown").fill("Khác với [[bank]] chỉ tiền.");
+  const panel = page.getByRole("complementary", { name: "Ghi chú nhanh" });
+  await panel.getByLabel("Tiêu đề").fill("Bờ sông");
+  await panel.getByLabel("Nội dung").fill("Khác với [[bank]] chỉ tiền.");
+  await panel.getByRole("button", { name: "Lưu ghi chú" }).click();
+  await expect(panel.getByText("Đã lưu ghi chú.")).toBeVisible();
+  await panel.getByRole("button", { name: "Đóng ghi nhanh" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(search).toHaveValue("bank");
+  await expect(river).toHaveAttribute("open");
+  await page.getByRole("group", { name: "Phần kho" }).getByRole("button", { name: "Ghi chú" }).click();
+  await page.getByRole("button", { name: /Bờ sông/ }).click();
+  await page.getByRole("button", { name: "Sửa" }).click();
   await expect(page.getByText("khớp 2 mục, chọn một")).toBeVisible();
   await page.getByRole("button", { name: "bank · ngân hàng" }).click();
   await expect(page.getByText("khớp 2 mục")).toHaveCount(0);

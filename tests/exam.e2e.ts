@@ -134,6 +134,7 @@ test("TC-13, TC-16, TC-21 · Lab chưa đạt, hai nhánh câu, báo cáo và đ
   await expect(axis("Ghi nhớ")).toContainText("Chưa có dữ liệu");
   await expect(axis("Thi thử")).toContainText("Chưa có dữ liệu");
   await page.screenshot({ path: "test-results/report.png", fullPage: true });
+  await page.getByText(/^Chưa học: \d+ bài$/).click();
   await page.locator(".sh-rows input[type=checkbox]").first().check();
   await page.getByRole("button", { name: "Đưa 1 bài vào hôm nay" }).click();
   await expect(page.getByRole("heading", { name: /Lộ trình/ }).first()).toBeVisible();

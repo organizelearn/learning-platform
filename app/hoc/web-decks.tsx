@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArrowLeft, ArrowRight, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Pencil, Plus, Sparkles, Trash2, X, Layers, Download } from "lucide-react";
 import {
   blankCard, blankQuestion, cardsFrom, choiceFrom, DECK_LIMIT, deckProblems, deckTopic, draftFrom, fillFrom, forSuggest, GAP, mergeDecks, READING_LIMIT, sameDeck, SUGGEST_LIMIT,
   type Deck, type DeckCard, type DeckQuestion, type Suggestion,
 } from "@/lib/study/deck";
+import { ankiTsv, deckNotes } from "@/lib/study/anki";
 import type { DeckInput } from "@/lib/study/deck-input";
+import { useConfirm } from "./confirm";
+import { Empty } from "./empty";
+import { saveFile } from "./notebook";
 import { request } from "./request";
 import { useSubmit } from "./use-submit";
 
@@ -208,6 +212,7 @@ function Editor({ draft, setDraft, list, done, close }: {
   const [newer, setNewer] = useState<Stored>();
   // Counts replacements of the whole deck, so fields that keep their own text start again.
   const [turn, setTurn] = useState(0);
+  const [question, ask] = useConfirm();
   const { pending, busy, error, send, reset } = useSubmit<DeckInput, Saved>(() => undefined, "?my");
   const ready = clean(value);
   const problems = deckProblems(ready);
@@ -252,9 +257,11 @@ function Editor({ draft, setDraft, list, done, close }: {
     setMessage(both.length ? `Đã ghép. Chỗ cả hai cùng sửa lấy theo bản của bạn: ${both.slice(0, 5).join("; ")}. Xem lại rồi lưu.` : "Đã ghép hai bản. Xem lại rồi lưu.");
   }
   return (
+    <>
+    {question}
     <form className="sh-deck" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <button type="button" className="sh-back" onClick={() => {
-        if (!changed || confirm("Bỏ phần chưa lưu của bộ bài này?")) close();
+      <button type="button" className="sh-back" onClick={async () => {
+        if (!changed || await ask("Bỏ phần chưa lưu của bộ bài này?", { ok: "Bỏ thay đổi" })) close();
       }}><ArrowLeft size={16} /> Bộ bài của tôi</button>
       <div className="sh-heading"><h1>{draft.baseVersion ? "Sửa bộ bài" : "Bộ bài mới"}</h1></div>
       <fieldset key={turn} className="sh-plan" disabled={busy || !!pending}>
@@ -342,12 +349,13 @@ function Editor({ draft, setDraft, list, done, close }: {
         {draft.baseVersion > 0 && !pending && (value.archived ? (
           <button type="button" className="sh-search" disabled={busy || !!newer} onClick={() => void save(false)}>Dùng lại bộ này</button>
         ) : (
-          <button type="button" className="sh-link" disabled={busy || !!newer} onClick={() => {
-            if (confirm("Cất bộ này khỏi phần Bài học trên mọi máy? Kết quả cũ vẫn giữ, và bạn có thể dùng lại sau.")) void save(true);
+          <button type="button" className="sh-link" disabled={busy || !!newer} onClick={async () => {
+            if (await ask("Cất bộ này khỏi phần Bài học trên mọi máy? Kết quả cũ vẫn giữ, và bạn có thể dùng lại sau.", { ok: "Cất bộ này" })) void save(true);
           }}><Archive size={15} /> Cất bộ bài</button>
         ))}
       </div>
     </form>
+    </>
   );
 }
 
@@ -381,6 +389,21 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
       setBusy(false);
     }
   }
+  async function exportAnki({ key, title }: Saved) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { value } = await request<Stored>("?deck=" + key);
+      const notes = deckNotes(value);
+      const left = value.cards.length + value.questions.length - notes.length;
+      saveFile(`bo-bai-${key.slice(0, 8)}-anki.tsv`, ankiTsv("Study Hub::" + title, notes), "text/tab-separated-values");
+      setMessage(`Đã xuất ${notes.length} thẻ Anki từ “${title}”.` + (left ? ` Bỏ ${left} câu nghe vì tệp không có âm thanh.` : ""));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không xuất được bộ bài.");
+    } finally {
+      setBusy(false);
+    }
+  }
   if (!list)
     return error ? (
       <><p role="alert">{error}</p><button className="sh-search" onClick={() => void load()}>Thử lại</button></>
@@ -397,21 +420,26 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
           window.scrollTo(0, 0);
         }} />
     );
+  const begin = () => {
+    setMessage("");
+    setDraft({ key: crypto.randomUUID(), baseVersion: 0, value: draftFrom("", "") });
+  };
   const day = (at: string) => new Date(at).toLocaleDateString("vi-VN");
   return (
     <>
       <div className="sh-heading">
         <h1>Bộ bài của tôi</h1>
-        <button className="sh-search" onClick={() => {
-          setMessage("");
-          setDraft({ key: crypto.randomUUID(), baseVersion: 0, value: draftFrom("", "") });
-        }}><Plus size={16} /> Tạo bộ bài mới</button>
+        <button className="sh-search" onClick={begin}><Plus size={16} /> Tạo bộ bài mới</button>
       </div>
       {list.demo && <p>Đây là bản thử. Bộ bài lưu ở đây không vào tài khoản thật.</p>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       {!list.decks.length ? (
-        <p>Chưa có bộ bài nào. Bộ bạn tạo ở đây hoặc ở Kho tài liệu máy trên Windows đều hiện trong Bài học và Ôn thẻ.</p>
+        <Empty icon={Layers} title="Chưa có bộ bài nào" action={
+          <button className="sh-search" onClick={begin}><Plus size={16} /> Tạo bộ đầu tiên</button>
+        }>
+          Bộ bạn tạo ở đây hoặc ở Kho tài liệu máy trên Windows đều hiện trong Bài học và Ôn thẻ.
+        </Empty>
       ) : (
         <ul className="sh-list sh-rows">
           {list.decks.toSorted((a, b) => Number(a.archived) - Number(b.archived) || b.at.localeCompare(a.at)).map((d) => (
@@ -420,6 +448,7 @@ export default function WebDecks({ draft, setDraft, refresh, study }: {
                 <strong>{d.title}</strong>
                 <small>{d.archived ? "Đã cất" : "Đang dùng"} · cập nhật {day(d.at)}</small>
               </span>
+              <button className="sh-link" aria-label={"Xuất Anki " + d.title} disabled={busy} onClick={() => void exportAnki(d)}><Download size={14} /> Anki</button>
               <button className="sh-link" aria-label={"Sửa " + d.title} disabled={busy} onClick={() => void edit(d.key)}><Pencil size={14} /> Sửa</button>
               {!d.archived && (
                 <button className="sh-search" aria-label={"Học ngay " + d.title} onClick={() => study(deckTopic(d.key))}>Học ngay <ArrowRight size={15} /></button>

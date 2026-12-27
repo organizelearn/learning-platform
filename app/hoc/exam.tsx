@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Trash2, ClipboardList } from "lucide-react";
 import {
   checkBlueprint,
   describeBlueprint,
@@ -14,6 +14,7 @@ import type { ExamInput, OpenRun } from "@/lib/study/exam-store";
 import { titles } from "@/lib/study/plan";
 import { fold, questionCountOf, questionsIn, type Dashboard, type Summary } from "@/lib/study/types";
 import { stamp } from "./device";
+import { Empty } from "./empty";
 import { request } from "./request";
 import { useSubmit } from "./use-submit";
 
@@ -735,10 +736,12 @@ export default function Exams({
         </button>
       </div>
       {!exams.length && (
-        <p>
+        <Empty icon={ClipboardList} title="Chưa có đề cương" action={
+          <button className="sh-search" onClick={() => setEditing("new")}><Plus size={16} /> Nhập đề cương đầu tiên</button>
+        }>
           Ghi lại cấu trúc kỳ thi từ nguồn công khai, chia phần và trọng số, rồi
           gắn bài học để theo dõi và thi thử.
-        </p>
+        </Empty>
       )}
       {(error || failed) && <p role="alert">{error || failed}</p>}
       <div className="sh-list">

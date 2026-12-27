@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import CanvasBoard, { type BoardData } from "@/components/detail/canvas-board";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -655,8 +656,12 @@ function Shelf({ state }: { state: Open }) {
               <ul className="overflow-hidden rounded-xl border bg-card">
                 {list.slice(0, limit).map((i) => {
                   const Icon = iconOf(i);
+                  const at = i.position;
+                  const percent = at?.total ? Math.min(100, Math.round((100 * (at.page ?? at.seconds ?? 0)) / at.total)) : undefined;
+                  const unfinished = percent !== undefined && percent > 0 && percent < 100;
                   return (
-                    <li key={i.id} className="border-b last:border-0">
+                    <li key={i.id} className={"border-b last:border-0" + (unfinished ? " resume-rail" : "")}
+                      style={unfinished ? { "--rail-fill": percent + "%" } as React.CSSProperties : undefined}>
                       <button type="button" draggable={i.kind === "file" && !i.missing} onClick={() => openFromList(i.id)}
                         onDragStart={(e) => { e.dataTransfer.setData(MOVE, i.id); e.dataTransfer.effectAllowed = "move"; }}
                         className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-accent">
@@ -666,18 +671,24 @@ function Shelf({ state }: { state: Open }) {
                           {(i.folder || i.missing) && <small className="block truncate text-muted-foreground">{i.missing ? "Không thấy tệp · " : ""}{i.folder}</small>}
                         </span>
                         {i.tags?.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-muted px-2 py-0.5 text-utility">{t}</span>)}
-                        {i.position?.total && <span className="tabular text-utility text-progress-text">{Math.round((100 * (i.position.page ?? i.position.seconds ?? 0)) / i.position.total)}%</span>}
-                        {i.favorite && <Star className="size-3.5 fill-primary text-primary" aria-label="Yêu thích" />}
+                        {percent !== undefined && <span className={"tabular text-utility " + (unfinished ? "text-progress-text" : "text-muted-foreground")}>{percent}%</span>}
+                        {i.favorite && <Star className="size-3.5 fill-progress text-progress" aria-label="Yêu thích" />}
                       </button>
                     </li>
                   );
                 })}
               </ul>
             ) : childFolders.length === 0 ? (
-              <div className="grid justify-items-center gap-3 rounded-xl border border-dashed p-12 text-center">
-                <FolderPlus className="size-8 text-muted-foreground" />
-                <p className="text-muted-foreground">{query ? "Không có mục phù hợp." : "Chưa có gì ở đây. Kéo tệp từ Explorer vào, hoặc bấm Thêm tệp."}</p>
-              </div>
+              query ? (
+                <EmptyState icon={Search} title="Không có mục phù hợp" hint="Thử từ khóa khác."
+                  action={<Button variant="outline" onClick={() => setQuery("")}>Xóa từ khóa</Button>} />
+              ) : place.type !== "all" && place.type !== "folder" ? (
+                <EmptyState icon={Library} title="Mục này đang trống" hint="Mở một tài liệu rồi đánh dấu, gắn nhãn hoặc thêm vào bộ sưu tập."
+                  action={<Button variant="outline" onClick={() => go({ type: "all" })}>Xem mọi tài liệu</Button>} />
+              ) : (
+                <EmptyState icon={FolderPlus} title="Chưa có gì ở đây" hint="Kéo tệp từ Explorer vào, hoặc chọn tệp trên máy."
+                  action={<Button variant="outline" onClick={() => attempt(async () => reportAdded(await call<Added | undefined>("pickFiles", folder)))}><FilePlus2 /> Chọn tệp</Button>} />
+              )
             ) : null}
             {list.length > limit && <Button variant="ghost" className="mt-3" onClick={() => setLimit(limit + 200)}>Xem thêm</Button>}
           </main>
