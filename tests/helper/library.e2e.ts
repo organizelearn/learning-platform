@@ -17,6 +17,8 @@ async function openShelf(app: ElectronApplication, pick?: string) {
   const popup = app.waitForEvent("window");
   await first.getByRole("button", { name: "Kho tài liệu máy", exact: true }).click();
   const win = await popup;
+  // Wide enough for every side panel, whatever the screen: on a small one Windows shrinks the window.
+  await win.setViewportSize({ width: 1280, height: 800 });
   win.on("pageerror", (e) => errors.push(e.message));
   win.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   if (pick) {
@@ -535,14 +537,14 @@ test("Kho tài liệu máy · Chuyển sang Học tập và Tiện ích, giữ b
   const address = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   writeFileSync(path.join(data, "helper.json"), JSON.stringify({ address }));
   const app = await launch(data);
-  // The window in front, by title, as the owner sees it.
+  // By address: the launcher is the only page opened from a file, packaged or not.
   const shown = (part: string) =>
     app.evaluate(({ BrowserWindow }, text) => BrowserWindow.getAllWindows().some((w: { isVisible(): boolean; webContents: { getURL(): string } }) => w.isVisible() && w.webContents.getURL().includes(text)), part);
   try {
     const { win } = await openShelf(app, root);
     await expect(row(win, "bài.md")).toBeVisible();
     await expect(win).toHaveTitle("Kho tài liệu máy · Study Hub");
-    await expect.poll(() => shown("desktop/index.html")).toBe(false);
+    await expect.poll(() => shown("file:")).toBe(false);
     const go = (name: string) => win.getByRole("group", { name: "Chuyển cửa sổ" }).getByRole("button", { name }).click();
     await win.screenshot({ path: "test-results/library-switch.png" });
 
@@ -560,7 +562,7 @@ test("Kho tài liệu máy · Chuyển sang Học tập và Tiện ích, giữ b
     expect(loads).toBe(1);
 
     await go("Tiện ích Windows");
-    await expect.poll(() => shown("desktop/index.html")).toBe(true);
+    await expect.poll(() => shown("file:")).toBe(true);
 
     // The same from the keyboard. Keys sent by Playwright never reach a native menu.
     const press = (part: string, keyCode: string) =>
@@ -570,9 +572,9 @@ test("Kho tài liệu máy · Chuyển sang Học tập và Tiện ích, giữ b
         for (const type of ["rawKeyDown", "keyUp"]) target.webContents.sendInputEvent({ type, keyCode: key, modifiers: ["control"] });
       }, [part, keyCode]);
     await press("study-local", "1");
-    await expect.poll(() => shown("desktop/index.html")).toBe(false);
+    await expect.poll(() => shown("file:")).toBe(false);
     await press("study-local", "3");
-    await expect.poll(() => shown("desktop/index.html")).toBe(true);
+    await expect.poll(() => shown("file:")).toBe(true);
     expect(loads).toBe(1);
 
     // The buttons gave the library nothing but two windows.
