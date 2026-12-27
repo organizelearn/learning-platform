@@ -37,7 +37,7 @@ const part = z.string().regex(/^[a-z][a-z0-9-]*$/).max(80);
 const practice = z
   .object({
     session: z.string().uuid(),
-    mode: z.enum(["topic", "recall", "cloze", "listen", "pinyin", "meaning", "wordFamily", "synonyms", "collocations"]),
+    mode: z.enum(["topic", "copy", "recall", "cloze", "listen", "pinyin", "meaning", "wordFamily", "synonyms", "collocations"]),
     phase: z.enum(["copy", "test", "correction"]),
     hinted: z.boolean(),
     ms: z.number().int().min(0).max(3_600_000),
@@ -55,6 +55,7 @@ const practice = z
   })
   .strict()
   .refine((p) => {
+    if (p.mode === "copy" && (p.hinted || p.phase !== "copy" || p.start?.copy === false)) return false;
     if (p.mode !== "topic") return (p.start?.topics.length ?? 0) <= 50;
     if (p.hinted || p.phase === "correction") return false;
     return !p.start || (p.start.copy && !!p.start.cards && p.phase === "copy");
@@ -199,8 +200,9 @@ export function grade(
     if (item.personal) throw new StudyError("Từ riêng không có bài để xác nhận.");
     return receipt;
   }
-  const topicPractice = input.kind === "practice" && input.practice?.mode === "topic" && input.cardId;
-  if (!completed && !topicPractice)
+  // Words can be practised before the lesson is read, as long as the answer names its card.
+  const namedPractice = input.kind === "practice" && !!input.cardId;
+  if (!completed && !namedPractice)
     throw new StudyError("Hãy xác nhận đã đọc bài trước khi luyện.");
   if (input.kind === "recall" && card)
     return { ...receipt, version: card.version, cardId: card.id };

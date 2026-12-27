@@ -275,9 +275,9 @@ export function provisional(
 async function overlay(dashboard: Dashboard): Promise<Dashboard> {
   const have = new Set(dashboard.events.map((e) => e.id));
   const pending = state.ops.filter((op) => op.state !== "blocked" && !have.has(op.id));
-  // Replaying an offline topic session needs the grade of each recall to rebuild its queue.
+  // Replaying an offline practice session needs the grade of each recall to rebuild its queue.
   const topics = new Set(pending
-    .filter(({ body }) => body.practice?.mode === "topic")
+    .filter(({ body }) => body.kind === "practice")
     .map(({ body }) => body.topicId));
   const lessons = new Map(await Promise.all([...topics].map(async (id) =>
     [id, await readKept<Lesson>("lesson:" + id)] as const,

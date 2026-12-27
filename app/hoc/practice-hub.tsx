@@ -21,9 +21,12 @@ type Props = {
 };
 const tabs: [PracticeTab, string][] = [
   ["due", "Ôn đến hạn"],
+  ["typing", "Luyện gõ"],
   ["skills", "Theo kỹ năng"],
-  ["more", "Tự chọn & Trò chơi"],
+  ["more", "Xếp câu & Trò chơi"],
 ];
+
+const BACK = "Về Luyện tập";
 
 type Run =
   | { kind: "order"; lesson: Lesson; digest: string }
@@ -57,16 +60,16 @@ function More({ data, save, refresh, go, sentences }: Props) {
   if (run?.kind === "order")
     return (
       <SentenceOrder key={run.lesson.item.id} lesson={run.lesson} digest={run.digest} lessons={sentences} events={events}
-        save={save} change={(item) => void order(item)} exit={close} exitName="Về Tự chọn" />
+        save={save} change={(item) => void order(item)} exit={close} exitName={BACK} />
     );
   if (run?.kind === "pairs") return <Game data={data} refresh={refresh} back={close} />;
   if (run?.kind === "speed")
     return (
-      <SpeedRun lang={run.lang} data={data} refresh={refresh} back={close} backName="Về Tự chọn"
+      <SpeedRun lang={run.lang} data={data} refresh={refresh} back={close} backName={BACK}
         again={(ids) => setRun({ kind: "cards", lang: run.lang, ids })} />
     );
   if (run?.kind === "cards")
-    return <CardRun run={{ mode: "recall", lang: run.lang, ids: run.ids }} data={data} save={save} exit={close} backName="Về Tự chọn" />;
+    return <CardRun run={{ mode: "recall", lang: run.lang, ids: run.ids }} data={data} save={save} exit={close} backName={BACK} />;
 
   const { due, fresh, later } = buildDeck(cardItems(data), events, data.today, data.timezone, data.rules);
   const cards = [...due, ...fresh, ...later];
@@ -75,7 +78,10 @@ function More({ data, save, refresh, go, sentences }: Props) {
   const recent = [events.find((e) => e.passage?.task === "order")?.topicId, events[0]?.topicId];
   const next = recent.flatMap((id) => sentences.find((i) => i.id === id) ?? [])[0] ?? sentences[0];
   return (
-    <Practice data={data} save={save} refresh={refresh} browse={() => go({ view: "library", tab: "lessons" })}>
+    <>
+      <div className="sh-heading">
+        <h1>Xếp câu & Trò chơi</h1>
+      </div>
       {error && <p role="alert">{error}</p>}
       <div className="sh-cards">
         {next && (
@@ -109,6 +115,14 @@ function More({ data, save, refresh, go, sentences }: Props) {
           </button>
         ))}
       </div>
+      {!next && settings.games && cards.length < 2 && (
+        <>
+          <p>Học xong một bài có câu hoặc luyện gõ vài từ thì phần này sẽ có bài.</p>
+          <button className="sh-primary" onClick={() => go({ view: "practice", tab: "typing" })}>
+            Luyện gõ theo chủ đề <ArrowRight size={16} />
+          </button>
+        </>
+      )}
       {!settings.games && (
         <section className="sh-box sh-gap" aria-label="Trò chơi">
           <p>Ghép cặp và thử thách tốc độ đang tắt. Điểm chơi tách khỏi kết quả học.</p>
@@ -117,7 +131,7 @@ function More({ data, save, refresh, go, sentences }: Props) {
           </button>
         </section>
       )}
-    </Practice>
+    </>
   );
 }
 
@@ -131,6 +145,11 @@ export default function PracticeHub({ tab, ...props }: Props & { tab: PracticeTa
         ))}
       </div>
       {tab === "due" && <Review data={data} save={save} refresh={refresh} go={go} />}
+      {tab === "typing" && (
+        <Practice data={data} save={save} refresh={refresh} read={(item) => open(item)}
+          browse={() => go({ view: "library", tab: "lessons" })}
+          packs={() => go({ view: "library", tab: "packs" })} />
+      )}
       {tab === "skills" && <Skills data={data} save={save} refresh={refresh} open={open} go={go} />}
       {tab === "more" && <More {...props} />}
     </>

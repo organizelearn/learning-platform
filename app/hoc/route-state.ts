@@ -1,9 +1,11 @@
 // Which screen is open, kept in the part of the address after #. It never reaches the server.
 // Nothing here touches the window, so the tests can call it directly.
-export type PracticeTab = "due" | "skills" | "more";
+export type PracticeTab = "due" | "typing" | "skills" | "more";
 export type LibraryTab = "lessons" | "packs" | "decks" | "words" | "notes" | "drafts";
 export type ReportTab = "overview" | "exams" | "history";
 export type SettingsTab = "learning" | "device";
+// What fills the screen instead of the text of a lesson.
+export type LessonMode = "order" | "practice";
 
 export type RouteState =
   | { view: "today" }
@@ -12,14 +14,15 @@ export type RouteState =
   | { view: "plan" }
   | { view: "report"; tab: ReportTab }
   | { view: "settings"; tab: SettingsTab }
-  | { view: "lesson"; topicId: string; mode?: "order" };
+  | { view: "lesson"; topicId: string; mode?: LessonMode };
 export type MainView = RouteState["view"];
 
 // The first tab of a view is the one a bare address opens.
-const practice = ["due", "skills", "more"] as const;
+const practice = ["due", "typing", "skills", "more"] as const;
 const library = ["lessons", "packs", "decks", "words", "notes", "drafts"] as const;
 const report = ["overview", "exams", "history"] as const;
 const settings = ["learning", "device"] as const;
+const lessonModes = ["order", "practice"] as const;
 const SUBJECTS = "Kiến thức";
 
 function decode(text: string) {
@@ -67,7 +70,8 @@ export function parseHash(hash: string): RouteState {
     }
     case "lesson": {
       const topicId = decode(part ?? "");
-      return topicId ? { view, topicId, ...(options.get("mode") === "order" ? { mode: "order" as const } : {}) } : today;
+      const mode = lessonModes.find((m) => m === options.get("mode"));
+      return topicId ? { view, topicId, ...(mode ? { mode } : {}) } : today;
     }
     default:
       return today;

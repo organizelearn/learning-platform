@@ -189,6 +189,23 @@ test("DB thử · Luyện chủ đề chỉ mở đúng thẻ đã gõ và giữ
   assert.deepEqual(deck.later.map((d) => d.term), ["LIFO"]);
 });
 
+test("DB thử · Mọi chế độ gõ chạy được khi chưa đọc bài, chỉ mở thẻ đã gõ", async () => {
+  const learner = { demo: false as const, owner: "mode-learner" };
+  await db.user.create({ data: { id: learner.owner, email: "mode@example.test", name: "Learner", emailVerified: true } });
+  const type = (mode: string, phase: string, cardId?: string) => send({
+    kind: "practice", ...(cardId ? { cardId } : {}), response: "LIFO",
+    practice: { session: randomUUID(), mode, phase, hinted: false, ms: 500 },
+  });
+  await assert.rejects(submit(learner, type("recall", "test")), /đã đọc/);
+  assert.equal((await submit(learner, type("copy", "copy", "vocab-lifo"))).correct, true);
+  assert.equal((await submit(learner, type("recall", "test", "vocab-lifo"))).correct, true);
+  const items = catalog.entries.map((e) => e.lesson.item);
+  const { due, fresh, later } = buildDeck(items, await historyFor(learner), "2026-12-27", "Asia/Ho_Chi_Minh");
+  assert.deepEqual([due.length, fresh.map((d) => d.term), later.length], [0, ["LIFO"], 0]);
+  await assert.rejects(submit(learner, send({ kind: "recall", cardId: "vocab-fifo", response: "remember" })), /đã đọc/);
+  await submit(learner, send({ kind: "recall", cardId: "vocab-lifo", response: "remember" }));
+});
+
 test("DB thử · Trả lời câu cuối khi mất mạng, bài đổi đáp án, gửi lại cả lượt cũ lẫn mới", async () => {
   const say = (extra: Record<string, unknown>) => send({ occurredAt: at(10), ...extra });
   const done = [say({ kind: "complete" }), say({ kind: "complete", topicId: "topic-cu" })];

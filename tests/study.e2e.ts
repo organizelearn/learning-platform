@@ -29,7 +29,7 @@ test("Điện thoại học và gõ Hán tự, desktop đọc lại lịch sử"
   await mobile.locator(".sh-option").filter({ hasText: "林" }).click();
   await mobile.getByRole("button", { name: "Nộp đáp án" }).click();
   await expect(mobile.getByText(/Chính xác!/)).toBeVisible();
-  await mobile.getByRole("button", { name: "Luyện gõ" }).click();
+  await mobile.getByRole("button", { name: "Luyện gõ", exact: true }).click();
   const field = mobile.getByPlaceholder("Nhập chữ Hán");
   await field.fill("你好");
   await field.dispatchEvent("compositionstart");
@@ -123,7 +123,7 @@ test("Mất phản hồi khi gõ Anh, Gửi lại chỉ lưu một lượt", asy
   await page.getByRole("searchbox").fill("quay le tan");
   await page.getByRole("button", { name: /Quầy lễ tân.*TOEIC 225/ }).first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
-  await page.getByRole("button", { name: "Luyện gõ" }).click();
+  await page.getByRole("button", { name: "Luyện gõ", exact: true }).click();
   const ids: string[] = [];
   await page.route("**/api/study", async route => {
     if (route.request().method() !== "POST") return route.continue();

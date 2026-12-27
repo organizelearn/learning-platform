@@ -698,13 +698,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 10px;
-  max-height: min(42vh, 360px);
-  overflow-y: auto;
-  padding: 5px;
-  margin: 16px -5px 0;
+  margin-top: 16px;
 }
 .sh .sh-topic-grid button {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  gap: 0 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 15px;
@@ -719,6 +719,192 @@
   display: block;
   color: var(--muted-foreground);
   margin-top: 3px;
+}
+.sh .sh-topic-grid progress {
+  grid-column: 1 / -1;
+  margin: 12px 0 4px;
+}
+.sh .sh-topic-grid progress + small {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+.sh-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 20px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.sh-tag[data-state="due"] {
+  background: var(--destructive);
+  color: var(--card);
+}
+.sh-tag[data-state="learned"],
+.sh-tag[data-state="mastered"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.sh-tag[data-state="mastered"] {
+  font-weight: 700;
+}
+.sh-topic-start {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: var(--card);
+}
+/* Hidden overflow would keep the bar from following the screen. */
+.sh-box:has(> .sh-topic-start) {
+  overflow: clip;
+}
+@media (max-width: 760px) {
+  /* Above the main navigation, which is at the bottom here. */
+  .sh-topic-start {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+.sh-form > .sh-heading {
+  flex-wrap: wrap;
+}
+.sh-form > .sh-heading h2 {
+  margin: 0;
+}
+.sh-pack-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 26px;
+}
+.sh-pack-hint .sh-start {
+  margin: 0;
+}
+.sh .sh-topic-facts {
+  margin-top: 0;
+}
+.sh-topic-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+.sh .sh-topic-options .sh-choicebar {
+  margin: 10px 0;
+}
+.sh .sh-topic-options .sh-choicebar button {
+  padding: 8px 14px;
+}
+.sh-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.sh .sh-modes button {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.sh .sh-modes button:first-child {
+  border-color: var(--primary);
+}
+.sh-modes button:enabled:hover {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.sh-modes svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--primary);
+}
+.sh-modes span {
+  min-width: 0;
+}
+.sh-modes b {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--primary);
+}
+.sh-modes button:disabled b {
+  color: var(--muted-foreground);
+}
+.sh-words {
+  list-style: none;
+  padding: 0;
+}
+.sh-words li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+}
+.sh-words li + li {
+  border-top: 1px solid var(--border);
+}
+.sh-words li > div {
+  flex: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sh-words li > div:first-of-type {
+  flex: 1;
+}
+.sh-words li > .sh-word-state {
+  flex: 0 0 92px;
+  text-align: right;
+}
+.sh-words strong + .sh-tag {
+  margin-left: 6px;
+}
+.sh .sh-words button {
+  padding: 9px;
+  border-radius: 10px;
+  color: var(--primary);
+}
+.sh-words button:hover {
+  background: var(--accent);
+}
+@media (max-width: 600px) {
+  .sh-words li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .sh-words li > div {
+    grid-column: 2;
+  }
+  .sh-words li > .sh-word-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+  .sh .sh-words button {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+.sh .sh-practise {
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .sh-week {
   grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));

@@ -1,4 +1,4 @@
-import { home, test, expect, phone, nav } from "./fixtures";
+import { home, test, expect, phone, nav, practise } from "./fixtures";
 import { searchLessons } from "../lib/study/search";
 
 const data = async (page: import("@playwright/test").Page) =>
@@ -46,7 +46,8 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   // Own words are cards at once, next to the ones from lessons.
   await nav(page, "Luyện tập");
   await expect(page.getByText("0 đến hạn · 2 thẻ mới")).toBeVisible();
-  await page.getByRole("button", { name: "Luyện gõ" }).click();
+  await practise(page, "Luyện gõ");
+  await page.getByRole("button", { name: "Thẻ đã mở" }).click();
   await page.getByLabel("Chép một lượt trước khi nhớ").uncheck();
   await page.getByRole("button", { name: "Bắt đầu 2 thẻ" }).click();
   await page.getByLabel("Câu trả lời").fill("bank");

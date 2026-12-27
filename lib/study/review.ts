@@ -112,7 +112,7 @@ export function reviewAccess(events: Receipt[]) {
   for (const event of events) {
     if (event.kind === "complete") read.add(event.topicId);
     // Only the submitted card counts, never the full list in practice.start.
-    if (event.kind === "practice" && event.practice?.mode === "topic" && event.cardId)
+    if (event.kind === "practice" && event.cardId)
       practised.add(event.topicId + ":" + event.cardId);
   }
   return (topicId: string, cardId: string) =>

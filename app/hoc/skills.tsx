@@ -348,7 +348,7 @@ export default function Skills({ data, save, refresh, open, go }: {
     byCard("meaning"), byList("wordFamily"), byList("synonyms"), byList("collocations"),
   ];
   const typing: Row[] = [
-    { name: "Gõ theo mẫu rồi gõ nhớ", ...(cards || toCards ? { ready: cards ? `${cards} thẻ` : "Học theo chủ đề", start: () => go({ view: "practice", tab: "more" }) } : { lesson: toCards }) },
+    { name: "Gõ theo mẫu rồi gõ nhớ", ...(cards || toCards ? { ready: cards ? `${cards} thẻ` : "Theo chủ đề", start: () => go({ view: "practice", tab: "typing" }) } : { lesson: toCards }) },
     ...(lang === "zh" ? [byCard("pinyin")] : []),
     ...(typed ? [game({ name: "Thử thách tốc độ", ...(cards ? { ready: data.game.best?.[lang] ? `Nhanh nhất ${data.game.best[lang].speed} ${lang === "zh" ? "chữ/phút" : "WPM"}` : "60 giây chép từ", start: () => start({ speed: lang }) } : { lesson: toCards }) })] : []),
     { name: "Từ hay sai", ...(wrong.cards.length ? { ready: `${wrong.cards.length} thẻ sai ở lần gần nhất`, start: () => start({ cards: { mode: "recall", lang, ids: wrong.cards } }) } : { needs: "Chưa có từ nào sai" }) },

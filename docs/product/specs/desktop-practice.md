@@ -60,6 +60,18 @@
 
 Chọn câu/đoạn có thứ tự, ngôn ngữ và nguồn. Hiển thị từng câu, nghe nếu có giọng, cho gõ hoặc dịch, lưu vị trí theo revision. Chép so với văn bản gốc, hiển thị thêm, thiếu, thay thế và độ chính xác. Không dùng cách tách theo khoảng trắng của tiếng Anh cho chữ Hán. Dịch và nói có thể có nhiều câu đúng, chỉ tự so với mẫu và checklist. Câu đọc hiểu xác định mới chấm theo quiz. IELTS giữ riêng branch academic/general trong lượt, chung contentId của topic. HSK có hai chiều dịch. Thiếu ghi âm không cấp điểm nghe. Offline chỉ dùng văn bản, giọng và đáp án được phép trong gói.
 
+## Luyện gõ theo chủ đề
+
+> Thêm 27/12/2026, chưa nghiệm thu. Dùng chung US-20.
+
+Mở từ **Luyện tập → Luyện gõ** hoặc nút **Luyện gõ chủ đề này** trong bài có thẻ từ.
+
+- **Trước khi đọc bài.** Lượt gõ phải nêu đúng thẻ. Máy chủ nhận mọi chế độ gõ, chỉ mở ôn thẻ đó và không đánh dấu bài đã đọc.
+- **Trạng thái từ.** Đã học là từng trả lời đúng hoặc đã ôn thẻ. Đã thuộc là khoảng ôn từ 14 ngày, giống báo cáo. Cần ôn là đến hạn theo lịch thẻ.
+- **Chọn từ.** Học bài mới và Chép từ lấy từ chưa học trước. Các chế độ khác lấy từ đến hạn và hay sai trước. Cùng mức thì từ lâu chưa luyện đi trước. Mỗi phiên tối đa 50 từ, riêng Học bài mới tối đa 200.
+- **Chép từ.** Chỉ có pha chép, không có gợi ý, không đổi lịch và không tính vào từ hay sai.
+- **Chưa đủ dữ liệu.** Pinyin, họ từ, đồng nghĩa và cụm từ chỉ hiện khi chủ đề có dữ liệu. Điền câu, đoán nghĩa và nghe nói rõ còn thiếu gì.
+
 ## Luyện theo kỹ năng
 
 > Đã chạy trên máy phát triển 26/12/2026 bằng dữ liệu thử, chưa nghiệm thu. Dùng chung US-20, US-21 và US-24.
