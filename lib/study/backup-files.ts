@@ -3,6 +3,7 @@ import { createReadStream, existsSync, lstatSync, readdirSync } from "node:fs";
 import { mkdir, open, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { PrismaClient } from "@/lib/generated/prisma/client";
+import { wordImageKey, wordObject } from "../storage/word-key";
 import {
   BACKUP_VERSION,
   countRows,
@@ -108,7 +109,9 @@ export async function restoreAll(
   // Files first: one that is left over does no harm, a row without its file does.
   for (const file of manifest.files) {
     if (!file.path.startsWith("files/")) continue;
-    const key = file.path.slice(6);
+    const original = file.path.slice(6);
+    const image = wordObject.exec(original);
+    const key = image ? wordImageKey(ownerId, image[1]) : original;
     const old = await storage.read(key);
     if (old) {
       const same = sha256(new Uint8Array(await new Response(old).arrayBuffer())) === file.sha256;

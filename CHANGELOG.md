@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Phần học triển khai được trên **Vercel Hobby, Neon Free và Blob riêng tư**, xem [hướng dẫn](docs/engineering/vercel-study.md). Trên Vercel, tệp và tài liệu vẫn ở Kho tài liệu máy trên Windows.
+- Trang đăng nhập có nút **Google** khi đặt `GOOGLE_CLIENT_ID`. Chỉ các địa chỉ đã duyệt vào được, và cùng mở tài khoản chủ. Bỏ trống biến này thì mọi thứ như cũ.
+- Ảnh từ vựng lưu được ở kho Blob riêng (`STORAGE_DRIVER=vercel-blob`). Ảnh lớn được thu nhỏ trước khi gửi. `npm run export` và `npm run restore` mang theo cả ảnh từ vựng.
+- **Tra cứu tài liệu gốc** (`/hoc/tai-lieu`) tìm và đọc các tài liệu tham khảo đã công bố, cần đăng nhập.
+- Ứng dụng Windows báo riêng trường hợp đồng bộ học tập vẫn chạy nhưng kho tệp đang khóa.
 - **Tìm nhanh** (`Ctrl+K` hoặc nút kính lúp) tìm bài học, từ của tôi, ghi chú, màn hình và chạy lệnh như bắt đầu phiên hôm nay.
 - Chọn chữ trong bài đọc để **Lưu từ** kèm câu, trích vào **Ghi chú** hoặc **Tra nhanh**. Chỉ gửi cụm đã chọn tới dictionaryapi.dev và MyMemory khi bấm **Tra từ điển trên mạng**.
 - Từ của tôi có thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu là luyện được ngay ở **Theo kỹ năng**. Tệp CSV có thêm bốn cột này.

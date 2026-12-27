@@ -66,7 +66,14 @@ export function GET(request: Request) {
       ]);
       return { words: words.filter((w) => !w.value.archived), notes };
     }
-    if (params.has("copy")) return makeCopy(await studyRows(actor), actor.demo);
+    if (params.has("copy")) {
+      // Even a new account can have more than 4.5 MB of lesson material.
+      const copy = makeCopy(await studyRows(actor), actor.demo);
+      const body = new Blob([JSON.stringify(copy)], { type: "application/json" });
+      return new Response(body.stream(), {
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store, private" },
+      });
+    }
     // For the library on Windows, which writes the decks. Only the owner ever reads the answers.
     if (params.has("decks"))
       return { owner: ownerOf(actor), demo: actor.demo, ai: suggestReady(actor), decks: await listDecks(actor) };

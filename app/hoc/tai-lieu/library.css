@@ -1,0 +1,30 @@
+.kb{width:min(960px,100%);margin:0 auto;padding:clamp(1rem,4vw,3rem);overflow-wrap:anywhere;line-height:1.7;color:var(--foreground)}
+.kb nav,.kb form,.kb nav a,.kb-list a,.kb button{display:flex;align-items:center;gap:.7rem}
+.kb nav{justify-content:space-between;flex-wrap:wrap;color:var(--muted-foreground);font-size:.9rem;margin:1.35rem 0}
+.kb a{color:var(--primary);font-weight:600}
+.kb a:hover{text-decoration:underline}
+.kb svg{flex-shrink:0}
+.kb h1,.kb h2,.kb h3,.kb h4{font-weight:700;line-height:1.35;margin:1.25em 0 .65em}
+.kb h1{font-size:clamp(1.6rem,4vw,2.15rem);letter-spacing:-.035em}
+.kb h2{font-size:1.4rem}.kb h3{font-size:1.16rem}
+.kb form{flex-wrap:wrap}
+.kb input,.kb select,.kb button{border:1px solid var(--border);border-radius:12px;padding:.7rem .9rem;background:var(--card);min-width:0;max-width:100%}
+.kb input{flex:1 1 18rem}.kb select{flex:1 1 13rem}
+.kb button{background:var(--primary);color:var(--primary-foreground);cursor:pointer;font-weight:600}
+.kb-list,.kb article{border:1px solid var(--border);border-radius:18px;background:var(--card);overflow:hidden}
+.kb-list li+li{border-top:1px solid var(--border)}
+.kb-list a{padding:1rem;gap:1rem;line-height:1.45}
+.kb-list a:hover{background:var(--muted);text-decoration:none}
+.kb-list span{flex:1;min-width:0;color:var(--foreground)}
+.kb-list small,.kb-path{display:block;font-weight:400;color:var(--muted-foreground);margin-top:.3rem;font-size:.8rem}
+.kb article{margin:1rem 0;padding:clamp(1rem,4vw,2.5rem);line-height:1.85}
+.kb article>:first-child{margin-top:0}
+.kb article :is(p,ul,ol,blockquote,hr,pre,table){margin:1em 0}
+.kb article :is(ul,ol){padding-left:1.45rem;list-style:disc}
+.kb article ol{list-style:decimal}
+.kb article :is(pre,blockquote){padding:1em;background:var(--muted);border-radius:.7rem}
+.kb article pre{white-space:pre-wrap;font-size:.88rem}
+.kb article code{font-family:monospace}
+.kb article table{display:block;overflow:auto;border-collapse:collapse;font-size:.92rem}
+.kb article :is(th,td){text-align:left;min-width:8rem;border:1px solid var(--border);padding:.55rem;vertical-align:top}
+.kb article th{background:var(--muted)}

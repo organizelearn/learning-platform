@@ -74,7 +74,7 @@ export function BackupPanel({
           ? `Lần gần nhất ${stamp(data.lastBackup)}.`
           : "Chưa có bản sao nào."}{" "}
         Tệp gồm lượt học, lộ trình, từ, ghi chú và kho bài. Không có mật khẩu hay
-        phiên đăng nhập. Tệp trong thư viện cần lệnh export trên máy quản trị.
+        phiên đăng nhập. Để sao lưu cả ảnh từ vựng và tệp thư viện, dùng lệnh export trên máy quản trị.
       </p>
       {device.waiting > 0 && (
         <p>{device.waiting} lượt chưa gửi sẽ không có trong bản sao này.</p>

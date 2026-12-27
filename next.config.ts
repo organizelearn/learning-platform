@@ -7,7 +7,10 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
   // Local study history and user uploads belong to the runtime, never the web bundle.
   outputFileTracingExcludes: {
-    "/*": [".storage/**/*", "build/**/*", "test-results/**/*", "desktop/**/*", ".env*"],
+    // Next matches exclusions against absolute paths too. Vercel builds in
+    // /vercel/build, where "build/**/*" would exclude the server itself.
+    "/*": [".storage/**/*", ...(process.env.VERCEL ? [] : ["build/**/*"]),
+      "test-results/**/*", "desktop/**/*", ".env*"],
   },
 };
 

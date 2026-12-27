@@ -1114,6 +1114,11 @@ export default function Study({
               <button className="sh-link" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>}
             </div>
             </div>
+            {!demo && !device.offline && (
+              <div className="sh-import">
+                <a className="sh-link" href="/hoc/tai-lieu"><LibraryBig size={16} /> Tra cứu tài liệu gốc</a>
+              </div>
+            )}
             {demo && !device.offline && (track === "Kiến thức" || !track) && (
               <div className="sh-import">
                 <button className="sh-link" disabled={importing} onClick={reloadKnowledge}>

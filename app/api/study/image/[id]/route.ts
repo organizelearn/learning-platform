@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth-guard";
 import { storage } from "@/lib/storage";
 import { isDemo } from "@/lib/study/access";
 import { demoFolder, testing } from "@/lib/study/store";
-import { wordImageKey } from "../route";
+import { wordImageKey } from "@/lib/storage/word-key";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +45,14 @@ export async function GET(
       headers: { Location: remote, "Cache-Control": "private, no-store" },
     });
   }
-  const stream = await storage().read(key);
-  if (!stream) return new Response(null, { status: 404 });
-  return new Response(stream, { status: 200, headers });
+  try {
+    const stream = await storage().read(key);
+    if (!stream) return new Response(null, { status: 404 });
+    return new Response(stream, {
+      status: 200,
+      headers: { ...headers, "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return new Response(null, { status: 503 });
+  }
 }

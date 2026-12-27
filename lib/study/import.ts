@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   buildCatalog,
   checkLinks,
+  fingerprint,
   scan,
   type Issue,
   type Scope,
@@ -55,8 +56,16 @@ export function previewImport(
   scopes: Scope[],
   previous: { version: number; value: ImportState } | undefined,
   commit: string,
+  approveDraft?: (source: Source) => boolean,
 ): Preview {
   const { sources, issues } = scan(root, scopes);
+  // Approval applies to this snapshot only. Include it in the batch fingerprint.
+  for (const record of sources) {
+    if (record.metadata.status === "draft" && approveDraft?.(record)) {
+      record.metadata = { ...record.metadata, status: "published" };
+      record.digest = fingerprint(record);
+    }
+  }
   const before = previous?.value.records ?? [];
   const old = new Map(before.map((r) => [r.metadata.id, r]));
   const next = new Map(old);

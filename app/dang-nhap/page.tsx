@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getSession } from "@/lib/auth-guard";
 import { SignInForm } from "./sign-in-form";
+import { googleClientId } from "@/lib/study-google";
+import { GoogleLogin } from "./google-login";
 
 export const metadata = { title: "Đăng nhập · Study Hub" };
 
@@ -24,6 +26,7 @@ export default async function SignInPage() {
           </p>
         </div>
 
+        {googleClientId() && <GoogleLogin />}
         <SignInForm />
         <Link className="mt-6 block text-center text-sm text-primary" href="/gioi-thieu">Tìm hiểu Study Hub</Link>
       </div>
