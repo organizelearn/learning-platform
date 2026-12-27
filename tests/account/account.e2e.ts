@@ -490,6 +490,8 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await dialog.locator("input[type=file]").setInputFiles({ name: "Lesson.txt", mimeType: "text/plain", buffer });
   await btn("Lưu vào thư viện").click();
   await expect(dialog).toHaveCount(0);
+  // Saving files goes on to the front page. A click before that opens a dialog on the page that is left.
+  await page.waitForURL("/");
   const lesson = page.getByRole("button", { name: /^Lesson/ });
   await lesson.click();
   const source = (await link("Mở tệp").getAttribute("href"))!;
