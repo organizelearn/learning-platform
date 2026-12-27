@@ -24,6 +24,8 @@ export default defineConfig({
     env: {
       STUDY_TEST_RUN: process.env.STUDY_TEST_RUN,
       BETTER_AUTH_URL: baseURL,
+      // Never the real service, also when the machine has a key for it.
+      GEMINI_API_KEY: "",
     },
     url: baseURL + "/api/study",
     reuseExistingServer: false,

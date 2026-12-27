@@ -95,3 +95,27 @@ function subscribe(cb: () => void) {
 export function useLocalPrefs(): LocalPrefs {
   return useSyncExternalStore(subscribe, readStorage, () => DEFAULT_LOCAL_PREFS);
 }
+
+let serverGeminiReady = false;
+const serverGeminiListeners = new Set<() => void>();
+
+export function setServerGeminiReady(ready: boolean): void {
+  if (serverGeminiReady === ready) return;
+  serverGeminiReady = ready;
+  for (const fn of serverGeminiListeners) fn();
+}
+
+function subscribeServerGemini(cb: () => void) {
+  serverGeminiListeners.add(cb);
+  return () => {
+    serverGeminiListeners.delete(cb);
+  };
+}
+
+export function useServerGeminiReady(): boolean {
+  return useSyncExternalStore(
+    subscribeServerGemini,
+    () => serverGeminiReady,
+    () => false,
+  );
+}

@@ -32,6 +32,7 @@ import { checkDraft } from "@/lib/study/draft";
 import { listDecks, ownerOf, readDeck, studyCatalog } from "@/lib/study/deck-store";
 import { historyFor, submit } from "@/lib/study/store";
 import { suggest, suggestInput, suggestReady } from "@/lib/study/suggest";
+import { geminiRequestSchema, runServerGemini } from "@/lib/study/vocab/gemini-server";
 import { studyRows } from "@/lib/study/copy";
 import { requireRoom, usageFor } from "@/lib/study/usage";
 import { cardsOf } from "@/lib/study/types";
@@ -165,6 +166,11 @@ export function POST(request: Request) {
       const input = suggestInput.safeParse(body);
       if (!input.success) throw new StudyError("Đoạn gửi để gợi ý tối đa 4.000 ký tự.");
       return suggest(actor, input.data.text, request.signal);
+    }
+    if (params.has("gemini")) {
+      const input = geminiRequestSchema.safeParse(body);
+      if (!input.success) throw new StudyError("Yêu cầu Gemini AI không hợp lệ.");
+      return runServerGemini(input.data, request.signal);
     }
     // Opening a lock and noting a finished copy must work while everything else is stopped.
     const op = params.has("my") && (body as { op?: unknown } | null)?.op;

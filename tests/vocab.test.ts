@@ -11,6 +11,12 @@ import {
   GeminiError,
   resetGeminiState,
 } from "../lib/study/vocab/gemini";
+import {
+  geminiRequestSchema,
+  runServerGemini,
+  serverGeminiReady,
+} from "../lib/study/vocab/gemini-server";
+import { classifyVocab } from "../app/hoc/gemini-client";
 import { autofillRows, clearLookupCache, lookupDictionary, translateVi } from "../lib/study/vocab/lookup";
 import { parseSmart, wordsToCsv } from "../lib/study/vocab/smart-parse";
 import { parseWordnetFile, wordnetTopicOf, type WordnetFile } from "../lib/study/vocab/wordnet";
@@ -225,4 +231,94 @@ test("wordsToCsv outputs UTF-8 BOM CSV with proper quoting", () => {
   ]);
   assert.ok(csv.startsWith("\uFEFFword,meaning,"));
   assert.ok(csv.includes('"hạn chót, thời hạn"'));
+});
+
+test("server Gemini helper reads GEMINI_API_KEY from env and validates payloads", async () => {
+  const prev = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    assert.equal(serverGeminiReady(), false);
+    await assert.rejects(() => runServerGemini({ action: "test" }), /GEMINI_API_KEY/);
+
+    process.env.GEMINI_API_KEY = "  demo-key  ";
+    assert.equal(serverGeminiReady(), true);
+
+    assert.equal(geminiRequestSchema.safeParse({ action: "test" }).success, true);
+    assert.equal(
+      geminiRequestSchema.safeParse({
+        action: "explain",
+        input: { word: "invoice", meaningVi: "hóa đơn" },
+      }).success,
+      true,
+    );
+    assert.equal(
+      geminiRequestSchema.safeParse({
+        action: "classify",
+        words: [{ word: "invoice", meaningVi: "hóa đơn" }],
+        topics: [{ key: "Finance", label: "Finance" }],
+      }).success,
+      true,
+    );
+    assert.equal(geminiRequestSchema.safeParse({ action: "unknown" }).success, false);
+  } finally {
+    if (prev === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prev;
+  }
+});
+
+test("server Gemini never answers 401, never names the key, and hides what the service wrote", async () => {
+  const prev = process.env.GEMINI_API_KEY;
+  const [real, log] = [globalThis.fetch, console.error];
+  process.env.GEMINI_API_KEY = "khoa-bi-mat";
+  console.error = () => {};
+  const ask = (reply: () => Response | Promise<Response>, signal?: AbortSignal) => {
+    resetGeminiState();
+    globalThis.fetch = async () => reply();
+    return runServerGemini({ action: "classify", words: [{ word: "cat", meaningVi: "mèo" }], topics: [{ key: "a", label: "Animals" }] }, signal);
+  };
+  try {
+    // A 401 would sign the owner out and lock the offline copy, see app/hoc/request.ts.
+    for (const status of [400, 401, 403])
+      await assert.rejects(ask(() => new Response("API_KEY_INVALID khoa-bi-mat", { status })), (e: { status: number; message: string }) => {
+        assert.equal(e.status, 502);
+        assert.match(e.message, /GEMINI_API_KEY trên máy chủ/);
+        assert.ok(!e.message.includes("khoa-bi-mat"));
+        return true;
+      });
+    const stop = new AbortController();
+    stop.abort();
+    await assert.rejects(ask(() => Promise.reject(new Error("chi tiết nội bộ")), stop.signal), (e: { status: number; message: string }) => {
+      assert.equal(e.status, 502);
+      assert.ok(!e.message.includes("nội bộ"));
+      return true;
+    });
+    const text = JSON.stringify([{ i: 0, topic: "t0" }]);
+    assert.deepEqual(await ask(() => Response.json({ candidates: [{ content: { parts: [{ text }] } }] })), { groups: ["a"] });
+  } finally {
+    globalThis.fetch = real;
+    console.error = log;
+    if (prev === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prev;
+  }
+});
+
+test("classifying without a personal key sends small requests the server accepts, in order", async () => {
+  const real = globalThis.fetch;
+  const sizes: number[] = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "/api/study?gemini=1");
+    const body = geminiRequestSchema.parse(JSON.parse(String(init?.body)));
+    assert.equal(body.action, "classify");
+    if (body.action !== "classify") throw Error();
+    sizes.push(body.words.length);
+    return Response.json({ groups: body.words.map((w) => w.word) });
+  };
+  try {
+    const words = Array.from({ length: 90 }, (_, i) => ({ word: "w" + i, meaningVi: "n".repeat(900), definitions: Array(9).fill("d".repeat(900)) }));
+    const groups = await classifyVocab(words, [{ key: "a", label: "A" }], "");
+    assert.deepEqual(groups, words.map((w) => w.word));
+    assert.deepEqual(sizes, [40, 40, 10]);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, RotateCcw, Sparkles, Volume2 } from "lucide-react";
 import { geminiErrorMessage, testGeminiKey } from "@/lib/study/vocab/gemini";
-import { resetLocalPrefs, setLocalPrefs, useLocalPrefs } from "./typing-prefs";
+import { testServerGemini } from "./gemini-client";
+import { resetLocalPrefs, setLocalPrefs, useLocalPrefs, useServerGeminiReady } from "./typing-prefs";
 
 export function LocalPrefsPanel() {
   const prefs = useLocalPrefs();
+  const serverGemini = useServerGeminiReady();
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [keyDraft, setKeyDraft] = useState(prefs.geminiApiKey);
   const [showKey, setShowKey] = useState(false);
@@ -57,9 +59,14 @@ export function LocalPrefsPanel() {
     setKeyMsg("");
     setKeyErr("");
     try {
-      await testGeminiKey(keyDraft);
-      setLocalPrefs({ geminiApiKey: keyDraft.trim() });
-      setKeyMsg("Gemini API key hợp lệ — đã lưu cục bộ trên máy này.");
+      if (keyDraft.trim()) {
+        await testGeminiKey(keyDraft);
+        setLocalPrefs({ geminiApiKey: keyDraft.trim() });
+        setKeyMsg("Gemini API key hợp lệ — đã lưu cục bộ trên máy này.");
+      } else if (serverGemini) {
+        await testServerGemini();
+        setKeyMsg("GEMINI_API_KEY trong file .env hoạt động bình thường.");
+      }
     } catch (e) {
       setKeyErr(geminiErrorMessage(e));
     } finally {
@@ -159,10 +166,15 @@ export function LocalPrefsPanel() {
 
       <section className="sh-box sh-form sh-gap">
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Sparkles size={19} /> Gemini AI cục bộ (phân loại &amp; giải thích từ)
+          <Sparkles size={19} /> Gemini AI (phân loại &amp; giải thích từ)
         </h2>
+        {serverGemini && !prefs.geminiApiKey.trim() && (
+          <p role="status" style={{ marginTop: 0 }}>
+            Đang sử dụng <code>GEMINI_API_KEY</code> cấu hình trong file <code>.env</code> trên máy chủ (key không gửi ra trình duyệt). Bạn vẫn có thể nhập key riêng bên dưới để ghi đè trên máy này.
+          </p>
+        )}
         <p style={{ marginTop: 0 }}>
-          Key chỉ lưu trong <code>localStorage</code> trên máy này, <strong>không</strong> gửi lên máy chủ Study Hub và{" "}
+          Key nhập ở đây chỉ lưu trong <code>localStorage</code> trên máy này, <strong>không</strong> gửi lên máy chủ Study Hub và{" "}
           <strong>không</strong> có trong bản sao lưu JSON. Dùng cho nút Phân loại AI khi nhập từ và Giải thích sâu trong Từ của tôi.
         </p>
         <label>
@@ -200,10 +212,10 @@ export function LocalPrefsPanel() {
             <button
               type="button"
               className="sh-search"
-              disabled={!keyDraft.trim() || testing}
+              disabled={(!keyDraft.trim() && !serverGemini) || testing}
               onClick={() => void verifyKey()}
             >
-              {testing ? "Đang kiểm tra…" : "Kiểm tra key"}
+              {testing ? "Đang kiểm tra…" : !keyDraft.trim() && serverGemini ? "Kiểm tra key .env" : "Kiểm tra key"}
             </button>
           </div>
         </label>

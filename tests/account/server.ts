@@ -25,6 +25,7 @@ async function main() {
     // Never the real service, also when the machine has a key for it.
     STUDY_AI_KEY: preview ? "" : "khoa-thu",
     STUDY_AI_URL: "http://127.0.0.1:3162",
+    GEMINI_API_KEY: "",
   };
   // Stands in for the AI service. The test reads back what it received.
   if (!preview) {

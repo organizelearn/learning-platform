@@ -17,6 +17,7 @@ Từ gốc learning-platform. Đọc [AGENTS](../../AGENTS.md) trước khi lậ
 | STUDY_DB_LIMIT_MB, STUDY_FILES_LIMIT_MB | Hạn mức đã kiểm của gói miễn phí. Bỏ trống thì app khóa ghi phần đó |
 | STUDY_AI_KEY | Khóa Claude API cho **Gợi ý bằng AI**. Bỏ trống thì tắt nút này. Model mặc định Claude Opus 5.6 yêu cầu tài khoản cho phép giữ dữ liệu 30 ngày |
 | STUDY_AI_MODEL, STUDY_AI_URL | Đổi model hoặc địa chỉ dịch vụ. Để trống nếu không cần |
+| GEMINI_API_KEY | Khóa Gemini cho **Phân loại AI** và **Giải thích sâu**. Bỏ trống thì mỗi máy tự nhập khóa trong Cài đặt. Khóa nhập trên máy được dùng trước |
 | STORAGE_DRIVER | Dùng local với đĩa lưu bền hoặc r2 với bucket riêng đã cấu hình CORS cho PUT |
 | R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET | Chỉ khi driver R2 được duyệt. Không cần cho học Markdown |
 

@@ -6,12 +6,13 @@ import type { PersonalInput } from "@/lib/study/personal-store";
 import { lookupCefr } from "@/lib/study/packs";
 import { buildGroupClassifier, FALLBACK_GROUP } from "@/lib/study/vocab/classify";
 import { extractVocab } from "@/lib/study/vocab/extract";
-import { classifyWithGemini, geminiErrorMessage } from "@/lib/study/vocab/gemini";
+import { geminiErrorMessage } from "@/lib/study/vocab/gemini";
 import { autofillRows, needsLookup, type FillStatus } from "@/lib/study/vocab/lookup";
 import { parseSmart } from "@/lib/study/vocab/smart-parse";
 import { loadWordnetTopics, type WordnetTopics } from "@/lib/study/vocab/wordnet";
 import { parseWords, rowNames, senseKey, type Word } from "@/lib/study/words";
-import { useLocalPrefs } from "./typing-prefs";
+import { classifyVocab } from "./gemini-client";
+import { useLocalPrefs, useServerGeminiReady } from "./typing-prefs";
 import { useSubmit } from "./use-submit";
 
 type ReviewRow = {
@@ -49,6 +50,8 @@ export function SmartImport({
   done: () => void;
 }) {
   const prefs = useLocalPrefs();
+  const serverGemini = useServerGeminiReady();
+  const hasGemini = !!prefs.geminiApiKey.trim() || serverGemini;
   const [tab, setTab] = useState<"list" | "passage">("list");
   const [text, setText] = useState(start);
   const [lang, setLang] = useState<Word["lang"]>("en");
@@ -272,7 +275,7 @@ export function SmartImport({
   }
 
   async function runGeminiClassify() {
-    if (!rows || !prefs.geminiApiKey.trim()) return;
+    if (!rows || !hasGemini) return;
     const targets = rows
       .map((r, i) => ({ r, i }))
       .filter(({ r }) => r.value.lang === "en" && (!r.value.group || r.value.group === FALLBACK_GROUP));
@@ -281,14 +284,14 @@ export function SmartImport({
     setAiError("");
     try {
       const options = groupOptions.map((o) => ({ key: o.group, label: o.group }));
-      const picks = await classifyWithGemini(
+      const picks = await classifyVocab(
         targets.map(({ r }) => ({
           word: r.value.term,
           meaningVi: r.value.meaning,
           definitions: r.definitions,
         })),
         options,
-        { apiKey: prefs.geminiApiKey },
+        prefs.geminiApiKey,
       );
       setRows((prev) => {
         if (!prev) return prev;
@@ -448,7 +451,7 @@ export function SmartImport({
               <FolderTree size={15} /> {autoClassify ? "Đang phân loại nhóm" : "Tự phân loại nhóm"}
             </button>
           )}
-          {lang === "en" && prefs.geminiApiKey.trim() && (
+          {lang === "en" && hasGemini && (
             <button
               type="button"
               className="sh-search"
