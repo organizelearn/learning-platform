@@ -7,13 +7,11 @@ import { storage } from "@/lib/storage";
 import { isDemo } from "@/lib/study/access";
 import { StudyError } from "@/lib/study/logic";
 import { demoFolder, testing, type Actor } from "@/lib/study/store";
-import { requireRoom } from "@/lib/study/usage";
+import { requireRoom, forgetFileUsage } from "@/lib/study/usage";
+import { wordImageKey } from "@/lib/storage/word-key";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-
-export const wordImageKey = (ownerId: string, id: string) =>
-  `study-words/${ownerId}/${id}.webp`;
 
 async function resolveActor(request: Request): Promise<Actor> {
   const host = request.headers.get("host");
@@ -47,7 +45,7 @@ export async function POST(request: Request) {
       throw new StudyError("Ảnh phải nhỏ hơn 5 MB.");
 
     const raw = Buffer.from(await file.arrayBuffer());
-    const webp = await sharp(raw)
+    const webp = await sharp(raw, { limitInputPixels: 48_000_000 })
       .rotate()
       .resize(800, 800, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 })
@@ -60,6 +58,7 @@ export async function POST(request: Request) {
       await writeFile(path.join(dir, `${id}.webp`), webp);
     } else {
       await storage().write(wordImageKey(actor.owner, id), new Uint8Array(webp));
+      forgetFileUsage();
     }
     return Response.json(
       { id, url: `/api/study/image/${id}` },
@@ -69,7 +68,7 @@ export async function POST(request: Request) {
     if (error instanceof StudyError)
       return Response.json({ error: error.message }, { status: error.status });
     return Response.json(
-      { error: "Không lưu được ảnh. Kiểm tra định dạng tệp và thử lại." },
+      { error: "Không lưu được ảnh. Bạn vẫn có thể lưu từ và thêm ảnh sau." },
       { status: 500 },
     );
   }

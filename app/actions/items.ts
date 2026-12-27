@@ -128,6 +128,8 @@ export async function createUploadItems(
   files: unknown
 ): Promise<{ ok: true; items: PreparedUpload[] } | { ok: false; error: string }> {
   await requireSession();
+  if (process.env.STORAGE_DRIVER === "vercel-blob" || process.env.VERCEL === "1")
+    return { ok: false, error: "Hãy lưu tài liệu trong Kho tài liệu máy trên Windows." };
 
   const parsed = z.array(fileSpec).min(1).max(50).safeParse(files);
   if (!parsed.success) return { ok: false, error: "Danh sách tệp không hợp lệ." };

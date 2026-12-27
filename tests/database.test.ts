@@ -29,6 +29,8 @@ import { flush, lostAnswers, type Op } from "../lib/study/sync";
 import type { Receipt } from "../lib/study/types";
 import { requireRoom, setLock, usageFor, type Meter } from "../lib/study/usage";
 import { startDatabase } from "./account/database";
+import { blobBytes, blobDriver } from "../lib/storage/blob";
+import { wordImageKey } from "../lib/storage/word-key";
 
 // A real Postgres engine in memory. Never reads DATABASE_URL from outside.
 const owner = "owner-test";
@@ -292,6 +294,47 @@ const disk = (root: string) => ({
 });
 const store = path.join(work, "store");
 const copy = path.join(work, "copy");
+test("Blob · Cộng đủ các trang, từ chối đường dẫn ngoài kho ảnh", async () => {
+  assert.equal(await blobBytes(async ({ cursor }) => cursor
+    ? { blobs: [{ size: 100 }], hasMore: false }
+    : { blobs: [{ size: 250 }, { size: 75 }], hasMore: true, cursor: "next" }), 425);
+  await assert.rejects(blobBytes(async () => ({ blobs: [], hasMore: true })), /Thiếu/);
+  await assert.rejects(blobDriver.read("items/report.pdf"), /từ vựng/);
+  await assert.rejects(blobDriver.write("study-words/../bad.webp", Buffer.alloc(4)), /từ vựng/);
+  assert.throws(() => wordImageKey("a/b", randomUUID()), /không hợp lệ/);
+});
+
+test("Ảnh từ vựng · Sao lưu đầy đủ và khôi phục sang chủ mới", async () => {
+  const src = await library();
+  const target = await library("new-owner");
+  const id = randomUUID();
+  const url = "/api/study/image/" + id;
+  const data = Buffer.from("test webp bytes");
+  const files = disk(path.join(work, "word-source"));
+  const restored = disk(path.join(work, "word-target"));
+  await files.write(wordImageKey(owner, id), data);
+  point(src);
+  try {
+    await savePersonal(actor, {
+      op: "words", id: randomUUID(),
+      rows: [{ key: randomUUID(), value: { lang: "en", term: "apple", meaning: "táo", imageUrl: url } }],
+    });
+  } finally {
+    point(db);
+  }
+  const dir = path.join(work, "images");
+  const manifest = await exportFolder(src, owner, dir, files);
+  assert.ok(manifest.files.some((f) => f.path === "files/" + wordImageKey(owner, id)));
+  const source = await openBackup(dir);
+  const { rows } = await verifyBackup(source);
+  assert.deepEqual(makeCopy(rows, false).manifest.missing, [wordImageKey(owner, id)]);
+  await restoreAll(target, "new-owner", source, manifest, rows, restored);
+  assert.equal(await restored.read(wordImageKey(owner, id)), null);
+  const body = await restored.read(wordImageKey("new-owner", id));
+  assert.deepEqual(Buffer.from(await new Response(body).arrayBuffer()), data);
+  const word = await target.studyDoc.findFirstOrThrow({ where: { ownerId: "new-owner" } });
+  assert.equal((word.doc as { value: { imageUrl: string } }).value.imageUrl, url);
+});
 async function fill() {
   await disk(store).write("items/a.pdf", Buffer.from([0, 255, 10, 13, 128]));
   const [item, gone, tag, shelf] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];

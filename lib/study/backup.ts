@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { wordImageKey, wordImagePath } from "../storage/word-key";
 import type { Prisma, PrismaClient } from "@/lib/generated/prisma/client";
 import { deckMarkdown, type Deck } from "./deck";
 import type { Doc } from "./docs";
@@ -125,16 +126,26 @@ export function tableFiles(rows: Rows, today: string): { path: string; text: str
 }
 export const countRows = (rows: Rows): Manifest["counts"] =>
   Object.fromEntries(Object.entries(rows).map(([name, list]) => [name, list.length]));
-// Uploaded files that the rows point to.
-export const storedKeys = (rows: Rows) => [
-  ...new Set(
-    (rows.Item ?? []).flatMap((i) =>
-      [i.storageKey, (i.meta as { thumbKey?: unknown } | null)?.thumbKey].filter(
-        (k): k is string => typeof k === "string" && !!k,
-      ),
-    ),
-  ),
-];
+// Include earlier revisions, so a restored notebook can still show its history.
+export function wordKeys(rows: Rows) {
+  const keys = new Set<string>();
+  for (const row of rows.StudyDoc ?? []) {
+    const doc = row.doc as Doc<Word>;
+    if (!doc.key.startsWith("word:")) continue;
+    const match = wordImagePath.exec(doc.value.imageUrl ?? "");
+    if (match) keys.add(wordImageKey(String(row.ownerId), match[1]));
+  }
+  return [...keys];
+}
+
+export function storedKeys(rows: Rows) {
+  const keys = new Set(wordKeys(rows));
+  for (const item of rows.Item ?? []) {
+    for (const key of [item.storageKey, (item.meta as { thumbKey?: unknown } | null)?.thumbKey])
+      if (typeof key === "string" && key) keys.add(key);
+  }
+  return [...keys];
+}
 
 // A single file with the study part, small enough to save from the browser.
 export type Copy = { manifest: Manifest; files: Record<string, string> };
@@ -148,7 +159,8 @@ export function makeCopy(rows: Rows, demo: boolean, now = new Date()): Copy {
       demo,
       counts: countRows(rows),
       files: files.map((f) => entryOf(f.path, f.text)),
-      missing: [],
+      // Browser JSON copies contain text only. The full CLI export includes binary images.
+      missing: wordKeys(rows),
     },
     files: Object.fromEntries(files.map((f) => [f.path, f.text])),
   };

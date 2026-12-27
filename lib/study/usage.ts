@@ -1,4 +1,5 @@
 import { getDbUnfiltered } from "@/lib/db";
+import { blobBytes } from "@/lib/storage/blob";
 import { latestDoc, saveDoc } from "./docs";
 import { StudyError } from "./logic";
 import type { Actor } from "./store";
@@ -37,7 +38,10 @@ const limits: Record<Service, string> = {
 // An unknown limit counts as no reading, so a service nobody has checked stays off.
 const measure: Meter = async (service) => {
   const limit = Number(process.env[limits[service]]) * 1024 * 1024;
-  if (!(limit > 0)) return undefined;
+  if (!Number.isFinite(limit) || !(limit > 0)) return undefined;
+  if (service === "files" && process.env.STORAGE_DRIVER === "vercel-blob") {
+    return { used: await blobBytes(), limit, at: new Date().toISOString() };
+  }
   const db = getDbUnfiltered();
   const used =
     service === "db"
@@ -50,6 +54,9 @@ const measure: Meter = async (service) => {
 };
 const FRESH = 5 * 60_000;
 const recent = new Map<Service, Reading>();
+export function forgetFileUsage() {
+  recent.delete("files");
+}
 export const cached: Meter = async (service) => {
   const last = recent.get(service);
   if (last && Date.now() - Date.parse(last.at) < FRESH) return last;

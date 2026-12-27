@@ -58,10 +58,27 @@ test("TC-02 · Thu hồi phiên từ máy khác, đăng xuất rồi Back không
   const other = await (await browser.newContext({ baseURL })).newPage();
   await signIn(other);
   await ready(other);
+  const imagePath = "/api/study/image";
+  const uploaded = await page.request.post(imagePath, {
+    headers: { Origin: baseURL! },
+    multipart: { file: { name: "photo.png", mimeType: "image/png", buffer: readFileSync("public/study-192.png") } },
+  });
+  expect(uploaded.status()).toBe(201);
+  const { url } = await uploaded.json();
+  const photo = await other.request.get(url);
+  expect(photo.status()).toBe(200);
+  expect(photo.headers()["content-type"]).toBe("image/webp");
+  expect(photo.headers()["cache-control"]).toContain("no-store");
+  const bad = await page.request.post(imagePath, {
+    headers: { Origin: baseURL! },
+    multipart: { file: { name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("invalid") } },
+  });
+  expect(bad.status()).toBe(400);
   await openSettings(page, "Thiết bị & Dữ liệu");
   await expect(page.getByText("Máy này", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Thu hồi" }).first().click();
   await expect.poll(async () => (await other.request.get("/api/study")).status()).toBe(401);
+  expect((await other.request.get(url)).status()).toBe(401);
   await other.context().close();
   expect((await page.request.get("/api/study")).status()).toBe(200);
   await page.getByRole("button", { name: "Đăng xuất" }).click();

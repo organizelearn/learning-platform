@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PrismaClient } from "@/lib/generated/prisma/client";
+import type { PrismaClient, Prisma } from "@/lib/generated/prisma/client";
 import type { Doc } from "./docs";
 import type { ImportState, Preview } from "./import";
 
@@ -22,6 +22,7 @@ export async function publishImport(
   preview: Preview,
   // Typed by the owner after reading the preview.
   confirmed: string,
+  publishReferences?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<{ state: "published" | "known" | "same"; version: number }> {
   const before = await lastImport(db, ownerId);
   // The answer to the first command was lost. It did go through.
@@ -41,6 +42,7 @@ export async function publishImport(
       async (tx) => {
         const owner = await tx.user.findUnique({ where: { id: ownerId } });
         if (!owner || (await tx.user.count()) !== 1) throw Error("Chưa xác nhận chủ.");
+        await publishReferences?.(tx);
         const value: ImportState = { batch, commit, scope, catalog: digest, counts, records };
         const id = randomUUID();
         const doc: Doc<ImportState> = {
@@ -65,7 +67,7 @@ export async function publishImport(
           create: { id: "main", digest },
         });
       },
-      { timeout: 60_000 },
+      { timeout: publishReferences ? 180_000 : 60_000 },
     );
   } catch (e) {
     if ((e as { code?: string }).code !== "P2002") throw e;

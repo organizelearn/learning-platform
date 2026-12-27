@@ -24,6 +24,8 @@ const schema = z.object({
 export async function POST(request: Request) {
   const { session, response } = await requireSessionOr401();
   if (!session) return response;
+  if (process.env.STORAGE_DRIVER === "vercel-blob" || process.env.VERCEL === "1")
+    return Response.json({ error: "Kho này chỉ lưu ảnh từ vựng." }, { status: 403 });
 
   let body: unknown;
   try {

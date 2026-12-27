@@ -55,6 +55,8 @@ export function describeServer(reply, address, online = true) {
   if (status !== 200 || typeof body?.demo !== "boolean")
     return say("setup", "Địa chỉ này không trả lời như Study Hub. Kiểm tra lại địa chỉ.");
   if (body.demo) return say("ready", "Đã kết nối bản học thử.");
+  if (body.usage?.db?.level === "ok" && body.usage.files?.level === "locked")
+    return say("tight", "Đồng bộ học tập hoạt động. Kho tệp đang khóa ghi, chưa thể thêm ảnh.");
   const parts = Object.entries(services).flatMap(([key, name]) => {
     const { level, reading } = body.usage?.[key] ?? {};
     const share = reading?.limit > 0 ? Math.floor((reading.used / reading.limit) * 100) : undefined;

@@ -1,8 +1,39 @@
 import { home, test, expect, phone, nav, practise } from "./fixtures";
 import { searchLessons } from "../lib/study/search";
+import { readFileSync } from "node:fs";
 
 const data = async (page: import("@playwright/test").Page) =>
   (await page.request.get("/api/study")).json();
+
+test("Ảnh từ vựng · Nén ảnh lớn trước khi gửi và xem được trên thiết bị khác", async ({ page, device }) => {
+  await home(page);
+  await nav(page, "Bài học");
+  await page.getByRole("button", { name: "Từ của tôi" }).click();
+  await page.getByRole("button", { name: "Thêm từ" }).click();
+  await page.getByLabel("Danh sách").fill("apple - quả táo");
+  await page.getByRole("button", { name: "Xem trước" }).click();
+  await page.getByRole("button", { name: "Thêm 1 từ" }).click();
+  const word = page.locator("details").filter({ hasText: "quả táo" });
+  await word.locator("summary").click();
+  await word.getByRole("button", { name: "Sửa", exact: true }).click();
+  const upload = page.getByLabel("Tải ảnh từ máy");
+  const source = Buffer.concat([readFileSync("public/study-192.png"), Buffer.alloc(4_800_000)]);
+  const request = page.waitForRequest((r) => r.url().endsWith("/api/study/image") && r.method() === "POST");
+  await upload.setInputFiles({ name: "apple.png", mimeType: "image/png", buffer: source });
+  await expect(page.getByPlaceholder(/hoặc bấm Tải ảnh/)).toHaveValue(/^\/api\/study\/image\//);
+  const length = Number(await (await request).headerValue("content-length"));
+  expect(length).toBeGreaterThan(0);
+  expect(length).toBeLessThan(4_500_000);
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(page.getByPlaceholder(/hoặc bấm Tải ảnh/)).toHaveCount(0);
+  const mobile = await device(phone);
+  await home(mobile);
+  await nav(mobile, "Bài học");
+  await mobile.getByRole("button", { name: "Từ của tôi" }).click();
+  const image = mobile.locator('img[alt="apple"]');
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
 
 test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ riêng, không gọi ra ngoài", async ({ page, device }) => {
   const outside: string[] = [];

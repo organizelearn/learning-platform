@@ -2,18 +2,18 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { getDbUnfiltered } from "@/lib/db";
+import { studyGoogle } from "@/lib/study-google";
 
 /**
- * One account, seeded by `npm run seed:account`. There is no signup route, no
- * OAuth, no email verification, no password reset — a second user will never
- * exist. What remains is a real session cookie, so sign-out and session
- * revocation still work.
+ * One owner. Password and approved Google identities share the same user ID.
+ * Credentials are provisioned by the owner outside the public web routes.
  *
  * Auth tables are queried through the unfiltered client: they carry no
  * `deletedAt`, and the soft-delete extension deliberately skips them.
  */
 export const auth = betterAuth({
   database: prismaAdapter(getDbUnfiltered(), { provider: "postgresql" }),
+  disabledPaths: ["/change-email", "/change-password", "/delete-user", "/link-social", "/unlink-account"],
 
   emailAndPassword: {
     enabled: true,
@@ -40,6 +40,8 @@ export const auth = betterAuth({
     modelName: "rateLimit",
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
+      "/study-google/challenge": { window: 60, max: 20 },
+      "/study-google/login": { window: 60, max: 8 },
     },
   },
 
@@ -48,5 +50,5 @@ export const auth = betterAuth({
   },
 
   // Must stay last: this is what lets Server Actions apply Set-Cookie.
-  plugins: [nextCookies()],
+  plugins: [studyGoogle(), nextCookies()],
 });

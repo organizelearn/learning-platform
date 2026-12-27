@@ -55,18 +55,23 @@ const EMPTY: Catalog = {
   digest: createHash("sha256").update("empty").digest("hex"),
   entries: [],
 };
+// Published editions are immutable and content-addressed. Keep only the latest
+// shared lessons in a warm instance. Decks, notes and progress stay per request.
+let published: Catalog | undefined;
 export async function catalogFor(actor: Actor): Promise<Catalog> {
   if (actor.demo)
     return JSON.parse(
       await readFile(path.join(folder, "catalog.json"), "utf8"),
     );
-  const active = await getDbUnfiltered().studyPointer.findUnique({
-    where: { id: "main" },
-    include: { edition: true },
+  const db = getDbUnfiltered();
+  const active = await db.studyPointer.findUnique({ where: { id: "main" } });
+  if (!active) return EMPTY;
+  if (published?.digest === active.digest) return published;
+  const edition = await db.studyEdition.findUniqueOrThrow({
+    where: { digest: active.digest }, select: { catalog: true },
   });
-  return active
-    ? (active.edition.catalog as unknown as Catalog)
-    : EMPTY;
+  published = edition.catalog as unknown as Catalog;
+  return published;
 }
 
 const gradable = async (actor: Actor, input: Submission) => {

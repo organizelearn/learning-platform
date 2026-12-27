@@ -1,5 +1,6 @@
 import { localDriver } from "./local";
 import { r2Driver } from "./r2";
+import { blobDriver } from "./blob";
 
 export type UploadTarget = {
   /** Where the browser PUTs the bytes. Never routed through the app server. */
@@ -30,6 +31,8 @@ export type StorageDriver = {
  * whichever comes first.
  */
 export function storage(): StorageDriver {
+  if (process.env.STORAGE_DRIVER === "vercel-blob") return blobDriver;
+  if (process.env.VERCEL === "1") throw Error("Chưa cấu hình kho ảnh riêng tư trên Vercel.");
   return process.env.STORAGE_DRIVER === "r2" ? r2Driver : localDriver;
 }
 

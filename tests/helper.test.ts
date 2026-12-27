@@ -81,6 +81,11 @@ test("Ứng dụng Windows nói đúng trạng thái máy chủ, chỉ dùng câ
   assert.match(at({ status: 401, body: { error: "x" } }).text, /cần đăng nhập/);
   assert.match(at({ status: 200, body: { demo: true } }).text, /học thử/);
   assert.equal(signedIn({ level: "ok" }).kind, "ready");
+    const imagesOff = at({ status: 200, body: { demo: false, usage: {
+      db: { level: "ok" }, files: { level: "locked" },
+    } } });
+    assert.equal(imagesOff.kind, "tight");
+    assert.match(imagesOff.text, /Đồng bộ học tập hoạt động/);
   assert.deepEqual(
     [signedIn({ level: "tight", reading: { used: 82, limit: 100 } })].map((s) => [s.kind, /82%/.test(s.text)]),
     [["tight", true]],
