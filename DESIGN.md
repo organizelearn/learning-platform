@@ -273,6 +273,7 @@ File: `components/empty-state.tsx`
 
 - Dùng `animate-pulse` + `bg-muted`
 - Match shape của content thật (aspect ratio, border radius)
+- Chỉ dùng cho trang chỉ đọc, như `/hoc/tai-lieu`. Ở trang có thao tác rồi gọi `router.refresh()`, như thư viện, `<Suspense>` quanh danh sách làm màn hình có lúc vẫn hiện bản cũ
 - Đặt trong `<Suspense>` **sau** bước kiểm tra phiên. Không dùng `loading.tsx`: tệp này gửi khung chờ trước, nên trang 404 và chuyển hướng đăng nhập thành trang 200
 
 ### 7.6 Phân trang

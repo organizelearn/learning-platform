@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth-guard";
@@ -8,7 +7,6 @@ import { liveCollections, liveTags } from "@/lib/queries";
 import type { ItemType } from "@/lib/generated/prisma/enums";
 import { percentOf, thumbOf } from "./items/card";
 import { Shelf } from "./shelf";
-import { Skeleton } from "./ui/skeleton";
 
 export type Section = ItemType | "home" | "trash" | "collections";
 
@@ -19,6 +17,7 @@ export async function requireLibrary() {
 }
 
 async function load(section: Section, tag?: string) {
+  await requireLibrary();
   const db = getDbUnfiltered();
   const [rows, collections] = await Promise.all([
     db.item.findMany({
@@ -56,23 +55,7 @@ async function load(section: Section, tag?: string) {
 
 export type ShelfData = Awaited<ReturnType<typeof load>>;
 
-async function Loaded({ section, tag }: { section: Section; tag?: string }) {
-  return <Shelf section={section} tag={tag} {...await load(section, tag)} />;
-}
-function Waiting() {
-  return (
-    <div role="status" aria-label="Đang mở thư viện" className="mx-auto grid max-w-6xl gap-5 px-5 py-8">
-      <Skeleton className="h-9 w-52" />
-      <Skeleton className="h-11" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
-      </div>
-    </div>
-  );
-}
-
+// No <Suspense> here: with one, the list at times stayed as it was after a change and router.refresh().
 export async function Library({ section, tag }: { section: Section; tag?: string }) {
-  // Before the placeholder: a loading.tsx would send it first and turn the way to sign-in into a page with status 200.
-  await requireLibrary();
-  return <Suspense fallback={<Waiting />}><Loaded section={section} tag={tag} /></Suspense>;
+  return <Shelf section={section} tag={tag} {...await load(section, tag)} />;
 }
