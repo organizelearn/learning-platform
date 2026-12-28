@@ -12,7 +12,7 @@ import { useDevice } from "./device";
 import type { Paging } from "./route-state";
 import { useSubmit } from "./use-submit";
 
-const PAGE = 24;
+const PAGE = 20;
 const langs: [Lang, string][] = [["en", "Tiếng Anh"], ["zh", "Tiếng Trung"], ["vi", "Kiến thức"]];
 const course = (item: Summary) => item.track + " " + item.level;
 // The owner's decks and the packs have many words to a topic. Most lessons have a single one.
@@ -79,7 +79,8 @@ export default function TopicPicker({
   const available = topics.filter((item) => !lang || langOf(item.track) === lang).sort((a, b) => place(a) - place(b));
   const groups = [...new Set(available.map(course))];
   const matches = searchLessons(available.filter((item) => !group || course(item) === group), { query });
-  const at = paged(matches, paging.page, PAGE);
+  const [size, setSize] = useState(PAGE);
+  const at = paged(matches, paging.page, size);
   const refilter = () => { if (paging.page > 1) paging.turn(1, { replace: true }); };
   const present = langs.filter(([id]) => topics.some((item) => langOf(item.track) === id));
 
@@ -144,7 +145,7 @@ export default function TopicPicker({
           );
         })}
       </div>
-      <Pager at={at} onPage={(n) => paging.turn(n, { filtered: !!(query || group || lang) })} />
+      <Pager size={size} resize={n => {setSize(n); refilter();}} at={at} onPage={(n) => paging.turn(n, { filtered: !!(query || group || lang) })} />
       {!matches.length && <p role="status">Không tìm thấy chủ đề. Hãy thử từ khóa hoặc chương trình khác.</p>}
       {several && (
         <div className="sh-start sh-topic-start">

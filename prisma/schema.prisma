@@ -271,3 +271,18 @@ model StudyEvent {
   @@index([ownerId, createdAt])
   @@index([ownerId, topicId, kind])
 }
+
+model ReadingState {
+  ownerId  String
+  key      String
+  title    String
+  section  String   @default("")
+  branch   String   @default("")
+  fraction Float    @default(0)
+  favorite Boolean  @default(false)
+  version  Int      @default(1)
+  lastRead DateTime @default(now())
+
+  @@id([ownerId, key])
+  @@index([ownerId, lastRead])
+}

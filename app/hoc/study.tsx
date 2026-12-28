@@ -84,7 +84,10 @@ import { parseHash, toHash, type Paging, type RouteState } from "./route-state";
 import SentenceOrder from "./order";
 import SettingsHub from "./settings-hub";
 import SmartSession from "./smart-session";
-import TopicDetail from "./topic-detail";
+import { KnowledgeNav } from "@/components/knowledge-nav";
+import { ReadingShelf } from "@/components/reading";
+import LessonGroup from "./lesson-group";
+import { groupFor } from "@/lib/study/typing-groups";
 import QuickPanel, { type PanelMode } from "./quick-panel";
 import WebDecks, { type DeckDraft } from "./web-decks";
 import { Reminders } from "./settings";
@@ -694,7 +697,9 @@ export default function Study({
     day: "numeric",
     month: "long",
   });
-  const lessonPage = paged(filtered, page, PAGE), eventPage = paged(events, page, PAGE);
+  const [lessonSize, setLessonSize] = useState(PAGE);
+  const currentGroup = data && selected && groupFor(data.items, selected.lesson.item);
+  const lessonPage = paged(filtered, page, lessonSize), eventPage = paged(events, page, PAGE);
   const listing = (list: Summary[]) =>
     list.map((i) => (
       <button key={i.id} className="sh-row" onClick={() => open(i)}>
@@ -1081,9 +1086,13 @@ export default function Study({
         {shelf === "lessons" && (
           <>
             <div className="sh-heading">
-              <h1>Bài học</h1>
+              <h1>Kho kiến thức</h1>
               <small role="status">{filtered.length} bài</small>
             </div>
+            {!demo && !device.offline && <ReadingShelf />}
+            <div className="kb-library">
+            {!demo && !device.offline && <KnowledgeNav />}
+            <div className="kb-catalog">
             <div className="sh-find">
             <label className="sh-query">
             <Search size={19} aria-hidden />
@@ -1170,7 +1179,7 @@ export default function Study({
             </div>
             {!demo && !device.offline && (
               <div className="sh-import">
-                <a className="sh-link" href="/hoc/tai-lieu"><LibraryBig size={16} /> Tra cứu tài liệu gốc</a>
+                <a className="sh-link" href="/hoc/tai-lieu"><LibraryBig size={16} /> Duyệt và tìm trong toàn kho</a>
               </div>
             )}
             {demo && !device.offline && (track === "Kiến thức" || !track) && (
@@ -1182,7 +1191,7 @@ export default function Study({
               </div>
             )}
             <div className="sh-list">{listing(lessonPage.rows)}</div>
-            <Pager at={lessonPage} onPage={(n) => turn(n, { filtered: !!(query || level || progress || duration || tag) })} />
+            <Pager size={lessonSize} resize={n => {setLessonSize(n); refilter();}} at={lessonPage} onPage={(n) => turn(n, { filtered: !!(query || level || progress || duration || tag) })} />
             {!filtered.length && (
               <Empty icon={Search} title="Không có bài phù hợp" action={
                 <button className="sh-search" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>
@@ -1190,6 +1199,7 @@ export default function Study({
                 Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.
               </Empty>
             )}
+            </div></div>
           </>
         )}
         {view === "plan" && data && items.length > 0 && (
@@ -1324,23 +1334,13 @@ export default function Study({
           </>
         )}
         {typing && selected && data && (
-          <TopicDetail
+          <LessonGroup
             key={selected.lesson.item.id}
-            item={selected.lesson.item}
-            deck={{
-              digest: selected.digest,
-              cards: cardsOf(selected.lesson).map((card) => ({
-                topicId: selected.lesson.item.id,
-                title: selected.lesson.item.title,
-                deckVersion: selected.lesson.item.deckVersion,
-                card,
-              })),
-            }}
+            source={selected.lesson.item}
             data={data}
             save={save}
             refresh={refresh}
             back={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}
-            backName="Về bài học"
           />
         )}
         {view === "lesson" && absent && data && (
@@ -1412,10 +1412,12 @@ export default function Study({
                 navigate({ view: "lesson", topicId: selected.lesson.item.id, mode: "order" });
                 window.scrollTo(0, 0);
               }}
-              practise={() => {
+              practise={currentGroup ? () => {
                 navigate({ view: "lesson", topicId: selected.lesson.item.id, mode: "practice" });
                 window.scrollTo(0, 0);
-              }}
+              } : undefined}
+              inKnowledgeBase={!demo && !selected.lesson.item.packId && !selected.lesson.item.deckVersion && !selected.lesson.item.personal}
+              practiceGroup={currentGroup}
               lesson={selected.lesson}
               digest={selected.digest}
               done={completed.has(selected.lesson.item.id)}

@@ -50,6 +50,7 @@ import { hasVietnamese } from "@/lib/study/vocab/smart-parse";
 import { isWordTopic } from "@/lib/study/words";
 import { request } from "./request";
 import { sfx } from "./sfx";
+import { sourceIds, typingGroups, type TypingGroup } from "@/lib/study/typing-groups";
 import TopicDetail from "./topic-detail";
 import type { Paging } from "./route-state";
 import TopicPicker, { PackHint } from "./topic-picker";
@@ -82,6 +83,14 @@ async function loadTopics(ids: string[]): Promise<Deck> {
   return { digest, cards };
 }
 // The review deck has the owner's words, but not a card that this session has yet to reach.
+export async function loadGroup(item: TypingGroup) {
+  const deck = await loadTopics(sourceIds(item));
+  const wanted = new Set(cardIdsOf(item));
+  const cards = deck.cards.filter(c => wanted.has(c.card.id));
+  if (cards.length !== wanted.size) throw Error("Danh sách từ đã thay đổi. Hãy tải lại chủ đề.");
+  return { ...deck, cards };
+}
+
 async function loadSession({ mode, topics, cards }: SessionState): Promise<Deck> {
   if (mode === "topic") return loadTopics(topics);
   const deck = await request<Deck>("?review=1");
@@ -692,7 +701,7 @@ export default function Practice({
     data.rules,
   );
   const all = [...fresh, ...due, ...later];
-  const topics = data.items.filter((item) => cardIdsOf(item).length);
+  const topics = typingGroups(data.items);
   const stateOf = wordStates(data);
   const [byTopic, setByTopic] = useState(true);
   const showTopics = topics.length > 0 && (byTopic || !all.length);
@@ -713,7 +722,7 @@ export default function Practice({
     copy: boolean;
     exact: boolean;
   }>();
-  const [detail, setDetail] = useState<{ item: Summary; deck: Deck }>();
+  const [detail, setDetail] = useState<{ item: TypingGroup; deck: Deck }>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const chinese = lang === "zh";
@@ -782,7 +791,7 @@ export default function Practice({
     setLoading(true);
     setError("");
     try {
-      setDetail({ item, deck: await loadTopics([item.id]) });
+      setDetail({ item, deck: await loadGroup(item) });
       window.scrollTo(0, 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không mở được chủ đề.");
@@ -804,7 +813,7 @@ export default function Practice({
           window.scrollTo(0, 0);
         }}
         backName="Tất cả chủ đề"
-        read={() => read(detail.item)}
+        read={detail.item.sources ? undefined : () => read(detail.item)}
       />
     );
   if (active)
@@ -889,7 +898,7 @@ export default function Practice({
               loading={loading}
               paging={paging}
               open={(item) => void openTopic(item)}
-              start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.map((item) => item.id) })}
+              start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.flatMap(sourceIds) })}
             />
             </>
           ) : (

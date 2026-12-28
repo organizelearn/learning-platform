@@ -29,10 +29,7 @@ function Pdf({ text, name }: { text: string; name: string }) {
 /** One document with its table of contents beside it. */
 export default function Reader({ path, text }: { path: string; text: string }) {
   return (
-    <DocText>
-      {path.endsWith(".pdf") ? <Pdf text={text} name={path.split("/").at(-1)!} />
-        : path.endsWith(".md") ? <Markdown path={path} text={text} />
-        : <pre>{text}</pre>}
-    </DocText>
+    path.endsWith(".md") ? <Markdown path={path} text={text} />
+      : <DocText path={path}>{path.endsWith(".pdf") ? <Pdf text={text} name={path.split("/").at(-1)!} /> : <pre>{text}</pre>}</DocText>
   );
 }

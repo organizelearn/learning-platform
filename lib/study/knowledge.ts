@@ -4,6 +4,7 @@ import { fold } from "./types";
 // The order here is the order on the screen.
 const names: Record<string, string> = {
   english: "Tiếng Anh", chinese: "Tiếng Trung", vietnamese: "Tiếng Việt", "AWS_XBrain_Note-main": "AWS",
+  answers:"Đáp án", skills:"Kỹ năng",
   docs: "Hướng dẫn soạn bài", templates: "Mẫu", examples: "Ví dụ",
   foundations: "Nhập môn", reference: "Tra cứu", practical: "Thực tiễn", topics: "Bài theo chủ đề",
   culture: "Văn hóa", history: "Lịch sử", knowledge: "Kiến thức",
@@ -37,7 +38,7 @@ export function targetOf(path: string, href?: string) {
     const url = new URL(href, base);
     if (url.origin !== base.origin) return /^https?:$/.test(url.protocol) ? url.href : undefined;
     const file = decodeURIComponent(url.pathname.slice(1));
-    if (file.startsWith("content/")) return "/hoc#kien-thuc";
+    if (file.startsWith("content/") && !file.endsWith(".md")) return "/hoc#kien-thuc";
     if (!file) return "/hoc/tai-lieu";
     if (/\.(md|csv|json|pdf)$|LICENSE$/i.test(file)) return "/hoc/tai-lieu?file=" + encodeURIComponent(file) + url.hash;
     // No file ending, so it is a folder.
@@ -49,3 +50,10 @@ export const wanted = (query: string) => fold(query);
 /** The same as `fold`, for a column: no marks, no capitals. 768 to 879 are the combining marks. */
 export const plainSql = (column: string) =>
   `replace(regexp_replace(normalize(lower(${column}), NFD), '[' || chr(768) || '-' || chr(879) || ']', '', 'g'), 'đ', 'd')`;
+
+export function to(query: { file?: string; dir?: string; q?: string }) {
+  const kept = Object.entries(query).filter(([,v]) => v);
+  return "/hoc/tai-lieu" + (kept.length ? "?" + new URLSearchParams(kept) : "");
+}
+export const linkOf = (node: Node) => to(node.folder ? { dir: node.prefix + node.name } : { file: node.prefix + node.name });
+export const nameOf = (node: Node) => node.folder ? folderName(node.name) : node.title;

@@ -1,3 +1,4 @@
+import { Pager, useListPage } from "@/components/pager";
 import { useMemo, useState } from "react";
 import {
   ArrowLeft, BookOpen, Brain, CalendarClock, GraduationCap, Headphones, Keyboard, Languages, Link2, ListChecks, Network, PencilLine, Replace, Volume2,
@@ -70,9 +71,11 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
   const speak = useVoice(lang);
   const cards = deck.cards.map((c) => c.card);
 
+  const listing = useListPage(filterWords(cards, stateOf, filter), JSON.stringify(filter));
+  const owners = new Map(deck.cards.map(c => [c.card.id, c.topicId]));
   function begin(mode: PracticeMode, chosen: Card[]) {
     setActive(startSession(
-      crypto.randomUUID(), mode, chosen.map(() => item.id), mode === "topic" || mode === "copy", new Date().toISOString(), chosen.map((c) => c.id),
+      crypto.randomUUID(), mode, chosen.map(c => owners.get(c.id)!), mode === "topic" || mode === "copy", new Date().toISOString(), chosen.map((c) => c.id),
     ));
     window.scrollTo(0, 0);
   }
@@ -242,8 +245,8 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
           Danh sách từ <small role="status">{shown.length}/{cards.length} từ</small>
         </h2>
         {shown.length > 0 ? (
-          <ul className="sh-list sh-words">
-            {shown.map((card) => {
+          <><ul className="sh-list sh-words">
+            {listing.at.rows.map((card) => {
               const state = stateOf(card.id);
               return (
                 <li key={card.id}>
@@ -270,7 +273,7 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
                 </li>
               );
             })}
-          </ul>
+          </ul><Pager {...listing} /></>
         ) : (
           <p>
             Không có từ nào khớp bộ lọc.{" "}

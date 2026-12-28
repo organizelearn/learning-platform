@@ -50,7 +50,7 @@ async function main() {
   Object.assign(process.env, env);
   const { auth } = await import("../../lib/auth");
   const { getDbUnfiltered } = await import("../../lib/db");
-  const { compile } = await import("../../lib/study/content");
+  const { compile, listScopes, scan } = await import("../../lib/study/content");
   const db = getDbUnfiltered();
   const password = await (await auth.$context).password.hash(PASSWORD);
   for (const { id, email } of preview ? [OWNER] : [OWNER, OTHER])
@@ -84,6 +84,12 @@ async function main() {
     } catch (e) {
       console.log("Tài liệu gốc dùng bản mẫu:", e instanceof Error ? e.message.slice(0, 120) : e);
     }
+  // Match the published path projection on an isolated catalog, without importing into a real database.
+  const root = process.env.STUDY_CONTENT_ROOT || "../kowledge-base";
+  const records = scan(root, listScopes(root, true)).sources.filter(s => s.metadata.kind === "topic")
+    .map(({path, metadata})=>({path, metadata}));
+  await db.studyDoc.create({data:{ownerId:OWNER.id,key:"import",version:1,id:"fixture-import",
+    doc:JSON.parse(JSON.stringify({key:"import",version:1,value:{catalog:catalog.digest,records}}))}});
   await insertDocuments(db, shown, "thu");
   await db.$disconnect();
   if (preview) {

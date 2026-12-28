@@ -1,5 +1,6 @@
 "use client";
 
+import { Pager, useListPage } from "../pager";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Star, Trash2, X } from "lucide-react";
@@ -20,6 +21,8 @@ const day = (iso: string) =>
 /** Title, tags, collections and notes, the same for every kind of item. */
 export function DetailSidebar({ item, collections }: DetailData) {
   const { id } = item;
+  const notes = useListPage(item.notes, id, 10);
+  const groups = useListPage(collections, id, 10);
   const router = useRouter();
   const { run, busy } = useMutation();
   const [tag, setTag] = useState("");
@@ -70,13 +73,14 @@ export function DetailSidebar({ item, collections }: DetailData) {
       {collections.length > 0 && (
         <section className="grid gap-2">
           <h2 className="font-semibold">Bộ sưu tập</h2>
-          {collections.map((c) => (
+          {groups.at.rows.map((c) => (
             <label key={c.id} className="flex items-center gap-2">
               <Checkbox disabled={busy} checked={item.groups.includes(c.id)}
                 onCheckedChange={(add) => run(() => editLibrary({ op: "membership", id, collection: c.id, add: add === true }))} />
               {c.name}
             </label>
           ))}
+          <Pager {...groups} label="Trang bộ sưu tập" />
         </section>
       )}
 
@@ -92,7 +96,7 @@ export function DetailSidebar({ item, collections }: DetailData) {
           </Button>
           {note.id && <Button variant="ghost" onClick={() => setNote({ id: "", text: "" })}>Bỏ sửa</Button>}
         </div>
-        {item.notes.map((n) => (
+        {notes.at.rows.map((n) => (
           <article key={n.id} className="rounded-lg border bg-card p-3">
             <p className="whitespace-pre-wrap break-words">{n.text}</p>
             <div className="mt-2 flex items-center gap-1">
@@ -110,6 +114,7 @@ export function DetailSidebar({ item, collections }: DetailData) {
             </div>
           </article>
         ))}
+        <Pager {...notes} label="Trang ghi chú" />
       </section>
     </aside>
   );

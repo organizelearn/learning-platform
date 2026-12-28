@@ -11,7 +11,7 @@ import { noteMarkdown, wordMarkdown, type Note, type Word } from "./words";
 // Accounts, sessions, passwords and rate limits are never part of it.
 export const BACKUP_VERSION = 1;
 // Parents before children, so rows can be added in this order.
-export const studyTables = ["StudyEdition", "StudyPointer", "StudyDoc", "StudyEvent"] as const;
+export const studyTables = ["StudyEdition", "StudyPointer", "StudyDoc", "StudyEvent", "ReadingState"] as const;
 export const tables = [
   "Item",
   "Tag",
@@ -75,7 +75,7 @@ export function readTables(db: Reader, ownerId: string, names: readonly Table[] 
         rows[name] = JSON.parse(
           JSON.stringify(
             await model(tx, name).findMany(
-              name === "StudyDoc" || name === "StudyEvent" ? { where: { ownerId } } : {},
+              name === "StudyDoc" || name === "StudyEvent" || name === "ReadingState" ? { where: { ownerId } } : {},
             ),
           ),
         );

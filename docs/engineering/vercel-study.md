@@ -4,7 +4,7 @@ Web và cửa sổ Học tập của Windows dùng chung một địa chỉ HTTP
 
 ## Kho kiến thức trên bản thử
 
-Trong **Bài học → Kho bài học**, chọn **Tra cứu tài liệu gốc** để mở `/hoc/tai-lieu`. Đăng nhập bằng tài khoản chủ trên web và desktop. Đăng nhập thử cũ đã ngừng hoạt động. Mật khẩu chủ được băm trong Neon và không lưu trong kho mã.
+Trong **Bài học → Kho bài học**, chọn **Duyệt và tìm trong toàn kho** để mở `/hoc/tai-lieu`. Đăng nhập bằng tài khoản chủ trên web và desktop. Đăng nhập thử cũ đã ngừng hoạt động. Mật khẩu chủ được băm trong Neon và không lưu trong kho mã.
 
 Để bật Google, dùng OAuth client loại Web application với Authorized JavaScript origins trùng gốc HTTPS của website. Đặt `GOOGLE_CLIENT_ID` trong môi trường triển khai rồi build lại. Luồng nút Google Identity Services dùng ID token, không cần Client Secret. Chỉ ba địa chỉ đã xác minh trong `lib/study-google.ts` được đăng nhập làm cùng một chủ. Cả ba có quyền xem và sửa toàn bộ dữ liệu học. Ứng dụng Windows có thể dùng email và mật khẩu nếu trình duyệt nhúng không mở được Google.
 
@@ -12,8 +12,16 @@ Bản nhập `2a7b087aca682ccab7911f67` lấy từ commit `53982b69e162792ba56e1
 
 - Xem trước bằng `node --import tsx scripts/publish-knowledge-test.ts`. Thử ghi, nhập lại và so từng tài liệu bằng `node --import tsx scripts/check-knowledge.ts` trên PostgreSQL tạm.
 - Lệnh có `--publish` và đúng mã lô mới kết nối Neon thử. Nó tạo `study_kb.documents` cùng lần công bố bài học đầu tiên trong một giao dịch. Web chỉ có quyền đọc bảng này. Trình nhập từ chối ghi đè một lô khác. Khi đổi tài liệu cần duyệt bản chụp mới.
-- Gói sao lưu tiến độ không chứa bảng tham khảo. Giữ kho Git nguồn để dựng lại phần này. Các tài liệu gốc cần mạng, mỗi lần chỉ tải danh sách 30 mục hoặc một tài liệu. Liên kết đến trang ngoài chỉ mở khi người dùng chọn.
+- Gói sao lưu tiến độ không chứa bảng tham khảo. Giữ kho Git nguồn để dựng lại phần này. Các tài liệu gốc cần mạng. Mặc định danh sách hiển thị 30 mục mỗi trang. Liên kết đến trang ngoài chỉ mở khi người dùng chọn.
 - Chạy `node scripts/connect-study-desktop.mjs` sau khi kiểm tra web để lưu địa chỉ vào `%APPDATA%\study-hub-helper\helper.json`. Muốn quay về máy, đặt lại địa chỉ trong ứng dụng thành `http://127.0.0.1:3147`. Không xóa hồ sơ.
+
+## Kho kiến thức và trạng thái đọc
+
+- Trước khi chạy bản web mới, áp dụng migration `20261228000100_reading_state` qua quy trình phát hành bên dưới. Kiểm tra tài khoản web có thể đọc, thêm và cập nhật bảng `ReadingState`. Dùng biến môi trường của đúng máy chủ, gồm `BETTER_AUTH_URL` và `BETTER_AUTH_SECRET`.
+- Cây thư mục dùng lô nhập đã công bố có mã danh mục trùng với danh mục đang chạy. Nếu thiếu thông tin nhập, bài vẫn có đường dẫn theo môn và mã bài. Tệp độc lập vẫn dùng đường dẫn gốc. Tìm kiếm toàn kho và lịch sử đọc lấy từng trang từ máy chủ. Thư viện cá nhân chia trang sau khi lọc danh sách đã tải.
+- Mở **Bài học → Kho kiến thức**, tìm “quay le tan”, đánh dấu yêu thích và đọc đến phần **Nghe**. Sau khi lưu, kiểm tra **Đọc tiếp** và **Yêu thích** trên thiết bị khác. Vị trí mới khi mất mạng có thể mất nếu đóng tab. Nếu có xung đột, tải lại để đọc bản đã lưu trên máy chủ.
+- Bản sao lưu mới bao gồm trạng thái đọc của chủ kho. Khôi phục bản cũ chưa có bảng này sẽ bắt đầu với lịch sử đọc trống. Nếu cần quay lại bản web trước, giữ nguyên bảng mới và bản sao lưu mới.
+- Khi đổi giáo trình, cập nhật ánh xạ mã thẻ ở `lib/study/typing-groups.ts`. Kiểm tra lại thẻ chưa phân loại, thẻ trùng và số đường dẫn trong `tests/topics.test.ts`. Mỗi lượt luyện vẫn lưu mã thẻ và mã bài nguồn.
 
 ## Điều kiện phát hành
 

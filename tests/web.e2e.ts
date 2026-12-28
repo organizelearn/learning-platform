@@ -167,8 +167,8 @@ test("Hướng dẫn · Tìm không dấu, đọc, sang bài sau, có gì mới,
 
 test("Màn hình mới · Không tràn ngang ở điện thoại, máy tính bảng và máy tính", async ({ page }) => {
   await home(page);
-  for (const width of [360, 768, 901, 1181, 1920]) {
-    await page.setViewportSize({ width, height: 800 });
+  for (const width of [360, 768, 901, 1181, 1440, 1920]) {
+    await page.setViewportSize({ width, height: width === 901 ? 430 : 800 });
     for (const path of ["/hoc", "/hoc#library?page=2", "/huong-dan", "/huong-dan/phim-tat", "/huong-dan/ung-dung-windows", "/khong-co"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeAttached();

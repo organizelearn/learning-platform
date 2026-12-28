@@ -14,17 +14,17 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex w-[236px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
+    <aside className="hidden md:flex sticky top-0 h-dvh w-[208px] lg:w-[244px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
       <div className="flex h-14 items-center gap-2 px-5">
-        <span className="flex items-end gap-[3px]" aria-hidden="true">
-          <span className="h-4 w-[2px] rounded-full bg-progress" />
-          <span className="h-2.5 w-[2px] rounded-full bg-progress/45" />
-          <span className="h-1.5 w-[2px] rounded-full bg-progress/25" />
-        </span>
-        <span className="font-display text-[15px] font-bold tracking-tight">Study Hub</span>
+        <span className="kb-mark" aria-hidden="true" />
+        <span className="font-display text-[18px] font-bold tracking-tight">Study Hub</span>
       </div>
 
       <nav aria-label="Thư viện" className="flex-1 overflow-y-auto px-2.5 pb-4">
+        <div className="kb-jumps">
+          <Link href="/hoc#library">Kho kiến thức</Link>
+          <Link href="/hoc#practice/typing">Luyện gõ</Link>
+        </div>
         <ul className="space-y-0.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);

@@ -13,7 +13,7 @@ import {
 import type { ExamInput, OpenRun } from "@/lib/study/exam-store";
 import { titles } from "@/lib/study/plan";
 import { fold, questionCountOf, questionsIn, type Dashboard, type Summary } from "@/lib/study/types";
-import { Pager } from "@/components/pager";
+import { Pager, useListPage } from "@/components/pager";
 import { paged } from "@/lib/paging";
 import { stamp } from "./device";
 import { Empty } from "./empty";
@@ -690,6 +690,7 @@ export default function Exams({
   open: (item: Summary) => void;
 }) {
   const [editing, setEditing] = useState<Saved | "new">();
+  const outlines = useListPage(data.exams.filter(e => !e.value.archived));
   const [run, setRun] = useState<OpenRun>();
   const [failed, setFailed] = useState("");
   const [page, setPage] = useState(1);
@@ -748,7 +749,7 @@ export default function Exams({
       )}
       {(error || failed) && <p role="alert">{error || failed}</p>}
       <div className="sh-list">
-        {exams.map((e) => (
+        {outlines.at.rows.map((e) => (
           <div className="sh-goal" key={e.key}>
             <strong>{e.value.name}</strong>
             <small>
@@ -773,6 +774,7 @@ export default function Exams({
           </div>
         ))}
       </div>
+      <Pager {...outlines} label="Trang đề cương" />
       {data.runs.length > 0 && (
         <>
           <div className="sh-section">

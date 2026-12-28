@@ -107,7 +107,7 @@ Bấm **Xác nhận đã học** khi đọc xong. Bài có trắc nghiệm, th�
 
 ## Tài liệu gốc
 
-**Tra cứu tài liệu gốc** mở toàn bộ kho kiến thức theo thư mục, giống như khi xem kho Markdown. Cây thư mục ở bên trái, mục lục của tài liệu ở bên phải. Ô tìm kiếm dò trong tiêu đề và đường dẫn. Phần này cần đăng nhập và có mạng.
+**Duyệt và tìm trong toàn kho** mở cây thư mục của **Kho kiến thức**. Mở bài đã liên kết để đọc, làm bài tập và xem tiến độ ngay trên một trang. Cây thư mục ở bên trái, mục lục của tài liệu ở bên phải. Ô tìm kiếm dò trong tiêu đề và đường dẫn. Phần này cần đăng nhập và có mạng. Chọn **Yêu thích** để lưu bài. Mở **Đọc gần đây** để quay lại vị trí đã lưu trên thiết bị khác. Nếu thấy “Chưa lưu”, hãy thử lại trước khi đóng trang.
 `,
   },
   {

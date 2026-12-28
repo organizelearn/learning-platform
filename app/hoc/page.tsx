@@ -6,6 +6,7 @@ import { serverGeminiReady } from "@/lib/study/vocab/gemini-server";
 import Study from "./study";
 import "./study.css";
 import "./workspace.css";
+import "@/components/doc.css";
 
 export const metadata = { title: "Học tập · Study Hub" };
 

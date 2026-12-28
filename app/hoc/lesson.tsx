@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpenCheck, Check, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
 import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
+import { KnowledgeNav, Neighbors, type Branch } from "@/components/knowledge-nav";
+import { ReadingTools } from "@/components/reading";
 import { Toc } from "@/components/toc";
 import LabRun from "./lab";
 import Text from "./markdown";
@@ -31,6 +33,8 @@ type Props = {
   order: () => void;
   // Opens typing its words on a screen of its own. Left out inside a longer sitting.
   practise?: () => void;
+  practiceGroup?: Summary;
+  inKnowledgeBase?: boolean;
   nextLesson?: Summary;
   onNextLesson?: (item: Summary) => void;
   // Stands where the next lesson would, when something else follows this one.
@@ -85,7 +89,7 @@ function Practice({
   open,
   note,
   order,
-  practise,
+  practise, practiceGroup,
   nextLesson,
   onNextLesson,
   after,
@@ -347,7 +351,7 @@ function Practice({
       )}
       {practise && cards.length > 0 && (
         <button className="sh-search sh-practise" disabled={!!pending || busy} onClick={practise}>
-          <Keyboard size={17} /> Luyện gõ chủ đề này ({cards.length} từ)
+          <Keyboard size={17} /> Luyện gõ {practiceGroup?.title ?? "chủ đề này"} ({practiceGroup?.cardIds?.length ?? cards.length} từ)
         </button>
       )}
       {done && after}
@@ -367,12 +371,21 @@ function Practice({
 
 export default function LessonView(props: Props) {
   const { lesson, note } = props;
-  const [general, setGeneral] = useState(false);
+  const [destination] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.hash.split("?")[1]));
+  const [general, setGeneral] = useState(destination.get("branch") === "general");
+  const branch = lesson.general && lesson.academic ? general ? "general" : "academic" : "";
   const [sheet, setSheet] = useState("");
   const [failed, setFailed] = useState("");
+  useEffect(()=>{
+    if (destination.get("branch")!=="answers") return;
+    const node=document.getElementById("kb-answers");
+    node?.scrollIntoView();
+    if (props.done && !sheet) node?.click();
+  },[destination,props.done,sheet]);
   const body = useRef<HTMLDivElement>(null);
   const article = useRef<HTMLElement>(null);
-  const render = (body: string) => <Text>{body}</Text>;
+  const [locationInfo,setLocationInfo]=useState<Branch>();
+  const render = (body: string, part="lesson") => <Text path={locationInfo?.sources?.[part]}>{body}</Text>;
   const inside = contents(lesson);
   return (
     <>
@@ -392,9 +405,12 @@ export default function LessonView(props: Props) {
       )}
       {props.nextLesson && <li>{inside.length ? 3 : 2}. Bài tiếp theo</li>}
     </ol>
-    <div className="sh-columns" ref={body}>
+    <ReadingTools area={article} readingKey={props.inKnowledgeBase ? "lesson:"+lesson.item.id : undefined} onBranch={setGeneral} />
+    <div className="sh-columns kb-columns" ref={body}>
+      {props.inKnowledgeBase && <KnowledgeNav onLoad={setLocationInfo} id={lesson.item.id} title={lesson.item.title}/>}
+
       <Toc area={article} />
-      <article className="sh-box sh-reading" ref={article}>
+      <article className="sh-box sh-reading" data-branch={branch} ref={article}>
         <div className="sh-kicker">
           {lesson.item.track === "Kiến thức" ? (
             <>
@@ -421,19 +437,20 @@ export default function LessonView(props: Props) {
                 General Training
               </button>
             </div>
-            {render(general ? lesson.general : lesson.academic)}
+            {render(general ? lesson.general : lesson.academic, branch)}
           </>
         )}
+        {destination.get("branch")==="answers" && !props.done && <p id="kb-answers" role="status">Xác nhận đã học để xem lời giải.</p>}
         {props.done &&
           lesson.sheet &&
           (sheet ? (
-            <details open>
+            <details open id="kb-answers">
               <summary>Lời giải và mẫu</summary>
-              {render(sheet)}
+              {render(sheet,"answers")}
             </details>
           ) : (
             <button
-              className="sh-link"
+              className="sh-link" id="kb-answers"
               onClick={async () => {
                 setFailed("");
                 try {
@@ -465,6 +482,7 @@ export default function LessonView(props: Props) {
           {lesson.source &&
             ` · nguồn: ${lesson.source === "self" ? "tự biên soạn" : lesson.source}`}
         </small>
+        {locationInfo && <Neighbors {...locationInfo}/>}
       </article>
       <Practice {...props} />
       <SelectTools area={article} lesson={lesson} words={props.words} take={props.take} />
