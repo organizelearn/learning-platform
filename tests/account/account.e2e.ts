@@ -490,6 +490,8 @@ test("Thư viện · Thêm ghi chú, gắn thẻ, bộ sưu tập, lưu canvas v
   await dialog.locator("input[type=file]").setInputFiles({ name: "Lesson.txt", mimeType: "text/plain", buffer });
   await btn("Lưu vào thư viện").click();
   await expect(dialog).toHaveCount(0);
+  // Saving files goes on to the front page. A click before that opens a dialog on the page that is left.
+  await page.waitForURL("/");
   const lesson = page.getByRole("button", { name: /^Lesson/ });
   await lesson.click();
   const source = (await link("Mở tệp").getAttribute("href"))!;
@@ -1017,6 +1019,66 @@ test("Windows · Chuyển thư viện cũ về thư mục, hủy thì không m�
     await desktop.close();
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
+});
+
+test("Web · Hướng dẫn mở cho khách, tài liệu gốc theo thư mục có mục lục, thư viện chia trang", async ({ page, request, baseURL }) => {
+  test.setTimeout(120000);
+  for (const path of ["/huong-dan", "/huong-dan/bat-dau"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  // The log of changes and the documents are the owner's. The answer is a redirect, never a page with status 200.
+  for (const path of ["/huong-dan/co-gi-moi", "/hoc/tai-lieu", "/ghi-chu"]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(307);
+    expect(res.headers().location, path).toContain("/dang-nhap");
+  }
+  expect((await request.get("/huong-dan/khong-co")).status()).toBe(404);
+  await signIn(page);
+  await ready(page);
+  await page.goto("/huong-dan/co-gi-moi");
+  await expect(page.locator(".doc-text")).toContainText("Mới nhất");
+
+  await page.goto("/hoc/tai-lieu");
+  const tree = page.getByRole("navigation", { name: "Thư mục tài liệu" });
+  const text = page.locator(".doc-text");
+  await expect(text.getByRole("heading", { name: "Kho kiến thức thử" })).toBeVisible();
+  await tree.getByRole("link", { name: /^Tiếng Anh/ }).click();
+  await expect(tree.getByRole("link", { name: /^TOEIC/ })).toBeVisible();
+  // A link between two documents, down to the part it names.
+  await text.getByRole("link", { name: "Ngữ pháp" }).click();
+  await expect(page).toHaveURL(/file=english%2Freference%2Fgrammar\.md/);
+  await expect(text.getByRole("heading", { name: "Thì hiện tại" })).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const toc = page.getByRole("navigation", { name: "Mục lục" }).getByRole("button");
+  await expect(toc).toHaveCount(4);
+  await toc.filter({ hasText: "Đảo ngữ" }).click();
+  await expect(text.getByRole("heading", { name: "Đảo ngữ" })).toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Đường dẫn" })).toContainText("Tra cứu");
+  await page.getByLabel("Tìm tài liệu").fill("chu de cong so");
+  await page.keyboard.press("Enter");
+  const pager = page.getByRole("navigation", { name: "Phân trang" });
+  await expect(pager).toContainText("1–30 trong 35");
+  await pager.getByRole("link", { name: "Trang 2", exact: true }).click();
+  await expect(page.locator(".doc-list li")).toHaveCount(5);
+  await page.goto("/hoc/tai-lieu?q=chu+de+cong+so&page=99");
+  await expect(pager).toContainText("31–35 trong 35");
+  await page.goto("/hoc/tai-lieu?file=khong/co.md");
+  await expect(page.getByText("Không có tài liệu này trong kho")).toBeVisible();
+
+  await page.goto("/ghi-chu");
+  for (let i = 1; i <= 31; i++) {
+    await page.getByRole("button", { name: "Thêm mục", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Nội dung").fill("Ghi chú số " + i);
+    await page.getByRole("button", { name: "Lưu vào thư viện", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  // An earlier test may have left a note of its own.
+  await expect(pager).toContainText(/1–30 trong 3[1-9]/);
+  await pager.getByRole("button", { name: "Trang 2", exact: true }).click();
+  await expect(page).toHaveURL(baseURL + "/ghi-chu?page=2");
+  await page.reload();
+  await expect(pager).toContainText(/^31–(3\d) trong \1/);
+  expect((await page.request.get("/tai-lieu/khong-co")).status()).toBe(404);
+  await page.goto("/tai-lieu/khong-co");
+  await expect(page.getByText("Không có mục này trong thư viện")).toBeVisible();
 });
 
 test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {

@@ -17,8 +17,10 @@ import {
   type Dashboard,
   type Receipt,
 } from "@/lib/study/types";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
 import { request } from "./request";
-import type { RouteState } from "./route-state";
+import type { Paging, RouteState } from "./route-state";
 import { useSubmit } from "./use-submit";
 
 type Save = (r: Receipt) => void;
@@ -311,7 +313,7 @@ function Row({
 }
 
 // Enough to see what comes next. The rest is one press away.
-const TOP = 10;
+const PAGE = 20;
 type Shown = "all" | "due" | "fresh" | "later";
 const filters: [Shown, string][] = [
   ["all", "Tất cả"],
@@ -325,17 +327,18 @@ export default function Review({
   save,
   refresh,
   go,
+  paging,
 }: {
   data: Dashboard;
   save: Save;
   refresh: () => void;
   go: (to: RouteState) => void;
+  paging: Paging;
 }) {
   const practice = () => go({ view: "practice", tab: "typing" });
   const [deck, setDeck] = useState<Deck>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [limit, setLimit] = useState(TOP);
   const [shown, setShown] = useState<Shown>("all");
   const deckNow = buildDeck(
     cardItems(data),
@@ -383,7 +386,7 @@ export default function Review({
     );
   const all = [...deckNow.due, ...deckNow.fresh, ...later];
   const lists: Record<Shown, DeckItem[]> = { all, due: deckNow.due, fresh: deckNow.fresh, later };
-  const list = lists[shown];
+  const list = lists[shown], at = paged(list, paging.page, PAGE);
   return (
     <>
       <div className="sh-heading">
@@ -449,14 +452,14 @@ export default function Review({
           {error && <p role="alert">{error}</p>}
           <div className="sh-filters sh-gap" role="group" aria-label="Lọc thẻ">
             {filters.map(([id, name]) => (
-              <button key={id} aria-pressed={shown === id} onClick={() => { setShown(id); setLimit(TOP); }}>
+              <button key={id} aria-pressed={shown === id} onClick={() => { setShown(id); paging.turn(1, { replace: true }); }}>
                 {name} ({lists[id].length})
               </button>
             ))}
           </div>
           {!list.length && <p>Không có thẻ nào trong nhóm này.</p>}
           <div className="sh-list">
-            {list.slice(0, limit).map((entry) => (
+            {at.rows.map((entry) => (
               <Row
                 key={entry.cardId}
                 entry={entry}
@@ -465,11 +468,7 @@ export default function Review({
               />
             ))}
           </div>
-          {list.length > limit && (
-            <button className="sh-more" onClick={() => setLimit(limit + 30)}>
-              Xem thêm
-            </button>
-          )}
+          <Pager at={at} onPage={(n) => paging.turn(n, { filtered: shown !== "all" })} />
           <button className="sh-link sh-gap" onClick={() => go({ view: "settings", tab: "learning" })}>
             Chỉnh cách tính lịch (FSRS / Leitner)
           </button>

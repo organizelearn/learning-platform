@@ -6,7 +6,10 @@ import type { PersonalInput } from "@/lib/study/personal-store";
 import { searchLessons } from "@/lib/study/search";
 import type { topicProgress } from "@/lib/study/topics";
 import { cardIdsOf, langOf, type Dashboard, type Lang, type Summary } from "@/lib/study/types";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
 import { useDevice } from "./device";
+import type { Paging } from "./route-state";
 import { useSubmit } from "./use-submit";
 
 const PAGE = 24;
@@ -54,17 +57,18 @@ export default function TopicPicker({
   loading,
   open,
   start,
+  paging,
 }: {
   topics: Summary[];
   progressOf: (item: Summary) => ReturnType<typeof topicProgress>;
   loading: boolean;
   open: (item: Summary) => void;
   start: (topics: Summary[]) => void;
+  paging: Paging;
 }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [spoken, setSpoken] = useState<Lang | "">("");
-  const [limit, setLimit] = useState(PAGE);
   // Ticking several topics for one session, instead of opening one.
   const [several, setSeveral] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -75,6 +79,8 @@ export default function TopicPicker({
   const available = topics.filter((item) => !lang || langOf(item.track) === lang).sort((a, b) => place(a) - place(b));
   const groups = [...new Set(available.map(course))];
   const matches = searchLessons(available.filter((item) => !group || course(item) === group), { query });
+  const at = paged(matches, paging.page, PAGE);
+  const refilter = () => { if (paging.page > 1) paging.turn(1, { replace: true }); };
   const present = langs.filter(([id]) => topics.some((item) => langOf(item.track) === id));
 
   return (
@@ -92,7 +98,7 @@ export default function TopicPicker({
         <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
           {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
             <button key={id} aria-pressed={lang === id} disabled={chosen.length > 0}
-              onClick={() => { setSpoken(id); setGroup(""); setLimit(PAGE); }}>
+              onClick={() => { setSpoken(id); setGroup(""); refilter(); }}>
               {name}
             </button>
           ))}
@@ -103,18 +109,18 @@ export default function TopicPicker({
           Tìm chủ đề
           <input className="sh-input" type="search" value={query}
             placeholder="Tên chủ đề hoặc từ vựng"
-            onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
+            onChange={(e) => { setQuery(e.target.value); refilter(); }} />
         </label>
         <label>
           Chương trình
-          <select className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); setLimit(PAGE); }}>
+          <select className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); refilter(); }}>
             <option value="">Tất cả</option>
             {groups.map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
       </div>
       <div className="sh-topic-grid" role="group" aria-label="Chủ đề">
-        {matches.slice(0, limit).map((item) => {
+        {at.rows.map((item) => {
           const checked = selected.includes(item.id);
           const { total, learned, mastered, due } = progressOf(item);
           return (
@@ -138,10 +144,8 @@ export default function TopicPicker({
           );
         })}
       </div>
+      <Pager at={at} onPage={(n) => paging.turn(n, { filtered: !!(query || group || lang) })} />
       {!matches.length && <p role="status">Không tìm thấy chủ đề. Hãy thử từ khóa hoặc chương trình khác.</p>}
-      {matches.length > limit && (
-        <button className="sh-more" onClick={() => setLimit(limit + PAGE)}>Xem thêm {matches.length - limit} chủ đề</button>
-      )}
       {several && (
         <div className="sh-start sh-topic-start">
           <button className="sh-primary" disabled={loading || !count} onClick={() => start(chosen)}>

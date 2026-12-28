@@ -22,6 +22,22 @@ test("Địa chỉ · Mọi màn hình ghi ra rồi đọc lại như cũ", () =
   assert.equal(new Set(states.map(toHash)).size, states.length);
 });
 
+test("Địa chỉ · Số trang ở danh sách dài, trang 1 không ghi ra, số hỏng về trang 1", () => {
+  const states: RouteState[] = [
+    ...(["lessons", "decks", "words", "notes"] as const).map((tab) => ({ view: "library" as const, tab, page: 3 })),
+    ...(["due", "typing"] as const).map((tab) => ({ view: "practice" as const, tab, page: 2 })),
+    { view: "report", tab: "history", page: 12 },
+    { view: "library", tab: "lessons", track: "TOEIC", page: 2 },
+    { view: "library", tab: "lessons", track: "Kiến thức", page: 2 },
+  ];
+  for (const state of states) assert.deepEqual(parseHash(toHash(state)), state, toHash(state));
+  assert.equal(toHash({ view: "library", tab: "words", page: 3 }), "#library/words?page=3");
+  assert.equal(toHash({ view: "library", tab: "words", page: 1 }), "#library/words");
+  for (const page of ["0", "1", "-1", "x", "2.5", ""])
+    assert.deepEqual(parseHash("#library/words?page=" + page), { view: "library", tab: "words" }, page);
+  assert.deepEqual(parseHash("#report/overview?page=2"), { view: "report", tab: "overview" });
+});
+
 test("Địa chỉ · Dạng ngắn mở tab đầu tiên", () => {
   assert.deepEqual(parseHash(""), { view: "today" });
   assert.deepEqual(parseHash("#today"), { view: "today" });

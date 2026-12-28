@@ -10,6 +10,7 @@ import { readItem, editLibrary } from "@/app/actions/library";
 import { purgeItem, restoreItem, retryEnrich, softDeleteItem, updateItem } from "@/app/actions/items";
 import { humanSize } from "@/lib/detect";
 import { itemHref } from "@/lib/nav";
+import { paged } from "@/lib/paging";
 import { fold } from "@/lib/study/types";
 import type { ShelfData, Section } from "./library";
 import { ImagesMasonry } from "./items/images-masonry";
@@ -18,6 +19,7 @@ import { ListToolbar, sorted, type Sort } from "./items/list-toolbar";
 import { icons } from "./items/thumb";
 import { useView } from "./items/view-toggle";
 import { PageHeader, PageShell } from "./page-header";
+import { Pager } from "./pager";
 import { EmptyState } from "./empty-state";
 import { QuickAdd } from "./quick-add";
 import { StatsRow } from "./stats-row";
@@ -27,6 +29,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dial
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { useMutation } from "./use-mutation";
+import { usePage } from "./use-page";
 import { cn } from "@/lib/utils";
 
 const Diagram = dynamic(() => import("./diagram"), { ssr: false });
@@ -154,12 +157,17 @@ function DetailView({ item, collections, close }: {
 }
 
 export function Shelf({ items, collections, section, tag }: ShelfData & { section: Section; tag?: string }) {
-  const [query, search] = useState("");
-  const [favorites, filter] = useState(false);
-  const [collection, choose] = useState("");
+  const [query, setQuery] = useState("");
+  const [favorites, setFavorites] = useState(false);
+  const [collection, setCollection] = useState("");
   const [selected, select] = useState("");
-  const [limit, more] = useState(30);
-  const [sort, order] = useState<Sort>("recent");
+  const { page, turn, first } = usePage();
+  const [sort, setSort] = useState<Sort>("recent");
+  // Another filter or order starts at its first page.
+  const search = (text: string) => { setQuery(text); first(); };
+  const filter = (on: boolean) => { setFavorites(on); first(); };
+  const choose = (id: string) => { setCollection(id); first(); };
+  const order = (by: Sort) => { setSort(by); first(); };
   const [view, setView] = useView();
   const { run, busy } = useMutation();
   const [purging, purge] = useState<Item>();
@@ -170,6 +178,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
   const filtered = sorted(items.filter((i) =>
     (!favorites || i.favorite) && (!collection || i.groups.includes(collection)) &&
     fold([i.title, i.url, ...i.tags].join(" ")).includes(fold(query))), sort);
+  const at = paged(filtered, page, 30);
   const group = collections.find((c) => c.id === collection);
   const pending = items.some((i) => i.enrichStatus === "pending");
   useEffect(() => {
@@ -208,7 +217,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
           onClick={() => filter(!favorites)}><Star /> Yêu thích</Button>}
       </ListToolbar>
       {view === "grid" && !trash && filtered.length > 0 ? (
-        section === "image" ? <ImagesMasonry items={filtered.slice(0, limit)} /> : <ItemGrid items={filtered.slice(0, limit)} />
+        section === "image" ? <ImagesMasonry items={at.rows} /> : <ItemGrid items={at.rows} />
       ) : !filtered.length ? (
         query || favorites ? (
           <EmptyState icon={SearchX} title="Không có mục phù hợp" hint="Thử từ khóa khác hoặc bỏ bớt điều kiện lọc."
@@ -225,7 +234,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
         )
       ) : (
       <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
-        {filtered.slice(0, limit).map((i) => {
+        {at.rows.map((i) => {
           const Icon = icons[i.type];
           const { percent } = i;
           const unfinished = percent !== null && percent > 0 && percent < 100;
@@ -266,7 +275,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
         })}
       </ul>
       )}
-      {limit < filtered.length && <Button className="mt-4" onClick={() => more(limit + 30)}>Xem thêm</Button>}
+      <Pager at={at} onPage={(n) => turn(n, { filtered: !!(query || favorites || collection || sort !== "recent") })} />
       <Dialog open={!!current} onOpenChange={(open) => { if (!open) select(""); }}>
         {current && <DialogContent aria-describedby={undefined}
           className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-auto p-6 sm:max-w-2xl">

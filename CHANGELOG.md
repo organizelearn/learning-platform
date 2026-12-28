@@ -3,6 +3,13 @@
 ## Unreleased
 
 - Ứng dụng Windows có **bộ cài** `StudyHub-Setup-0.1.0-x64.exe` (`npm run desktop:installer`): cài cho tài khoản hiện tại, không cần quyền quản trị, có lối tắt ở Start và Desktop, gỡ được ở **Settings → Apps**. Hồ sơ mới trỏ sẵn tới máy chủ Study Hub, địa chỉ đã lưu được giữ khi nâng cấp. Gỡ không xóa hồ sơ hay tài liệu.
+- **Tài liệu gốc** hiện theo thư mục như kho Markdown: cây thư mục bên trái, README mở đầu mỗi thư mục, đường dẫn, mục lục, bài trước và bài sau. Ô tìm không cần gõ dấu.
+- Bài học có **Mục lục** đi theo phần đang đọc. Khu học rộng hơn trên màn hình lớn, cỡ chữ đã chọn được nhớ trên máy.
+- Danh sách dài có **số trang** thay cho Xem thêm: bài học, bộ bài, từ, ghi chú, thẻ ôn, chủ đề gõ, lịch sử, lượt thi và thư viện. Số trang nằm trong địa chỉ nên Back và F5 giữ đúng chỗ.
+- **Hướng dẫn sử dụng** ở `/huong-dan`, 11 bài, mở được khi chưa đăng nhập. **Có gì mới** hiện nhật ký này, cần đăng nhập.
+- Hôm nay có **Các bước bắt đầu** cho người mới, tự đánh dấu việc đã làm và ẩn được.
+- Bấm `?` để xem bảng **Phím tắt**. Trang dài có nút lên đầu trang.
+- Trang không tìm thấy, trang lỗi và khung chờ bằng tiếng Việt. Sửa tiêu đề màn hình trống của thư viện bị trùng màu nền nên không thấy chữ.
 - Phần học triển khai được trên **Vercel Hobby, Neon Free và Blob riêng tư**, xem [hướng dẫn](docs/engineering/vercel-study.md). Trên Vercel, tệp và tài liệu vẫn ở Kho tài liệu máy trên Windows.
 - Trang đăng nhập có nút **Google** khi đặt `GOOGLE_CLIENT_ID`. Chỉ các địa chỉ đã duyệt vào được, và cùng mở tài khoản chủ. Bỏ trống biến này thì mọi thứ như cũ.
 - Ảnh từ vựng lưu được ở kho Blob riêng (`STORAGE_DRIVER=vercel-blob`). Ảnh lớn được thu nhỏ trước khi gửi. `npm run export` và `npm run restore` mang theo cả ảnh từ vựng.

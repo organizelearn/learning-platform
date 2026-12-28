@@ -3,7 +3,7 @@
   --panel-shadow: 0 2px 4px #132f2910, 0 10px 24px #132f2903;
   background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 55%, var(--background)), transparent 470px), var(--background);
 }
-.sh main, .sh-bar > div { width: min(1140px, 92%); }
+.sh main, .sh-bar > div { width: min(1440px, 94%); }
 .sh main { padding-top: 28px; }
 .sh h1, .sh h2, .sh-brand, .sh-course strong { letter-spacing: -0.025em; }
 .sh-bar > div { height: 70px; }
@@ -134,8 +134,14 @@
   .sh .sh-reader.has-panel .sh-columns { grid-template-columns: minmax(0, 1fr); }
   .sh .sh-reader.has-panel .sh-practice { position: static; }
 }
+.sh-columns > .toc { grid-column: 1 / -1; }
 @media (min-width: 1060px) {
-  .sh-columns { grid-template-columns: minmax(0, 1fr) minmax(340px, 380px); }
+  /* A line of text stays short enough to read. What is left over goes to the exercises. */
+  .sh-columns { grid-template-columns: minmax(0, 880px) minmax(340px, 1fr); }
+}
+@media (min-width: 1280px) {
+  .sh-columns:has(> .toc) { grid-template-columns: 215px minmax(0, 1fr) minmax(330px, 27%); }
+  .sh-columns > .toc { grid-column: auto; }
 }
 .sh-practice { scroll-margin-top: 12px; }
 .sh .sh-lesson-steps button { padding: 0; font-weight: inherit; text-align: left; flex-wrap: wrap; gap: 5px; }
@@ -200,8 +206,15 @@
 .sh-reader .sh-reading h3 { font-size: 1.13em; }
 .sh-reader .sh-reading h1 { text-wrap: balance; margin-bottom: 17px; }
 .sh-reader .sh-reading li { margin: .35em 0; }
-.sh-reader.is-focused { max-width: 790px; margin: auto; }
+.sh-reader.is-focused { max-width: 860px; margin: auto; }
 .sh-reader.is-focused .sh-columns { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1280px) {
+  .sh-reader.is-focused:not(.has-panel):has(.toc) { max-width: 1120px; }
+  .sh-reader.is-focused:not(.has-panel) .sh-columns:has(> .toc) { grid-template-columns: 215px minmax(0, 1fr); }
+  .sh-reader.is-focused:not(.has-panel) .sh-columns:has(> .toc) > .sh-practice { grid-column: 2; }
+  .sh .sh-reader.has-panel .sh-columns:has(> .toc) { grid-template-columns: 190px minmax(0, 1fr); }
+  .sh .sh-reader.has-panel .sh-columns:has(> .toc) > .sh-practice { grid-column: 2; }
+}
 .sh-reader.is-focused .sh-practice { position: static; }
 .sh-reader.is-focused .sh-reader-tools { position: sticky; top: 0; padding: 10px; border-radius: 14px; background: var(--background); z-index: 2; }
 .sh-theme { justify-content: flex-end; margin-bottom: 14px; gap: 14px; }
@@ -295,3 +308,36 @@
 .sh-extra { margin-top: 14px; }
 .sh-extra > p { margin: 6px 0 12px; color: var(--muted-foreground); }
 .sh-coverage small { display: block; color: var(--muted-foreground); }
+
+/* Help: the first steps, the shortcuts and the way to the guide. */
+.sh-first .sh-section { margin: 0 0 10px; }
+.sh-first h2 { margin: 0; }
+.sh-first h2 small { display: inline; margin-left: 6px; font: 500 13px var(--font-sans); letter-spacing: 0; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.sh-first ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sh-first li > * { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 62px; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; text-align: left; line-height: 1.45; }
+.sh-first li > button:hover { border-color: var(--primary); }
+.sh-first li svg { flex: none; color: var(--muted-foreground); }
+.sh-first li[data-done] > * { background: var(--muted); }
+.sh-first li[data-done] svg { color: var(--success); }
+.sh-first li span { flex: 1; min-width: 0; }
+.sh-first li strong { display: block; font-weight: 600; }
+.sh-first li small { color: var(--muted-foreground); font-size: 13px; }
+.sh .sh-keys { width: min(760px, calc(100vw - 24px)); max-width: none; max-height: min(760px, calc(100dvh - 32px)); padding: 0; overflow-y: auto; }
+.sh .sh-keys > div { padding: 20px 26px 26px; }
+.sh .sh-keys h2 { margin: 6px 0 4px; }
+.sh-keys > div > div { clear: both; }
+.sh-keys section { padding-top: 16px; }
+.sh .sh-keys h3 { margin: 0 0 6px; font: 600 13px var(--font-sans); letter-spacing: 0; color: var(--muted-foreground); }
+.sh-keys dl { margin: 0; }
+.sh-keys dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--border); }
+.sh-keys dt { display: flex; flex: none; gap: 5px; order: 2; }
+.sh-keys dd { margin: 0; min-width: 0; }
+.sh-keys kbd { min-width: 28px; padding: 3px 8px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 7px; background: var(--muted); font: 500 12.5px var(--font-mono); text-align: center; white-space: nowrap; }
+.sh .sh-help { display: inline-flex; align-items: center; gap: 7px; }
+.sh footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; margin-top: 6px; }
+.sh footer nav :is(a, button) { display: inline-flex; align-items: center; min-height: 40px; color: var(--primary); font-size: 13px; font-weight: 500; }
+.sh footer nav :is(a, button):hover { text-decoration: underline; }
+@media (min-width: 760px) {
+  .sh-keys > div > div { columns: 2; column-gap: 34px; }
+  .sh-keys section { break-inside: avoid; }
+}
