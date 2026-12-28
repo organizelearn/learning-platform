@@ -16,6 +16,7 @@
     "desktop": "npm run desktop:ui && npm --prefix desktop start",
     "desktop:ui": "node scripts/desktop-ui.mjs",
     "desktop:pack": "node scripts/desktop-pack.mjs",
+    "desktop:installer": "node scripts/desktop-pack.mjs --installer",
     "test:helper": "playwright test -c tests/helper/playwright.config.ts",
     "test:account": "playwright test -c tests/account/playwright.config.ts",
     "dev": "next dev",

@@ -299,7 +299,11 @@ const helper = createHelper(
     notify: (body) => new Notification({ title: "Study Hub", body, icon }).show(),
     save: (settings) => writeFileSync(file(), JSON.stringify(settings, null, 1)),
   },
-  stored(),
+  // Only installer builds have a deployment default. Saved settings still win.
+  {
+    ...(app.isPackaged && { address: JSON.parse(readFileSync(path.join(here, "package.json"), "utf8")).studyServer }),
+    ...stored(),
+  },
 );
 
 const own = (event) => event.senderFrame === window?.webContents.mainFrame;

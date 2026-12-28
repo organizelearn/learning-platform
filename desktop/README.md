@@ -1,8 +1,10 @@
 # Study Hub trên Windows
 
-Giải nén toàn bộ thư mục rồi mở `StudyHub.exe`. Phần học dùng chung máy chủ và tài khoản với web. Kho tài liệu nằm trên máy này. Bản này chưa ký số.
+Chạy `StudyHub-Setup-0.1.0-x64.exe` để cài cho tài khoản Windows hiện tại. Mở **Study Hub** từ Start. Nếu dùng bản ZIP, giải nén toàn bộ thư mục rồi mở `StudyHub.exe`. Phần học dùng chung máy chủ và tài khoản với web. Kho tài liệu nằm trên máy này. Bản này chưa ký số.
 
-1. Mở **Cài đặt ứng dụng Windows & Địa chỉ máy chủ**, nhập địa chỉ gốc của máy chủ trong **Địa chỉ Study Hub** rồi bấm ra ngoài ô. Dùng HTTPS hoặc HTTP trên chính máy này. Mặc định là bản thử `http://127.0.0.1:3147` khi chạy `npm run demo -- --port 3147` từ learning-platform.
+Bộ cài đặt sẵn [máy chủ Study Hub](https://study-hub-test-01a2b721.vercel.app) cho hồ sơ mới, giữ nguyên địa chỉ đã lưu khi nâng cấp. Chọn **Vào học** và đăng nhập bằng email chính và mật khẩu Study Hub. Phiên Google trong trình duyệt riêng không tự chuyển sang ứng dụng. Muốn gỡ, thoát hẳn Study Hub rồi mở **Settings → Apps → Installed apps → Study Hub → Uninstall**. Hồ sơ và tài liệu cá nhân vẫn còn.
+
+1. Nếu cần đổi máy chủ, mở **Cài đặt ứng dụng Windows & Địa chỉ máy chủ**, nhập địa chỉ gốc của máy chủ trong **Địa chỉ Study Hub** rồi bấm ra ngoài ô. Dùng HTTPS hoặc HTTP trên chính máy này. Bản ZIP và bản chạy từ mã nguồn mặc định dùng `http://127.0.0.1:3147` khi chạy `npm run demo -- --port 3147` từ learning-platform.
 2. Chọn **Vào học**. Chế độ demo chỉ mở phần học thử. Bản có tài khoản dùng máy chủ đã cấu hình DB, chủ kho và hạn mức. Phiên Windows độc lập với trình duyệt.
 3. Dòng dưới hai thẻ cho biết máy chủ đang thế nào: đang kết nối, sẵn sàng, cần đăng nhập, không kết nối được, chưa cấu hình, gần hết hoặc đã khóa vì hạn mức. Bấm **Kiểm tra lại** sau khi sửa. Ứng dụng chỉ hỏi khi mở, khi bạn quay lại cửa sổ sau hơn một phút hoặc khi bạn bấm. Khi không dùng được máy chủ, phần cài đặt tự mở để bạn sửa địa chỉ.
 4. Chuyển cửa sổ bằng `Ctrl+1` (Học tập), `Ctrl+2` (Kho tài liệu máy) và `Ctrl+3` (Tiện ích & Tra nhanh), hoặc bằng hai nút cuối thanh bên của Kho tài liệu máy. Bài đang mở được giữ nguyên. Đóng các cửa sổ lớn để quay lại tiện ích. Nhấn Alt để mở menu. Muốn học khi mất mạng, chọn **Cài đặt → Thiết bị & Dữ liệu** trên máy tin cậy, đặt mã và tải gói trước. Đóng hẳn ứng dụng khi còn lượt chờ gửi thì lần sau mở khóa vẫn thấy, gửi lại không tạo lượt trùng. Thư mục hồ sơ `%APPDATA%\study-hub-helper` giữ gói này, xóa thư mục là mất lượt chưa gửi.

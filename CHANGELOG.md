@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ứng dụng Windows có **bộ cài** `StudyHub-Setup-0.1.0-x64.exe` (`npm run desktop:installer`): cài cho tài khoản hiện tại, không cần quyền quản trị, có lối tắt ở Start và Desktop, gỡ được ở **Settings → Apps**. Hồ sơ mới trỏ sẵn tới máy chủ Study Hub, địa chỉ đã lưu được giữ khi nâng cấp. Gỡ không xóa hồ sơ hay tài liệu.
 - **Tài liệu gốc** hiện theo thư mục như kho Markdown: cây thư mục bên trái, README mở đầu mỗi thư mục, đường dẫn, mục lục, bài trước và bài sau. Ô tìm không cần gõ dấu.
 - Bài học có **Mục lục** đi theo phần đang đọc. Khu học rộng hơn trên màn hình lớn, cỡ chữ đã chọn được nhớ trên máy.
 - Danh sách dài có **số trang** thay cho Xem thêm: bài học, bộ bài, từ, ghi chú, thẻ ôn, chủ đề gõ, lịch sử, lượt thi và thư viện. Số trang nằm trong địa chỉ nên Back và F5 giữ đúng chỗ.
