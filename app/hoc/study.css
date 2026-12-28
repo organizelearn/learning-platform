@@ -84,7 +84,6 @@
 .sh-filters button,
 .sh-choicebar button,
 .sh-search,
-.sh-more,
 .sh-filters select {
   padding: 10px 15px;
   border-radius: 10px;
@@ -107,7 +106,6 @@
 }
 .sh .sh-install,
 .sh-search,
-.sh-more,
 .sh-filters select,
 .sh-input {
   border: 1px solid var(--border);
@@ -223,7 +221,6 @@
 }
 .sh-section button,
 .sh-finished,
-.sh-more,
 .sh-error button {
   color: var(--primary);
   font-size: 13px;
@@ -382,9 +379,6 @@
 }
 .sh-filters select {
   margin-left: auto;
-}
-.sh-more {
-  margin: 16px auto;
 }
 .sh-loading {
   justify-content: center;

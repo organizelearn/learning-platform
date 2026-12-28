@@ -62,18 +62,21 @@ export function snapshot() {
 }
 
 type Snapshot = ReturnType<typeof snapshot>;
-async function insertReferences(tx: Prisma.TransactionClient, s: Snapshot, cloud: boolean) {
-  // Dedicated schema outside Prisma public and the user's progress backups.
+/** Dedicated schema outside Prisma public and the user's progress backups. */
+export async function insertDocuments(tx: Pick<Prisma.TransactionClient, "$executeRaw">, docs: Snapshot["docs"], batch: string) {
   await tx.$executeRaw`CREATE SCHEMA study_kb`;
   await tx.$executeRaw`CREATE TABLE study_kb.documents (
     path text PRIMARY KEY, category text NOT NULL, title text NOT NULL,
     body text NOT NULL, batch text NOT NULL)`;
-  for (let i=0;i<s.docs.length;i+=100) {
-    const chunk = JSON.stringify(s.docs.slice(i,i+100));
+  for (let i=0;i<docs.length;i+=100) {
+    const chunk = JSON.stringify(docs.slice(i,i+100));
     await tx.$executeRaw`INSERT INTO study_kb.documents
-      SELECT path,category,title,body,${s.batch} FROM jsonb_to_recordset(${chunk}::jsonb)
+      SELECT path,category,title,body,${batch} FROM jsonb_to_recordset(${chunk}::jsonb)
       AS r(path text,category text,title text,body text)`;
   }
+}
+async function insertReferences(tx: Prisma.TransactionClient, s: Snapshot, cloud: boolean) {
+  await insertDocuments(tx, s.docs, s.batch);
   if (cloud) {
     await tx.$executeRaw`GRANT USAGE ON SCHEMA study_kb TO study_test_web`;
     await tx.$executeRaw`GRANT SELECT ON study_kb.documents TO study_test_web`;

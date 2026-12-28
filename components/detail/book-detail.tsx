@@ -24,7 +24,7 @@ export function BookDetail({ item }: { item: DetailItem }) {
         <div>
           <p className="flex items-baseline justify-between gap-2">
             <span className="text-muted-foreground">Tiến độ đọc</span>
-            <strong className={"tabular text-card " + (percent === 100 ? "text-success" : "text-progress-text")}>
+            <strong className={"tabular text-title " + (percent === 100 ? "text-success" : "text-progress-text")}>
               {percent === null ? "Chưa có tổng số trang" : percent + "%"}
             </strong>
           </p>

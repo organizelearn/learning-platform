@@ -3,6 +3,7 @@ import { ArrowRight, BookOpenCheck, Check, FileText, Keyboard, RotateCcw, Shuffl
 import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
+import { Toc } from "@/components/toc";
 import LabRun from "./lab";
 import Text from "./markdown";
 import SentenceOrder from "./order";
@@ -392,6 +393,7 @@ export default function LessonView(props: Props) {
       {props.nextLesson && <li>{inside.length ? 3 : 2}. Bài tiếp theo</li>}
     </ol>
     <div className="sh-columns" ref={body}>
+      <Toc area={article} />
       <article className="sh-box sh-reading" ref={article}>
         <div className="sh-kicker">
           {lesson.item.track === "Kiến thức" ? (

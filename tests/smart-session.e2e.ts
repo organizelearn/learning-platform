@@ -97,7 +97,7 @@ test("Địa chỉ · Back, Forward và F5 giữ đúng màn hình, liên kết 
 test("Mở bài từ đâu thì quay lại đúng nơi đó", async ({ page }) => {
   await home(page);
   const back = page.locator(".sh-reader .sh-back");
-  const current = page.getByRole("navigation").locator("[aria-current]");
+  const current = page.getByRole("navigation", { name: "Phần học" }).locator("[aria-current]");
   await page.getByRole("button", { name: /^Chỉ mở bài:/ }).click();
   await expect(back).toHaveText("Hôm nay");
   await expect(current).toHaveText("Hôm nay");

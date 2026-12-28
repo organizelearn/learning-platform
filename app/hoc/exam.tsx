@@ -13,6 +13,8 @@ import {
 import type { ExamInput, OpenRun } from "@/lib/study/exam-store";
 import { titles } from "@/lib/study/plan";
 import { fold, questionCountOf, questionsIn, type Dashboard, type Summary } from "@/lib/study/types";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
 import { stamp } from "./device";
 import { Empty } from "./empty";
 import { request } from "./request";
@@ -690,6 +692,7 @@ export default function Exams({
   const [editing, setEditing] = useState<Saved | "new">();
   const [run, setRun] = useState<OpenRun>();
   const [failed, setFailed] = useState("");
+  const [page, setPage] = useState(1);
   const { pending, busy, error, send } = useSubmit<ExamInput, OpenRun>(
     setRun,
     "?exam",
@@ -726,7 +729,7 @@ export default function Exams({
         }}
       />
     );
-  const exams = data.exams.filter((e) => !e.value.archived);
+  const exams = data.exams.filter((e) => !e.value.archived), runs = paged(data.runs, page, 10);
   return (
     <>
       <div className="sh-section">
@@ -776,7 +779,7 @@ export default function Exams({
             <h2>Lượt thi thử</h2>
           </div>
           <ul className="sh-list sh-rows">
-            {data.runs.map((r) => (
+            {runs.rows.map((r) => (
               <li key={r.id}>
                 <span>
                   <strong>{r.name}</strong>
@@ -798,6 +801,7 @@ export default function Exams({
               </li>
             ))}
           </ul>
+          <Pager at={runs} label="Các trang lượt thi" onPage={setPage} />
         </>
       )}
     </>

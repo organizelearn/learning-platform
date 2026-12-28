@@ -12,6 +12,8 @@ import {
 import { shortDay, titles } from "@/lib/study/plan";
 import { langOfCards } from "@/lib/study/skills";
 import type { Dashboard, Receipt, Summary } from "@/lib/study/types";
+import { Pager } from "@/components/pager";
+import { paged } from "@/lib/paging";
 import { AnalyticsCharts } from "./charts";
 import { CoverageTable } from "./coverage";
 import { Heatmap16 } from "./heatmap";
@@ -30,6 +32,18 @@ const labNames = {
   failed: "Chưa đạt",
   passed: "Đạt",
 };
+
+/** A short list inside a report. Its page is not worth an address. */
+function PagedList({ ids, label, children }: { ids: string[]; label: string; children: (id: string) => React.ReactNode }) {
+  const [page, setPage] = useState(1);
+  const at = paged(ids, page, 10);
+  return (
+    <>
+      <ul className="sh-list sh-rows">{at.rows.map(children)}</ul>
+      <Pager at={at} label={label} onPage={setPage} />
+    </>
+  );
+}
 
 function Axis({
   name,
@@ -86,7 +100,6 @@ export default function ReportView({
   const [chosen, setScope] = useState("");
   const scope = scopes.some(([id]) => id === chosen) ? chosen : scopes[0][0];
   const [days, setDays] = useState(30);
-  const [limit, setLimit] = useState(10);
   const [picked, setPicked] = useState<string[]>([]);
   const topics = scopeTopics(data, scope);
   const report = buildReport(
@@ -103,10 +116,9 @@ export default function ReportView({
   const runs = data.runs.filter(
     (r) => r.finishedAt && linked.some((e) => e.key === r.examKey),
   );
-  const list = (ids: string[]) => (
-    <>
-    <ul className="sh-list sh-rows">
-      {ids.slice(0, limit).map((id) => {
+  const list = (ids: string[], label: string) => (
+    <PagedList key={scope + label} ids={ids} label={label}>
+      {(id) => {
         const item = data.items.find((i) => i.id === id);
         return (
           <li key={id}>
@@ -132,14 +144,8 @@ export default function ReportView({
             </span>
           </li>
         );
-      })}
-    </ul>
-      {ids.length > limit && (
-        <button className="sh-more" onClick={() => setLimit(limit + 20)}>
-          Xem thêm
-        </button>
-      )}
-    </>
+      }}
+    </PagedList>
   );
   if (mistakeIds && save) {
     const run = langOfCards(data, mistakeIds);
@@ -298,13 +304,13 @@ export default function ReportView({
           <div className="sh-section">
             <h2>Đã học bản cũ, nên xem lại</h2>
           </div>
-          {list(report.outdated)}
+          {list(report.outdated, "Các trang bài cần học lại")}
         </>
       )}
       {report.missing.length > 0 && (
         <details className="sh-box sh-gap sh-fold">
           <summary>Chưa học: {report.missing.length} bài</summary>
-          {list(report.missing)}
+          {list(report.missing, "Các trang bài chưa học")}
         </details>
       )}
       {picked.length > 0 && (

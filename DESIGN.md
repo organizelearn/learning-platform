@@ -108,7 +108,7 @@ Dùng **class Tailwind** tương ứng, không tự đặt `font-size` tùy ti�
 | `text-ui` | 0.875rem | 1.6 | **Body UI mặc định** — label, nav, button |
 | `text-body` | 1rem | 1.7 | Văn bản đọc thông thường |
 | `text-read` | 1.0625rem | 1.75 | Prose, ghi chú (`.prose-note`) |
-| `text-card` | 1.25rem | 1.4 | Tiêu đề card, section nhỏ |
+| `text-title` | 1.25rem | 1.4 | Tiêu đề card, section nhỏ |
 | `text-section` | 1.625rem | 1.3 | Tiêu đề section trong trang |
 | `text-page` | 2.125rem | 1.2 | `<PageHeader>` — tiêu đề trang |
 | `text-greet` | 2.75rem | 1.1 | Lời chào trang Today |
@@ -259,7 +259,7 @@ File: `components/empty-state.tsx`
 - Container: `rounded-xl border border-dashed border-border bg-card/40`
 - Padding: `px-6 py-16 text-center`
 - Icon: `size-7 text-muted-foreground/70 strokeWidth={1.5}`
-- Title: `font-display text-card font-semibold`
+- Title: `font-display text-title font-semibold`
 - Hint: `text-ui text-muted-foreground`
 - **Bắt buộc**: phải có `action` — không để empty state không có action.
 
@@ -273,6 +273,30 @@ File: `components/empty-state.tsx`
 
 - Dùng `animate-pulse` + `bg-muted`
 - Match shape của content thật (aspect ratio, border radius)
+- Chỉ dùng cho trang chỉ đọc, như `/hoc/tai-lieu`. Ở trang có thao tác rồi gọi `router.refresh()`, như thư viện, `<Suspense>` quanh danh sách làm màn hình có lúc vẫn hiện bản cũ
+- Đặt trong `<Suspense>` **sau** bước kiểm tra phiên. Không dùng `loading.tsx`: tệp này gửi khung chờ trước, nên trang 404 và chuyển hướng đăng nhập thành trang 200
+
+### 7.6 Phân trang
+
+File: `components/pager.tsx`, phép tính ở `lib/paging.ts`.
+
+- Đặt **ngay sau** danh sách. Sang trang thì cuộn về đầu danh sách đó
+- `onPage` cho danh sách đã có sẵn trên máy, `hrefs` cho trang do máy chủ tạo
+- Số trang nằm trong địa chỉ, trang 1 không ghi ra. Đổi bộ lọc thì về trang 1
+- Ẩn khi chỉ có một trang. Từ 600 px trở xuống còn ‹ Trang x / y ›
+
+### 7.7 Trang đọc dài
+
+Tài liệu gốc và hướng dẫn dùng chung `components/doc.css`: cây thư mục, nội dung, mục lục.
+
+- `Fold` là cột bên trên màn hình rộng, thành nút bấm mở trên màn hình hẹp
+- `Toc` tự đọc h1–h3 và đánh dấu phần đang xem. Dưới 3 tiêu đề thì không hiện. Chỉ đặt `anchors` ngoài `/hoc`, vì `/hoc` dùng phần sau dấu # cho màn hình
+- Dòng chữ tối đa 78ch, bảng và mã dùng hết bề ngang
+- `ToTop` hiện khi đã cuộn quá 1,5 màn hình. Không đặt trong phiên luyện
+
+### 7.8 Trang lỗi
+
+`components/failure.tsx` dùng cho mọi `error.tsx`. Chỉ hiện mã `digest`, không hiện nội dung lỗi.
 
 ---
 
@@ -348,6 +372,9 @@ Route map (tiếng Việt trong URL):
 | `/tai-lieu/[id]`, `/sach/[id]`, `/video/[id]`, `/canvas/[id]`, `/bo-suu-tap/[id]` | Trang chi tiết. Ghi chú và ảnh mở ở `/tai-lieu/[id]` | Theo loại |
 | `/hoc` | Khu học, xem mục 18 | GraduationCap |
 | `/the/:name` | Lọc theo thẻ | Tag |
+| `/huong-dan`, `/huong-dan/[slug]` | Hướng dẫn, mở được khi chưa đăng nhập | CircleHelp |
+| `/huong-dan/co-gi-moi` | Nhật ký thay đổi, cần đăng nhập | CircleHelp |
+| `/hoc/tai-lieu` | Tài liệu gốc theo thư mục | LibraryBig |
 
 ---
 
@@ -531,7 +558,7 @@ Hai khu dùng chung token trong `app/globals.css`, kể cả chế độ tối. 
 
 | Quy ước ở trên | Trong `/hoc` |
 | --- | --- |
-| `PageShell`, `max-w-6xl` | `.sh main`, rộng tối đa 1070 px |
+| `PageShell`, `max-w-6xl` | `.sh main`, rộng 94% và tối đa 1440 px |
 | Sidebar và bottom nav | `.sh-bar`, thanh trên cùng |
 | `Button` | `.sh button`, `.sh-choicebar button` |
 | Hàng trong danh sách | `.sh-list .sh-row` |

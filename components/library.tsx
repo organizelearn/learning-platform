@@ -55,6 +55,7 @@ async function load(section: Section, tag?: string) {
 
 export type ShelfData = Awaited<ReturnType<typeof load>>;
 
+// No <Suspense> here: with one, the list at times stayed as it was after a change and router.refresh().
 export async function Library({ section, tag }: { section: Section; tag?: string }) {
   return <Shelf section={section} tag={tag} {...await load(section, tag)} />;
 }

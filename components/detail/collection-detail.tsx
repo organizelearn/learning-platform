@@ -6,24 +6,31 @@ import { useRouter } from "next/navigation";
 import { FolderOpen, SearchX } from "lucide-react";
 import { toast } from "sonner";
 import { editLibrary } from "@/app/actions/library";
+import { paged } from "@/lib/paging";
 import { fold } from "@/lib/study/types";
 import { ItemGrid } from "../items/item-grid";
 import { ListToolbar, sorted, type Sort } from "../items/list-toolbar";
 import { PageHeader, PageShell } from "../page-header";
+import { Pager } from "../pager";
 import { EmptyState } from "../empty-state";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { useMutation } from "../use-mutation";
+import { usePage } from "../use-page";
 import { DetailBack } from "./detail-back";
 import type { CollectionData } from "./load";
 
 export function CollectionDetail({ id, name, description, items }: CollectionData) {
   const router = useRouter();
   const { run, busy } = useMutation();
-  const [query, search] = useState("");
-  const [sort, order] = useState<Sort>("recent");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("recent");
+  const { page, turn, first } = usePage();
+  const search = (text: string) => { setQuery(text); first(); };
+  const order = (by: Sort) => { setSort(by); first(); };
   const shown = sorted(items.filter((i) => fold([i.title, ...i.tags].join(" ")).includes(fold(query))), sort);
+  const at = paged(shown, page, 30);
   return (
     <PageShell>
       <DetailBack type="collection" title={name} />
@@ -56,10 +63,13 @@ export function CollectionDetail({ id, name, description, items }: CollectionDat
       </details>
       {items.length > 0 && <ListToolbar query={query} onQuery={search} sort={sort} onSort={order} />}
       {shown.length ? (
-        <ItemGrid items={shown} action={(item) => (
+        <>
+        <ItemGrid items={at.rows} action={(item) => (
           <Button size="sm" variant="ghost" disabled={busy} aria-label={"Bỏ " + item.title + " khỏi bộ sưu tập"}
             onClick={() => run(() => editLibrary({ op: "membership", id: item.id, collection: id, add: false }))}>Bỏ khỏi bộ</Button>
         )} />
+        <Pager at={at} onPage={(n) => turn(n, { filtered: !!query || sort !== "recent" })} />
+        </>
       ) : (
         items.length ? (
           <EmptyState icon={SearchX} title="Không có mục phù hợp" hint="Thử từ khóa khác."

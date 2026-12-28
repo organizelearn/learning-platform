@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL,
     actionTimeout: 15000,
+    // Requests, console and screens of a failed test. CI keeps them with the pictures.
+    trace: "retain-on-failure",
     channel: process.platform === "win32" ? "msedge" : undefined,
   },
   webServer: {

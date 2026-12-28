@@ -1,6 +1,6 @@
 # Study Hub · Học tập cá nhân
 
-[Triển khai phần học trên Vercel Hobby, Neon Free và Blob riêng tư](docs/engineering/vercel-study.md) · [Sử dụng ứng dụng Windows](desktop/README.md)
+[Triển khai phần học trên Vercel Hobby, Neon Free và Blob riêng tư](docs/engineering/vercel-study.md) · [Sử dụng ứng dụng Windows](desktop/README.md) · Hướng dẫn cho người học ở `/huong-dan` khi web đang chạy
 
 Mở [Hôm nay](http://127.0.0.1:3147/hoc) khi demo đang chạy rồi bấm **Bắt đầu phiên hôm nay** để ôn thẻ đến hạn, sửa lỗi sai và học bài mới trong một lượt. Trong **Bài học**, kết hợp trạng thái học với thời lượng tối đa để tìm bài phù hợp. Thanh phía trên bài có nút chỉnh cỡ chữ và **Đọc tập trung**. Ở chế độ này phần thực hành nằm cuối bài. Chọn **Cài đặt → Học tập & Giao diện** để chuyển sáng, tối hoặc theo hệ thống.
 

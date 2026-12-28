@@ -13,7 +13,7 @@ export function StatsRow({ items }: { items: ShelfData["items"] }) {
       {stats.map(([label, value]) => (
         <div key={label} className="flex flex-col-reverse px-3 py-3 sm:px-5">
           <dt className="truncate text-meta text-muted-foreground">{label}</dt>
-          <dd className="tabular text-card font-semibold">{value}</dd>
+          <dd className="tabular text-title font-semibold">{value}</dd>
         </div>
       ))}
     </dl>
