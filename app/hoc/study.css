@@ -829,10 +829,6 @@
   padding: 12px 0;
   background: var(--card);
 }
-/* Hidden overflow would keep the bar from following the screen. */
-.sh-box:has(> .sh-topic-start) {
-  overflow: clip;
-}
 @media (max-width: 767.98px) {
   /* Above the main navigation, which is at the bottom here. */
   .sh-topic-start {
@@ -841,10 +837,6 @@
 }
 .sh-form > .sh-heading {
   flex-wrap: wrap;
-}
-.sh-pick-head p {
-  flex: 1 1 260px;
-  margin: 0;
 }
 .sh-form > .sh-heading h2 {
   margin: 0;

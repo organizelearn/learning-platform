@@ -1087,7 +1087,46 @@ test("Kho kiến thức · đường dẫn gốc, yêu thích, đọc tiếp và
   await page.goto("/hoc/tai-lieu?file=english%2Ftoeic%2F225%2Ftopics%2F01.md");
   await expect(page.locator(".sh-reading h1")).toHaveText("Quầy lễ tân");
   await expect(page.locator(".kb-path")).toContainText("TOEIC");
+  for(const width of [320,360,768,901,1181,1440,1920]){
+    await page.setViewportSize({width,height:840});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const toolbar=page.locator(".kb-reading .kb-actions");
+    expect((await toolbar.boundingBox())!.height).toBeLessThan(54);
+    if (width===360) {
+      expect((await page.locator(".sh-reading").boundingBox())!.y).toBeLessThan(260);
+      const options = page.getByLabel("Tùy chọn đọc");
+      await options.click();
+      await expect(page.getByLabel("Tăng cỡ chữ")).toBeInViewport();
+      await page.screenshot({path:"test-results/reader-options.png"});
+      await page.keyboard.press("Escape");
+      await expect(options).toBeFocused();
+    }
+    if(width===360 || width===1440 || width===1920)await page.screenshot({path:"test-results/read-actions-"+width+".png"});
+  }
+  await page.setViewportSize({width:1440,height:840});
+  const widthOf = async (selector:string) => (await page.locator(selector).boundingBox())!.width;
+  const normal = await widthOf(".sh-reading");
+  const treeToggle=page.locator(".doc-tree .fold-toggle");
+  const tocToggle=page.locator(".toc .fold-toggle");
+  await treeToggle.click();
+  expect(await widthOf(".sh-reading")).toBeGreaterThan(normal + 160);
+  await tocToggle.click();
+  expect(await widthOf(".sh-reading")).toBeGreaterThan(normal + 300);
+  await page.screenshot({path:"test-results/reader-wide.png"});
+  await treeToggle.click();
+  await tocToggle.click();
+  expect(await widthOf(".sh-reading")).toBe(normal);
   const star = page.locator(".kb-reading").getByRole("button",{name:"Yêu thích"});
+  const notes = page.locator(".sh-reader-tools").getByRole("button",{name:"Ghi chú",exact:true});
+  expect(Math.abs((await notes.boundingBox())!.y-(await star.boundingBox())!.y)).toBeLessThan(6);
+  await notes.click();
+  await expect(page.locator(".sh-quick")).toBeVisible();
+  const rightPanel=await page.locator(".sh-quick").boundingBox();
+  const reader=await page.locator(".sh-reading").boundingBox();
+  expect(reader!.x+reader!.width).toBeLessThanOrEqual(rightPanel!.x);
+  await page.screenshot({path:"test-results/reader-note-panel.png"});
+  await page.getByRole("button",{name:"Đóng ghi nhanh"}).click();
+  await expect(page.locator(".sh-quick")).toBeHidden();
   await star.click();
   await expect(page.locator(".kb-reading [aria-pressed=true]")).toContainText("Đã yêu thích");
   const key = "lesson:topic-en-toeic-225-01";
@@ -1144,6 +1183,65 @@ test("Kho kiến thức · tìm không dấu, liên kết đến đề mục, l�
     await page.goto("/hoc/tai-lieu?file=" + encodeURIComponent("english/ielts/4.0-4.5/"+folder+"/01.md"));
     await expect(page.locator(".sh-reading").getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
   }
+});
+
+test("Kho kiến thức · đóng mở thư mục tại chỗ và xem sơ đồ Mermaid", async ({ page }) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  await ready(page);
+  await page.setViewportSize({width:1440,height:850});
+  await page.goto("/hoc/tai-lieu");
+  const tree=page.getByRole("navigation",{name:"Thư mục tài liệu"});
+  const toggle=async (name:string)=>tree.getByRole("button",{name,exact:true}).click();
+  const start=page.url();
+  for(const label of ["Tiếng Anh","TOEIC","225","Bài theo chủ đề"])await toggle("Mở rộng "+label);
+  expect(page.url()).toBe(start);
+  await expect(tree.getByRole("link",{name:"Quầy lễ tân"})).toBeVisible();
+  await expect(tree.getByText("1–10 / 47")).toBeVisible();
+  await toggle("Các mục sau");
+  await expect(tree.getByText("11–20 / 47")).toBeVisible();
+  await toggle("Thu gọn TOEIC");
+  await expect(tree.getByText("11–20 / 47")).not.toBeVisible();
+  await toggle("Mở rộng TOEIC");
+  await expect(tree.getByText("11–20 / 47")).toBeVisible();
+  await page.goto("/hoc/tai-lieu?file=english%2Freference%2Fchart.md");
+  const diagrams=page.locator(".kb-diagram");
+  await expect(diagrams).toHaveCount(3);
+  const first=diagrams.first();
+  const graphic=first.locator(":scope > .kb-graph img");
+  await expect.poll(()=>graphic.evaluateAll(nodes=>(nodes[0] as HTMLImageElement)?.naturalWidth ?? 0)).toBeGreaterThan(0);
+  await page.screenshot({path:"test-results/reader-mermaid.png"});
+  const docWidth=async()=> (await page.locator(".doc-text").boundingBox())!.width;
+  const original=await docWidth();
+  await page.locator(".doc-tree .fold-toggle").click();
+  await page.locator(".toc .fold-toggle").click();
+  expect(await docWidth()).toBeGreaterThan(original+300);
+  await page.getByLabel("Tùy chọn đọc").click();
+  await page.getByLabel("Tăng cỡ chữ").click();
+  await expect(page.locator(".doc-text")).toHaveCSS("font-size","18px");
+  await first.getByRole("button",{name:"Mã nguồn"}).click();
+  await expect(page.getByLabel("Tăng cỡ chữ")).toBeHidden();
+  await expect(first.locator("pre")).toContainText("flowchart LR");
+  await first.getByRole("button",{name:"Sơ đồ",exact:true}).click();
+  await first.getByRole("button",{name:"Phóng to sơ đồ"}).click();
+  const modal=page.getByRole("dialog",{name:"Xem sơ đồ"});
+  await modal.getByRole("button",{name:"Phóng to",exact:true}).click();
+  await expect(modal.locator("output")).toHaveText("125%");
+  await page.keyboard.press("Escape");
+  await expect(modal).toBeHidden();
+  await diagrams.nth(1).scrollIntoViewIfNeeded();
+  await expect(diagrams.nth(1).locator(":scope > .kb-graph img")).toBeVisible();
+  await diagrams.last().scrollIntoViewIfNeeded();
+  await expect(diagrams.last().locator("pre")).toContainText("invalidDiagram");
+  await expect(page.locator("pre code.language-ts")).toHaveText("const a = 1;");
+  await page.setViewportSize({width:360,height:780});
+  await page.getByRole("button",{name:"Thư mục tài liệu"}).click();
+  await toggle("Mở rộng TOEIC");
+  await expect(tree.getByRole("button",{name:"Mở rộng 225"})).toBeVisible();
+  await page.screenshot({path:"test-results/tree-mobile.png"});
+  await page.keyboard.press("Escape");
+  await expect(tree).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
 test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {

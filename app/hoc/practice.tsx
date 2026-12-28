@@ -55,7 +55,7 @@ import TopicDetail from "./topic-detail";
 import type { Paging } from "./route-state";
 import TopicPicker, { PackHint } from "./topic-picker";
 import { useLocalPrefs } from "./typing-prefs";
-import { TypingSlots } from "./typing-slots";
+import { TypingField } from "./typing-slots";
 import { useSubmit } from "./use-submit";
 import { WordImage } from "./word-image";
 
@@ -220,7 +220,8 @@ export function Session({
   const time = useTypingTime();
   const composing = useRef(false);
   const wrongKeys = useRef<string[]>([]);
-  const input = useRef<HTMLInputElement>(null);
+  const session=useRef<HTMLElement>(null);
+  const resumeTyping=()=>session.current?.querySelector<HTMLInputElement>(".sh-type-input")?.focus();
   // A session from before lessons had several cards names the lesson, which means its first card.
   const byKey = new Map([
     ...deck.cards.toReversed().map((c) => [c.topicId, c] as const),
@@ -296,6 +297,7 @@ export function Session({
     };
     const next = advance(state, receipt);
     setState(next);
+    setHelp({meaning:false,sound:false});
     if (prefs.soundEffects) {
       if (isDone(next)) sfx.done();
       else if (receipt.correct) sfx.correct();
@@ -314,9 +316,9 @@ export function Session({
     setHinted(false);
     wrongKeys.current = [];
     time.clear();
-    input.current?.focus();
   }
   function pause() {
+    if(busy || composing.current) return;
     time.pause();
     setPaused(true);
   }
@@ -415,15 +417,16 @@ export function Session({
   );
   return (
     <section
-      className="sh-box sh-card"
+      ref={session}
+      className="sh-box sh-card sh-session"
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
+        if (e.nativeEvent.isComposing || e.nativeEvent.keyCode===229 || composing.current) return;
         if (e.key === "Escape") {
           e.preventDefault();
           if (!paused) pause();
         }
         // Left to the input method when typing Chinese.
-        if (e.ctrlKey && e.code === "Space" && !chinese && !waiting) {
+        if (e.ctrlKey && e.code === "Space" && !chinese && !waiting && !paused) {
           e.preventDefault();
           if (phase !== "test" || mode === "listen") speak?.(card.term);
         }
@@ -431,7 +434,7 @@ export function Session({
     >
       <div className="sh-kicker">
         <Keyboard size={16} /> {passed}/{total} từ {topicMode ? "hoàn tất" : copyMode ? "đã chép" : "đã nhớ"}
-        <button className="sh-link" onClick={pause}>
+        <button className="sh-link" disabled={paused || busy} onClick={pause}>
           <Pause size={14} /> Tạm dừng
         </button>
       </div>
@@ -484,7 +487,7 @@ export function Session({
             </button>
           ) : (
             <>
-              <p>
+              <p className="sh-prompt">
                 {phase === "copy"
                   ? "Chép lại để làm quen"
                   : phase === "correction"
@@ -524,7 +527,7 @@ export function Session({
               )}
               {card.pronunciation &&
                 mode !== "pinyin" &&
-                (help.sound || showAnswer) && <p>{card.pronunciation}</p>}
+                (help.sound || showAnswer) && <p className="sh-ipa">{card.pronunciation}</p>}
               {phase === "test" && mode === "listen" && !speak && (
                 <p role="alert">
                   Máy này chưa có giọng đọc {langNames[lang].replace("T", "t")}.{" "}
@@ -539,20 +542,12 @@ export function Session({
                   {choice}
                 </button>
               ))}
-              {!choices && lang === "en" && isTyped(mode) && (
-                <TypingSlots
-                  target={answer}
-                  typed={text}
-                  variant={phase === "test" ? "blind" : "live"}
-                  hideLength={prefs.hideLength}
-                  exact={exact}
-                />
-              )}
-              {!choices && <input
-                // A new field for every step, so an old composition can never leak into it.
+              {!choices && <TypingField
                 key={state.answered.length}
-                ref={input}
-                className="sh-input"
+                target={lang === "en" && isTyped(mode) ? answer : undefined}
+                variant={phase === "test" ? "blind" : "live"}
+                hideLength={prefs.hideLength}
+                exact={exact}
                 lang={mode === "pinyin" ? undefined : lang}
                 aria-label="Câu trả lời"
                 autoComplete="off"
@@ -568,7 +563,7 @@ export function Session({
                       : "Gõ từ hoặc cụm từ"
                 }
                 value={text}
-                disabled={busy || !!pending}
+                readOnly={busy || !!pending}
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   time.key();
@@ -603,7 +598,7 @@ export function Session({
                 onKeyDown={(e) => {
                   if (
                     e.key === "Enter" &&
-                    !e.repeat &&
+                    !busy && !pending && !e.repeat &&
                     !e.nativeEvent.isComposing &&
                     e.nativeEvent.keyCode !== 229
                   )
@@ -616,7 +611,7 @@ export function Session({
                 </p>
               )}
               {error && <p role="alert">{error}</p>}
-              <div className="sh-start">
+              <div className="sh-start sh-answer-actions">
                 {(!choices || pending) && <button
                   className="sh-primary"
                   disabled={busy || (!pending && !text.trim())}
@@ -631,7 +626,7 @@ export function Session({
                     onClick={() => {
                       setHinted(true);
                       setText(hint(answer, text));
-                      input.current?.focus();
+                      resumeTyping();
                     }}
                   >
                     <Lightbulb size={16} /> Gợi ý
@@ -640,7 +635,7 @@ export function Session({
                 {speak && (phase !== "test" || mode === "listen") && (
                   <button
                     className="sh-search"
-                    onClick={() => speak(card.term)}
+                    onClick={() => {speak(card.term);resumeTyping();}}
                   >
                     <Volume2 size={16} /> Nghe
                   </button>
@@ -648,7 +643,7 @@ export function Session({
                 {phase === "test" && !topicMode && mode !== "recall" && mode !== "meaning" && !help.meaning && (
                   <button
                     className="sh-link"
-                    onClick={() => setHelp({ ...help, meaning: true })}
+                    onClick={() => {setHelp({ ...help, meaning: true });resumeTyping();}}
                   >
                     <Eye size={15} /> Hiện nghĩa
                   </button>
@@ -660,7 +655,7 @@ export function Session({
                   !help.sound && (
                     <button
                       className="sh-link"
-                      onClick={() => setHelp({ ...help, sound: true })}
+                      onClick={() => {setHelp({ ...help, sound: true });resumeTyping();}}
                     >
                       <Eye size={15} /> Hiện {chinese ? "Pinyin" : "IPA"}
                     </button>
@@ -848,7 +843,7 @@ export default function Practice({
       <div className="sh-heading">
         <div>
           <h1>Luyện gõ</h1>
-          <small>{all.length} thẻ đã mở</small>
+          {all.length > 0 && <small>{all.length} thẻ đã mở</small>}
         </div>
         {topics.length > 0 && all.length > 0 && (
           <div className="sh-choicebar" role="group" aria-label="Nguồn từ vựng">
@@ -891,7 +886,6 @@ export default function Practice({
           {error && <p role="alert">{error}</p>}
           {showTopics ? (
             <>
-            <PackHint data={data} refresh={refresh} more={packs} />
             <TopicPicker
               topics={topics}
               progressOf={(item) => topicProgress(item, stateOf)}
@@ -900,6 +894,7 @@ export default function Practice({
               open={(item) => void openTopic(item)}
               start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.flatMap(sourceIds) })}
             />
+            <PackHint data={data} refresh={refresh} more={packs} />
             </>
           ) : (
           <form

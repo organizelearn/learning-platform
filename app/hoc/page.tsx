@@ -7,6 +7,7 @@ import Study from "./study";
 import "./study.css";
 import "./workspace.css";
 import "@/components/doc.css";
+import "./controls.css";
 
 export const metadata = { title: "Học tập · Study Hub" };
 

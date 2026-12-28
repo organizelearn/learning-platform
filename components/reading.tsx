@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { BookOpen, Clock3, Heart, ListRestart, Maximize2, Minimize2, MoveVertical } from "lucide-react";
+import { BookOpen, BookOpenCheck, Check, Clock3, Minus, Plus, Heart, ListRestart, Maximize2, Minimize2, MoveVertical } from "lucide-react";
 import type { Paged } from "@/lib/paging";
 import { to } from "@/lib/study/knowledge";
 import { ThemeToggle } from "./shell/theme-toggle";
@@ -145,18 +145,79 @@ function restore(area: HTMLElement, state: State | null) {
   if (found || state.fraction > 0) window.scrollBy(0, start + state.fraction * (end - start) - 100);
 }
 
+export type LessonReader = {
+  size: number;
+  resize: (size: number) => void;
+  focused: boolean;
+  toggleFocus: () => void;
+  back: React.ReactNode;
+  quick: React.ReactNode;
+};
+
+function Appearance({ area, reader, documentMode }: Pick<Tools, "area" | "reader" | "documentMode">) {
+  const [loose, setLoose] = useState(false);
+  const [localSize, setSize] = useState(17);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const size = reader?.size ?? localSize;
+  const step = reader ? 2 : 1;
+  const resize = (value: number) => {
+    if (reader) return reader.resize(value);
+    setSize(value);
+    area.current?.style.setProperty("font-size", value + "px");
+  };
+  useEffect(() => {
+    const outside = (event: Event) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, []);
+  return (
+    <details className="kb-appearance" ref={menu} onKeyDown={(event) => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      event.stopPropagation();
+      menu.current.open = false;
+      menu.current.querySelector("summary")?.focus();
+    }}>
+      <summary aria-label="Tùy chọn đọc" title="Tùy chọn đọc">Aa</summary>
+      <div>
+        <div role="group" aria-label="Cỡ chữ">
+          Cỡ chữ
+          <button title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" disabled={size <= 15}
+            onClick={() => resize(Math.max(15, size - step))}><Minus size={16}/></button>
+          <button title="Đặt lại cỡ chữ" aria-label="Đặt lại cỡ chữ" onClick={() => resize(17)}>{size}px</button>
+          <button title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" disabled={size >= (reader ? 23 : 24)}
+            onClick={() => resize(Math.min(reader ? 23 : 24, size + step))}><Plus size={16}/></button>
+        </div>
+        <button aria-pressed={loose} onClick={() => {
+          setLoose(!loose);
+          area.current?.style.setProperty("--kb-leading", loose ? "1.82" : "2.2");
+        }}>
+          <MoveVertical size={16}/> Giãn dòng {loose && <Check size={16} aria-hidden/>}
+        </button>
+        {!documentMode && <div>Giao diện <ThemeToggle /></div>}
+      </div>
+    </details>
+  );
+}
+
 type Tools = {
+  reader?: LessonReader;
+  practice?: { description: string; jump: () => void };
   area: RefObject<HTMLElement | null>;
   readingKey?: string;
   onBranch?: (general: boolean) => void;
   documentMode?: boolean;
 };
-export function ReadingTools({ area, readingKey, onBranch, documentMode }: Tools) {
+export function ReadingTools({ area, readingKey, onBranch, documentMode, reader, practice }: Tools) {
   const [favorite, setFavorite] = useState(false);
   const [problem, setProblem] = useState("");
-  const [loose, setLoose] = useState(false);
   const [focus, setFocus] = useState(false);
-  const [size, setSize] = useState(17);
+  const focused = reader?.focused ?? focus;
   const bar = useRef<HTMLProgressElement>(null);
   const act = useRef<(c?: Change) => void>(() => {});
 
@@ -285,52 +346,30 @@ export function ReadingTools({ area, readingKey, onBranch, documentMode }: Tools
   }, [readingKey, area, onBranch]);
 
   return (
-    <div className="kb-reading" data-focus={focus}>
-      <div className="kb-actions">
-        {readingKey && (
-          <button aria-pressed={favorite} onClick={() => act.current({ favorite: !favorite })}>
-            <Heart size={16} fill={favorite ? "currentColor" : "none"} />
-            {favorite ? "Đã yêu thích" : "Yêu thích"}
+    <div className="kb-reading" data-focus={focus} data-document={!!documentMode}>
+      <div className="kb-actions" role="group" aria-label="Công cụ đọc">
+        {reader?.back}
+        {practice && (
+          <button className="kb-practice" aria-label="Tới phần luyện tập" title={"Luyện tập · " + practice.description} onClick={practice.jump}>
+            <BookOpenCheck size={17}/><span>Luyện tập</span>
           </button>
         )}
-        <button
-          aria-pressed={loose}
-          onClick={() => {
-            setLoose(!loose);
-            area.current?.style.setProperty("--kb-leading", loose ? "1.8" : "2.2");
-          }}
-        >
-          <MoveVertical size={16} />
-          Giãn dòng
-        </button>
-        {!documentMode && <ThemeToggle />}
-        {documentMode && (
-          <>
-            <button
-              aria-label="Giảm cỡ chữ"
-              disabled={size <= 15}
-              onClick={() => {
-                setSize(size - 1);
-                area.current?.style.setProperty("font-size", size - 1 + "px");
-              }}
-            >
-              A−
-            </button>
-            <button
-              aria-label="Tăng cỡ chữ"
-              disabled={size >= 24}
-              onClick={() => {
-                setSize(size + 1);
-                area.current?.style.setProperty("font-size", size + 1 + "px");
-              }}
-            >
-              A+
-            </button>
-            <button aria-pressed={focus} onClick={() => setFocus(!focus)}>
-              {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}Đọc tập trung
-            </button>
-          </>
+        {reader?.quick}
+        {readingKey && (
+          <button className="kb-star" aria-pressed={favorite} title={favorite ? "Bỏ yêu thích" : "Yêu thích"}
+            aria-label={favorite ? "Đã yêu thích" : "Yêu thích"} onClick={() => act.current({ favorite: !favorite })}>
+            <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+            <span>{favorite ? "Đã yêu thích" : "Yêu thích"}</span>
+          </button>
         )}
+        {(reader || documentMode) && (
+          <button aria-pressed={focused} aria-label="Đọc tập trung" title={focused ? "Thoát đọc tập trung" : "Đọc tập trung"}
+            onClick={reader?.toggleFocus ?? (() => setFocus(!focus))}>
+            {focused ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            <span>{focused ? "Thoát tập trung" : "Đọc tập trung"}</span>
+          </button>
+        )}
+        <Appearance area={area} documentMode={documentMode} reader={reader} />
         {problem && (
           <button role="status" onClick={() => act.current()}>
             <ListRestart size={16} />

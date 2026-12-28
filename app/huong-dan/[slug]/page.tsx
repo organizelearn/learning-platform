@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Markdown from "react-markdown";
+import { MarkdownPre } from "@/components/markdown-pre";
 import remarkGfm from "remark-gfm";
 import { DocText } from "@/components/doc-text";
 import { articleOf, guide } from "@/lib/guide";
@@ -25,6 +26,7 @@ export default async function ArticlePage({ params }: Props) {
       <DocText key={article.slug}>
         <h1>{article.title}</h1>
         <Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
+          pre: MarkdownPre,
           a: ({ href, children }) => <Link href={href ?? "/huong-dan"}>{children}</Link>,
         }}>{article.body}</Markdown>
       </DocText>

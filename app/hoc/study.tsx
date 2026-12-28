@@ -18,10 +18,6 @@ import {
   LayoutGrid,
   LoaderCircle,
   LogOut,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Plus,
   BookPlus,
   Monitor,
   RotateCcw,
@@ -794,7 +790,7 @@ export default function Study({
               />
             )}
             <button
-              className="sh-device"
+              className="sh-device" title="Cài đặt"
               aria-label={
                 "Cài đặt" +
                 (device.waiting ? `, ${device.waiting} lượt chưa gửi` : "")
@@ -806,7 +802,6 @@ export default function Study({
               <span>Cài đặt</span>
               {device.waiting > 0 && <b>{device.waiting}</b>}
             </button>
-            <Install />
             {demo ? (
               <span className="sh-demo">Bản thử</span>
             ) : (
@@ -817,7 +812,7 @@ export default function Study({
                   </Link>
                 )}
                 <button
-                  aria-label="Đăng xuất"
+                  className="sh-device sh-signout" title="Đăng xuất" aria-label="Đăng xuất"
                   onClick={() => void signOut()}
                 >
                   <LogOut size={18} />
@@ -1358,39 +1353,6 @@ export default function Study({
         )}
         {view === "lesson" && selected && !absent && !ordering && !typing && (
           <div className={"sh-reader" + (focused ? " is-focused" : "") + (panel ? " has-panel" : "")} style={{ "--reader-size": fontSize + "px" } as React.CSSProperties}>
-            <div className="sh-reader-tools">
-            <button
-              className="sh-back"
-              onClick={() => {
-                navigate(origin);
-                setSelected(undefined);
-                requestAnimationFrame(() => window.scrollTo(0, origin.view === "library" ? libraryPosition.current : 0));
-              }}
-            >
-              <ArrowLeft size={16} /> {backNames[origin.view]}
-            </button>
-            <div role="group" aria-label="Ghi nhanh">
-              {(
-                [
-                  ["note", "Ghi chú", FileText],
-                  ["word", "Lưu từ", BookPlus],
-                ] as const
-              ).map(([mode, name, Icon]) => (
-                <button key={mode} aria-label={name} title={name} aria-pressed={panel?.mode === mode}
-                  onClick={() => setPanel(panel?.mode === mode ? undefined : { ...panel, mode })}>
-                  <Icon size={16} /> <span>{name}</span>
-                </button>
-              ))}
-            </div>
-            <div role="group" aria-label="Cỡ chữ">
-              <button aria-label="Giảm cỡ chữ" disabled={fontSize <= 15} onClick={() => setFontSize(fontSize - 2)}><Minus size={16} /></button>
-              <button aria-label="Đặt lại cỡ chữ" title="Đặt lại cỡ chữ" onClick={() => setFontSize(17)}>{fontSize}px</button>
-              <button aria-label="Tăng cỡ chữ" disabled={fontSize >= 23} onClick={() => setFontSize(fontSize + 2)}><Plus size={16} /></button>
-            </div>
-            <button aria-pressed={focused} aria-label="Đọc tập trung" title="Đọc tập trung" onClick={() => setFocused(!focused)}>
-              {focused ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} <span>{focused ? "Thu gọn" : "Đọc tập trung"}</span>
-            </button>
-            </div>
             {panel && data && (
               <QuickPanel
                 key={"panel-" + selected.lesson.item.id}
@@ -1405,6 +1367,36 @@ export default function Study({
               />
             )}
             <LessonView
+              reader={{
+                size: fontSize, resize: setFontSize, focused, toggleFocus: () => setFocused(!focused),
+                back: (
+                  <button
+                    className="sh-back" aria-label={backNames[origin.view]} title={backNames[origin.view]}
+                    onClick={() => {
+                      navigate(origin);
+                      setSelected(undefined);
+                      requestAnimationFrame(() => window.scrollTo(0, origin.view === "library" ? libraryPosition.current : 0));
+                    }}
+                  >
+                    <ArrowLeft size={16} /> <span>{backNames[origin.view]}</span>
+                  </button>
+                ),
+                quick: (
+                  <div className="sh-reader-tools" role="group" aria-label="Ghi nhanh">
+                    {(
+                      [
+                        ["note", "Ghi chú", FileText],
+                        ["word", "Lưu từ", BookPlus],
+                      ] as const
+                    ).map(([mode, name, Icon]) => (
+                      <button key={mode} aria-label={name} title={name} aria-pressed={panel?.mode === mode}
+                        onClick={() => setPanel(panel?.mode === mode ? undefined : { ...panel, mode })}>
+                        <Icon size={16} /> <span>{name}</span>
+                      </button>
+                    ))}
+                  </div>
+                ),
+              }}
               key={selected.lesson.item.id}
               nextLesson={data && lessonAfter(data, selected.lesson.item, origin.view === "plan")}
               onNextLesson={open}
@@ -1450,6 +1442,7 @@ export default function Study({
             )}
             {!device.offline && (
               <nav aria-label="Trợ giúp">
+                <Install />
                 <a href={GUIDE.href}>{GUIDE.label}</a>
                 <a href={GUIDE.href + "/co-gi-moi"}>Có gì mới</a>
                 <button onClick={() => shortcuts.current?.showModal()}>Phím tắt</button>

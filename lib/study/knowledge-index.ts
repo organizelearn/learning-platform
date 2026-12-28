@@ -60,10 +60,10 @@ export async function knowledgeIndex(owner: string) {
     : Prisma.sql`SELECT NULL::text AS path,NULL::text AS title,NULL::text AS category WHERE false`;
   // The same virtual directory drives search, breadcrumbs and sibling navigation.
   const listing = Prisma.sql`(${source} UNION ALL SELECT path,title,category FROM jsonb_to_recordset(${JSON.stringify([...lessons.values()])}::jsonb) AS l(path text,title text,category text))`;
-  const children = (dir: string) => db.$queryRaw<Node[]>`
+  const children = (dir: string, directOnly = false) => db.$queryRaw<Node[]>`
     SELECT p.prefix, split_part(substr(path,length(p.prefix)+1),'/',1) AS name,
       bool_or(strpos(substr(path,length(p.prefix)+1),'/')>0) AS folder, count(*)::int AS n, min(title) AS title
-    FROM unnest(${prefixesOf(dir)}::text[]) AS p(prefix)
+    FROM unnest(${directOnly ? [dir+"/"] : prefixesOf(dir)}::text[]) AS p(prefix)
     JOIN ${listing} AS d ON starts_with(path,p.prefix)
     GROUP BY 1,2`;
   return { available: ready.available, listing, children, paths, lessons };

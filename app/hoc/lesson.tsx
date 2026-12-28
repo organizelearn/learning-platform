@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpenCheck, Check, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
 import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
 import { KnowledgeNav, Neighbors, type Branch } from "@/components/knowledge-nav";
-import { ReadingTools } from "@/components/reading";
+import { ReadingTools, type LessonReader } from "@/components/reading";
 import { Toc } from "@/components/toc";
 import LabRun from "./lab";
 import Text from "./markdown";
@@ -14,9 +14,11 @@ import { QuestionView } from "./question";
 import type { PanelMode } from "./quick-panel";
 import { request } from "./request";
 import SelectTools from "./select-tools";
+import { TypingField } from "./typing-slots";
 import { useSubmit } from "./use-submit";
 
 type Props = {
+  reader?: LessonReader;
   lesson: Lesson;
   digest: string;
   done: boolean;
@@ -107,6 +109,8 @@ function Practice({
   const [receipt, setReceipt] = useState<Receipt>();
   const { pending, busy, error, send: submit, reset } = useSubmit(save);
   const composing = useRef(false);
+  const [startTyping, setStartTyping] = useState(false);
+  const practiceBox=useRef<HTMLElement>(null);
   function clear() {
     setReceipt(undefined);
     setResponse("");
@@ -165,14 +169,14 @@ function Practice({
     onCompositionStart: () => { composing.current = true; },
     onCompositionEnd: () => { composing.current = false; },
     onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && response.trim()) void send();
+      if (e.key === "Enter" && !e.repeat && !busy && !pending && !receipt && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229 && response.trim()) void send();
     },
   };
   const step = mode === "quiz" ? "quiz" : "typing";
   const more = (step === "quiz" ? questions : cards).length - 1 - at[step];
   const masked = card?.context.replace(termPattern(card.term), "______");
   return (
-    <section className="sh-box sh-practice">
+    <section className="sh-box sh-practice" ref={practiceBox}>
       <div className="sh-kicker">
         <BookOpenCheck size={17} /> {done ? "Đã học bài" : "Hoàn thành bài"}
       </div>
@@ -217,6 +221,8 @@ function Practice({
                 aria-pressed={mode === "typing"}
                 onClick={() => {
                   clear();
+                  practiceBox.current?.querySelector<HTMLInputElement>(".sh-type-input")?.focus();
+                  setStartTyping(true);
                   setMode("typing");
                 }}
               >
@@ -300,8 +306,8 @@ function Practice({
                   pick={(typing) => { clear(); setAt({ ...at, typing }); }} />
                 <h2>{card.meaning}</h2>
                 <p>{masked}</p>
-                <input
-                  className="sh-input"
+                <TypingField embedded autoFocus={startTyping} key={card.id} aria-label="Gõ từ trong bài"
+                  lang={langOf(item.track)}
                   autoComplete="off"
                   spellCheck={false}
                   placeholder={
@@ -389,23 +395,18 @@ export default function LessonView(props: Props) {
   const inside = contents(lesson);
   return (
     <>
-    <ol className="sh-lesson-steps" aria-label="Các bước của bài">
-      <li aria-current={props.done ? undefined : "step"} data-done={props.done}>
-        {props.done && <Check size={14} aria-hidden />} 1. Đọc bài
-      </li>
-      {inside.length > 0 && (
-        <li aria-current={props.done ? "step" : undefined}>
-          <button onClick={() => body.current?.querySelector(".sh-practice")?.scrollIntoView({
-            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-          })}>
-            2. Luyện tập
-          </button>
-          <small>{inside.join(" · ")}</small>
-        </li>
-      )}
-      {props.nextLesson && <li>{inside.length ? 3 : 2}. Bài tiếp theo</li>}
-    </ol>
-    <ReadingTools area={article} readingKey={props.inKnowledgeBase ? "lesson:"+lesson.item.id : undefined} onBranch={setGeneral} />
+    <ReadingTools
+      area={article}
+      readingKey={props.inKnowledgeBase ? "lesson:"+lesson.item.id : undefined}
+      onBranch={setGeneral}
+      reader={props.reader}
+      practice={inside.length > 0 ? {
+        description: inside.join(" · "),
+        jump: () => body.current?.querySelector(".sh-practice")?.scrollIntoView({
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        }),
+      } : undefined}
+    />
     <div className="sh-columns kb-columns" ref={body}>
       {props.inKnowledgeBase && <KnowledgeNav onLoad={setLocationInfo} id={lesson.item.id} title={lesson.item.title}/>}
 
