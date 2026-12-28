@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ứng dụng Windows có **bộ cài** `StudyHub-Setup-0.1.0-x64.exe` (`npm run desktop:installer`): cài cho tài khoản hiện tại, không cần quyền quản trị, có lối tắt ở Start và Desktop, gỡ được ở **Settings → Apps**. Hồ sơ mới trỏ sẵn tới máy chủ Study Hub, địa chỉ đã lưu được giữ khi nâng cấp. Gỡ không xóa hồ sơ hay tài liệu.
 - Phần học triển khai được trên **Vercel Hobby, Neon Free và Blob riêng tư**, xem [hướng dẫn](docs/engineering/vercel-study.md). Trên Vercel, tệp và tài liệu vẫn ở Kho tài liệu máy trên Windows.
 - Trang đăng nhập có nút **Google** khi đặt `GOOGLE_CLIENT_ID`. Chỉ các địa chỉ đã duyệt vào được, và cùng mở tài khoản chủ. Bỏ trống biến này thì mọi thứ như cũ.
 - Ảnh từ vựng lưu được ở kho Blob riêng (`STORAGE_DRIVER=vercel-blob`). Ảnh lớn được thu nhỏ trước khi gửi. `npm run export` và `npm run restore` mang theo cả ảnh từ vựng.

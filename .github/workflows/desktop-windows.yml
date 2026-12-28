@@ -7,6 +7,7 @@ on:
     paths:
       - "desktop/**"
       - "scripts/desktop-*.mjs"
+      - "scripts/desktop-installer.cs"
       # The library window is built from these too.
       - "components/detail/**"
       - "components/ui/**"
@@ -21,6 +22,7 @@ on:
     paths:
       - "desktop/**"
       - "scripts/desktop-*.mjs"
+      - "scripts/desktop-installer.cs"
       # The library window is built from these too.
       - "components/detail/**"
       - "components/ui/**"
@@ -70,5 +72,13 @@ jobs:
         with:
           name: StudyHub-windows
           path: build/StudyHub-*.zip
+          if-no-files-found: error
+          retention-days: 14
+      # Built after the tests, which run the newest portable folder.
+      - run: npm run desktop:installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StudyHub-windows-setup
+          path: build/StudyHub-Setup-*.exe
           if-no-files-found: error
           retention-days: 14
