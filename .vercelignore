@@ -15,6 +15,7 @@ playwright-report/
 lib/generated/
 docs/
 tests/
+scripts/check-knowledge.ts
 playwright.config.ts
 *.tsbuildinfo
 *.log
