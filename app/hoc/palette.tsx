@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { BookMarked, BookOpen, FileText, Keyboard, Search, type LucideIcon } from "lucide-react";
+import { typingGroups, sourceIds } from "@/lib/study/typing-groups";
 import { searchLessons } from "@/lib/study/search";
 import { cardIdsOf, fold, placeOf, type Dashboard, type Summary } from "@/lib/study/types";
 import type { Note, Saved } from "@/lib/study/words";
@@ -57,7 +58,7 @@ export default function Palette({ data, commands, screens, lesson, practise, wor
     </Command.Group>
   );
   const lessons = wanted ? searchLessons(data.items, { query }) : [];
-  const typed = lessons.filter((i) => cardIdsOf(i).length).slice(0, 2);
+  const typed = wanted ? searchLessons(typingGroups(data.items), { query }).slice(0, 2) : [];
   const words = wanted ? data.words.filter((w) => has(w.card.term, w.card.meaning)).slice(0, 5) : [];
   const pages = wanted ? notes.filter((n) => has(n.value.title, n.value.body, ...n.value.tags)).slice(0, 5) : [];
   return (
@@ -76,7 +77,7 @@ export default function Palette({ data, commands, screens, lesson, practise, wor
               <Command.Empty>Không thấy “{query.trim()}”. Thử từ khác hoặc bỏ dấu.</Command.Empty>
               {group("Làm ngay", [
                 ...commands.filter((c) => has(c.name)).map((c) => ({ ...c, id: "do:" + c.name })),
-                ...typed.map((i) => ({ id: "type:" + i.id, name: "Luyện gõ: " + i.title, icon: Keyboard, about: cardIdsOf(i).length + " từ", run: () => practise(i) })),
+                ...typed.map((i) => ({ id: "type:" + i.id, name: "Luyện gõ: " + i.title, icon: Keyboard, about: cardIdsOf(i).length + " từ", run: () => practise(data.items.find(s => s.id === sourceIds(i)[0])!) })),
               ])}
               {group("Bài học", lessons.slice(0, 6).map((i) => ({ id: i.id, name: i.title, icon: BookOpen, about: placeOf(i), run: () => lesson(i) })))}
               {group("Từ của tôi", words.map(({ item, card }) => ({ id: item.id, name: card.term, icon: BookMarked, about: card.meaning, run: () => word(card.term) })))}

@@ -5,7 +5,11 @@ import { Fold } from "./fold";
 
 type Entry = { text: string; level: number; at: HTMLElement };
 const slugOf = (text: string) =>
-  text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N} _-]/gu, "").replaceAll(" ", "-");
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N} _-]/gu, "")
+    .replaceAll(" ", "-");
 
 /**
  * The headings of a text, read from the page itself, so it also follows text that arrives later.
@@ -14,26 +18,38 @@ const slugOf = (text: string) =>
 export function Toc({ area, anchors = false }: { area: RefObject<HTMLElement | null>; anchors?: boolean }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [active, setActive] = useState(0);
+  const [copy, setCopy] = useState("");
+  function address(entry: Entry) {
+    if (anchors) return "#" + encodeURIComponent(entry.at.id);
+    const branch = area.current?.dataset.branch;
+    const [path] = location.hash.split("?");
+    const params = new URLSearchParams({ section: entry.at.id });
+    if (branch) params.set("branch", branch);
+    return path + "?" + params;
+  }
   useEffect(() => {
     const root = area.current;
     if (!root) return;
     let landed = false;
     const read = () => {
-      const all = [...root.querySelectorAll<HTMLElement>("h1, h2, h3")];
-      if (anchors) {
+      const all = [...root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")];
+      {
         const used = new Set<string>();
         for (const h of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-          const base = slugOf(h.textContent ?? "");
+          const base = slugOf(h.textContent ?? "") || "muc";
           let id = base;
           for (let i = 1; used.has(id); i++) id = base + "-" + i;
           h.id = id;
           used.add(id);
         }
-        if (!landed && all.length) {
+        if (anchors && !landed && all.length) {
           landed = true;
           try {
-            if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
-          } catch { /* Ignore malformed fragments in third-party notes. */ }
+            if (location.hash)
+              document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+          } catch {
+            /* Ignore malformed fragments in third-party notes. */
+          }
         }
       }
       // The title of the text is on the screen already.
@@ -68,24 +84,52 @@ export function Toc({ area, anchors = false }: { area: RefObject<HTMLElement | n
       window.removeEventListener("scroll", follow);
     };
   }, [entries]);
-  if (entries.length < 3) return null;
+  if (entries.length < 2) return null;
   return (
     <Fold title="Mục lục" className="toc">
       <nav aria-label="Mục lục">
         <ol>
           {entries.map((entry, i) => (
             <li key={i}>
-              <button type="button" data-level={entry.level} aria-current={i === active ? "location" : undefined} onClick={() => {
-                if (anchors) window.history.replaceState(null, "", "#" + encodeURIComponent(entry.at.id));
-                entry.at.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-                // Reading goes on from there with the keyboard and a screen reader too.
-                entry.at.tabIndex = -1;
-                entry.at.focus({ preventScroll: true });
-              }}>{entry.text}</button>
+              <button
+                type="button"
+                data-level={entry.level}
+                aria-current={i === active ? "location" : undefined}
+                onClick={() => {
+                  if (anchors) window.history.replaceState(history.state, "", address(entry));
+                  // Let the mobile outline close before measuring the destination.
+                  requestAnimationFrame(() => {
+                    entry.at.scrollIntoView({
+                      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                    });
+                    // Reading goes on from there with the keyboard and a screen reader too.
+                    entry.at.tabIndex = -1;
+                    entry.at.focus({ preventScroll: true });
+                  });
+                }}
+              >
+                {entry.text}
+              </button>
             </li>
           ))}
         </ol>
       </nav>
+      <button
+        className="kb-copy"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(
+              location.origin + location.pathname + location.search + address(entries[active] ?? entries[0]),
+            );
+            setCopy("Đã sao chép");
+          } catch {
+            setCopy("Không thể sao chép");
+          }
+          setTimeout(() => setCopy(""), 1800);
+        }}
+      >
+        {copy || "Sao chép liên kết mục"}
+      </button>
     </Fold>
   );
 }

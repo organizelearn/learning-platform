@@ -1,0 +1,480 @@
+/* Shared navigation and reading surfaces across Study Hub. */
+:root {
+  --kb-muted: color-mix(in srgb, var(--foreground) 62%, var(--card));
+  --kb-paper: color-mix(in srgb, var(--card) 72%, var(--background));
+}
+body {
+  background: var(--kb-paper);
+  text-rendering: optimizeLegibility;
+}
+:where(main, article, header, nav, aside, form, section, dialog) {
+  min-inline-size: 0;
+}
+:where(main, article, dialog) :where(h1, h2, h3, p, li, td, summary, label) {
+  overflow-wrap: anywhere;
+}
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+:where(input, textarea, select) {
+  scroll-margin-block: 6rem;
+}
+:where(dialog, [role="dialog"]) {
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+.kb-mark {
+  display: block;
+  width: 34px;
+  height: 34px;
+  background: url(/study-mark.svg) center/contain no-repeat;
+}
+.kb-login {
+  background: radial-gradient(ellipse at 20% 0%, var(--accent), transparent 65%);
+}
+.kb-login > div {
+  padding: clamp(18px, 4vw, 36px);
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow: 0 12px 48px #112b2310;
+}
+.kb-login nav {
+  flex-wrap: wrap;
+}
+.kb-jumps {
+  display: grid;
+  gap: 3px;
+  padding: 8px 0 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--sidebar-border);
+}
+.kb-jumps a {
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--primary);
+  background: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.kb-jumps a:hover {
+  background: var(--card);
+}
+body .sh {
+  background: var(--kb-paper);
+  --panel-shadow: none;
+}
+body .sh-bar {
+  background: var(--card);
+}
+body .sh main,
+body .sh-bar > div {
+  max-width: 1480px;
+}
+.sh .sh-choicebar,
+.sh .sh-filters,
+.sh .sh-reader-tools {
+  flex-wrap: wrap;
+}
+.sh .sh-choicebar button,
+.sh .sh-filters button {
+  border-radius: 8px;
+}
+.sh .sh-row,
+.sh .sh-find,
+.sh .sh-box,
+.doc .doc-folder a,
+.doc .doc-beside a {
+  border-radius: 12px;
+  box-shadow: none;
+}
+.sh .sh-list .sh-row {
+  padding: 14px 18px;
+  line-height: 1.5;
+}
+.sh .sh-list .sh-row:hover,
+.doc .doc-folder a:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.sh .sh-topic-grid > button {
+  border-radius: 12px;
+  background: var(--card);
+}
+.sh .sh-topic-grid > button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.kb-library,
+.sh .kb-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.kb-library > *,
+.kb-columns > *,
+.doc-main > *,
+.doc-page > * {
+  min-width: 0;
+}
+.kb-path,
+.kb-path span,
+.kb-actions,
+.kb-actions :is(button, a),
+.pager .page-size,
+.kb-root {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.kb-path {
+  color: var(--kb-muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.kb-path a:hover,
+.reading-shelf li a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.kb-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kb-actions :is(button, a),
+.fold .kb-copy,
+.sh .fold .kb-copy {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--kb-muted);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.55;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kb-actions svg {
+  flex: none;
+}
+.kb-actions :is(button, a):hover,
+.kb-actions button:is([aria-expanded="true"], [aria-pressed="true"]),
+.kb-actions a {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+.kb-actions button[role="status"] {
+  color: var(--destructive);
+}
+.reading-shelf {
+  margin: 8px 0 20px;
+}
+.reading-shelf ul {
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.reading-shelf li a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.reading-shelf li small {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.kb-reading {
+  grid-column: 1/-1;
+  margin: 6px 0 12px;
+}
+.kb-reading progress {
+  display: block;
+  height: 3px;
+  width: 100%;
+  margin-top: 12px;
+  border: none;
+  accent-color: var(--progress);
+}
+.kb-reading progress::-webkit-progress-bar {
+  background: var(--border);
+}
+.kb-reading progress::-webkit-progress-value {
+  background: var(--progress);
+}
+.sh .sh-reader .kb-columns .sh-reading,
+.doc .doc-page .doc-text {
+  line-height: var(--kb-leading, 1.82);
+  padding: clamp(16px, 3vw, 44px);
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border-radius: 12px;
+  border-color: var(--border);
+  min-width: 0;
+}
+.sh .sh-reading :is(h1, h2, h3, h4, h5, h6),
+.doc .doc-text :is(h1, h2, h3, h4, h5, h6) {
+  letter-spacing: -0.02em;
+  line-height: 1.38;
+  scroll-margin-top: 90px;
+}
+.sh .sh-reading :is(pre, table),
+.doc .doc-text :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.sh .sh-reading table :is(td, th) {
+  min-width: 7.2em;
+  padding: 10px 12px;
+}
+.sh .sh-reading a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.doc .doc-tree,
+.kb-library .doc-tree,
+.kb-columns .doc-tree {
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--sidebar);
+}
+.doc-tree .kb-root {
+  font-weight: 650;
+  color: var(--primary);
+}
+.fold .fold-toggle,
+.sh .fold .fold-toggle {
+  display: none;
+}
+.fold .kb-copy {
+  margin-top: 14px;
+}
+.doc-bar .kb-scope {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.doc-bar .kb-scope input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+}
+.doc .doc-bar form {
+  flex-wrap: wrap;
+}
+.doc .doc-bar form input[type="search"] {
+  flex: 1 1 160px;
+}
+.doc .doc-bar [role="radiogroup"] button {
+  padding: 5px 8px;
+  background: transparent;
+  color: var(--foreground);
+}
+.doc .doc-bar [role="radiogroup"] button[aria-checked="true"] {
+  background: var(--card);
+}
+.pager .page-size {
+  font-size: 13px;
+  white-space: nowrap;
+  margin-inline: auto 4px;
+  color: var(--muted-foreground);
+}
+.page-size select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 6px;
+  border-radius: 8px;
+}
+body .pager {
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 8px;
+}
+body .pager ul {
+  flex-wrap: wrap;
+}
+.sh .kb-columns .sh-practice {
+  position: static;
+  max-height: none;
+  width: 100%;
+  grid-column: 1;
+}
+@media (min-width: 960px) {
+  .kb-library:has(.doc-tree),
+  .sh .sh-reader:not(.has-panel, .is-focused) .kb-columns:has(.doc-tree) {
+    grid-template-columns: clamp(212px, 19vw, 278px) minmax(0, 1fr);
+    gap: 18px 26px;
+  }
+  .kb-columns > .doc-tree {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+  .sh .kb-columns:has(.doc-tree) > :is(.kb-path, .toc, .sh-reading, .sh-practice) {
+    grid-column: 2;
+  }
+  .doc-tree .fold-toggle,
+  .sh .doc-tree .fold-toggle {
+    display: flex;
+  }
+  .fold.doc-tree .fold-title,
+  .fold.doc-tree[data-collapsed="true"] .fold-body {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .fold.toc .fold-toggle,
+  .sh .fold.toc .fold-toggle {
+    display: flex;
+  }
+  .fold.toc .fold-title,
+  .fold.toc[data-collapsed="true"] .fold-body {
+    display: none;
+  }
+  .doc .doc-page:has(.kb-reading) > :is(.toc, .doc-text) {
+    grid-row: 2;
+  }
+  .sh .sh-reader:not(.has-panel, .is-focused) .kb-columns:has(.doc-tree):has(.toc) {
+    grid-template-columns: clamp(214px, 18vw, 270px) minmax(0, 1fr) clamp(196px, 16vw, 235px);
+  }
+  .sh .sh-reader:not(.has-panel, .is-focused) .kb-columns:has(.doc-tree) > .toc {
+    grid-column: 3;
+    grid-row: 2 / span 2;
+  }
+  .sh .kb-columns:not(:has(.doc-tree)):has(.toc) {
+    grid-template-columns: minmax(0, 1fr) 218px;
+  }
+  .sh .kb-columns:not(:has(.doc-tree)) > .toc {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+.fold .fold-toggle {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 9px;
+  font-weight: 600;
+  color: var(--kb-muted);
+  cursor: pointer;
+}
+.fold[data-collapsed="true"] .fold-toggle svg {
+  transform: rotate(-90deg);
+}
+.kb-actions [role="radio"] {
+  padding: 5px;
+  border: 0;
+  background: transparent;
+}
+.kb-actions [role="radio"][aria-checked="true"] {
+  background: var(--card);
+  color: var(--foreground);
+}
+.sh .sh-reader:is(.is-focused, .has-panel) .sh-columns.kb-columns:has(> .toc),
+.sh .sh-reader:is(.is-focused, .has-panel) .kb-columns,
+.doc-layout:has(.kb-reading[data-focus="true"]),
+.doc .doc-page:has(.kb-reading[data-focus="true"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sh .sh-reader:is(.is-focused, .has-panel) .kb-columns > :is(.toc, .doc-tree, .kb-path),
+.doc-layout:has(.kb-reading[data-focus="true"]) :is(.doc-tree, .toc) {
+  display: none;
+}
+.sh .sh-reader:is(.is-focused, .has-panel) .kb-columns > :is(.sh-reading, .sh-practice) {
+  grid-column: 1 !important;
+}
+.doc-layout:has(.kb-reading[data-focus="true"]) .doc-main,
+.sh .sh-reader.is-focused:not(.has-panel) {
+  width: min(100%, 860px);
+  margin-inline: auto;
+}
+@media (max-width: 767px) {
+  body .sh main,
+  .doc {
+    width: calc(100% - 28px);
+  }
+  body .sh main {
+    padding-top: 16px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .sh :is(.sh-reader-tools, .sh-heading, .sh-section),
+  .pager {
+    flex-wrap: wrap;
+  }
+  .sh .sh-reader-tools > div {
+    margin: 0;
+  }
+  .sh .sh-reader-tools button,
+  .kb-actions button,
+  .sh .sh-choicebar button,
+  .doc-tree a,
+  .toc nav button {
+    min-height: 42px;
+  }
+  .sh .sh-reader-tools button {
+    padding: 6px 9px;
+  }
+  .sh .sh-list .sh-row {
+    padding: 12px;
+  }
+  .sh .kb-columns,
+  .kb-library {
+    gap: 12px;
+  }
+  .kb-path {
+    font-size: 12px;
+  }
+  .kb-actions a {
+    flex-basis: 100%;
+  }
+  .sh .sh-filters,
+  .sh .sh-choicebar {
+    gap: 4px;
+  }
+  .sh .sh-filters button,
+  .sh .sh-choicebar button {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  body :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  .doc .doc-bar form {
+    flex-basis: 100%;
+  }
+  .doc .doc-bar .kb-scope {
+    flex-basis: 100%;
+  }
+  .doc .doc-bar button {
+    padding-inline: 11px;
+  }
+  .doc-bar :is([role="radiogroup"], a) {
+    max-width: 100%;
+  }
+  .doc .doc-tree,
+  .kb-library .doc-tree,
+  .kb-columns .doc-tree {
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh *,
+  .doc * {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}

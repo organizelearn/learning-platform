@@ -19,7 +19,7 @@ import { ListToolbar, sorted, type Sort } from "./items/list-toolbar";
 import { icons } from "./items/thumb";
 import { useView } from "./items/view-toggle";
 import { PageHeader, PageShell } from "./page-header";
-import { Pager } from "./pager";
+import { Pager, useListPage } from "./pager";
 import { EmptyState } from "./empty-state";
 import { QuickAdd } from "./quick-add";
 import { StatsRow } from "./stats-row";
@@ -178,7 +178,9 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
   const filtered = sorted(items.filter((i) =>
     (!favorites || i.favorite) && (!collection || i.groups.includes(collection)) &&
     fold([i.title, i.url, ...i.tags].join(" ")).includes(fold(query))), sort);
-  const at = paged(filtered, page, 30);
+  const [size, setSize] = useState(30);
+  const groups = useListPage(collections, "", 10);
+  const at = paged(filtered, page, size);
   const group = collections.find((c) => c.id === collection);
   const pending = items.some((i) => i.enrichStatus === "pending");
   useEffect(() => {
@@ -202,8 +204,9 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
       {section === "collections" && (
         <div className="mb-5 flex flex-wrap gap-2">
           <Button variant={!collection ? "default" : "outline"} onClick={() => choose("")}>Tất cả</Button>
-          {collections.map((c) => <Button key={c.id} variant={collection === c.id ? "default" : "outline"}
+          {groups.at.rows.map((c) => <Button key={c.id} variant={collection === c.id ? "default" : "outline"}
             onClick={() => choose(c.id)}>{c.name} · {items.filter((i) => i.groups.includes(c.id)).length}</Button>)}
+          <Pager {...groups} label="Trang bộ sưu tập" />
           <p className="w-full text-sm text-muted-foreground">
             {group ? <Link className="text-primary underline" href={"/bo-suu-tap/" + group.id}>Mở bộ {group.name}</Link>
               : "Mở một mục để thêm vào bộ sưu tập."}
@@ -275,7 +278,7 @@ export function Shelf({ items, collections, section, tag }: ShelfData & { sectio
         })}
       </ul>
       )}
-      <Pager at={at} onPage={(n) => turn(n, { filtered: !!(query || favorites || collection || sort !== "recent") })} />
+      <Pager at={at} size={size} resize={n => {setSize(n); turn(1);}} onPage={(n) => turn(n, { filtered: !!(query || favorites || collection || sort !== "recent") })} />
       <Dialog open={!!current} onOpenChange={(open) => { if (!open) select(""); }}>
         {current && <DialogContent aria-describedby={undefined}
           className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-auto p-6 sm:max-w-2xl">

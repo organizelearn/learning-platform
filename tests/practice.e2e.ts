@@ -7,7 +7,8 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   await page.getByRole("button", { name: "Chọn nhiều chủ đề" }).click();
   await page.getByLabel("Chương trình").selectOption({ label: "IELTS 4.0-4.5" });
   const words = ["sleep", "exercise", "shopping", "street markets"];
-  for (const title of ["Giấc ngủ", "Tập thể dục", "Mua sắm", "Chợ địa phương"])
+  await expect(page.getByRole("button",{name:/^Giấc ngủ/})).toHaveCount(0);
+  for (const title of ["Sức khỏe", "Mua sắm"])
     await page.getByRole("button", { name: new RegExp("^" + title) }).click();
   await page.screenshot({ path: "test-results/topic-picker.png", fullPage: true });
   await page.getByRole("button", { name: "Bắt đầu 4 từ" }).click();
@@ -59,15 +60,15 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   const list = mobile.getByRole("group", { name: "Chủ đề", exact: true }).getByRole("button");
   await list.first().click();
   await mobile.evaluate(() => window.scrollTo(0, 0));
-  const go = mobile.getByRole("button", { name: "Bắt đầu 1 từ" });
+  const go = mobile.getByRole("button", { name: /^Bắt đầu [0-9]+ từ/ });
   await list.nth(4).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expect(go).toBeInViewport({ ratio: 1 });
   const [bar, menu] = [(await go.boundingBox())!, (await mobile.getByRole("navigation", { name: "Phần học" }).boundingBox())!];
   expect(bar.y + bar.height).toBeLessThanOrEqual(menu.y);
   await list.first().click();
-  await mobile.getByRole("searchbox").fill("giac ngu");
-  await mobile.getByRole("button", { name: /^Giấc ngủ/ }).click();
-  await expect(mobile.getByRole("button", { name: "Bắt đầu 1 từ" })).toBeEnabled();
+  await mobile.getByRole("searchbox").fill("sleep");
+  await mobile.getByRole("button", { name: /^Sức khỏe/ }).click();
+  await expect(mobile.getByRole("button", { name: "Bắt đầu 2 từ" })).toBeEnabled();
   expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await mobile.screenshot({ path: "test-results/topic-mobile.png", fullPage: true });
 });
@@ -228,9 +229,11 @@ test("Luyện gõ từ bài chưa xác nhận, thoát giữa chừng rồi làm 
   await page.getByRole("searchbox").fill("quay le tan");
   await page.getByRole("button", { name: /Quầy lễ tân.*TOEIC 225/ }).first().click();
   await expect(page.getByRole("button", { name: "Xác nhận đã học" })).toBeVisible();
-  await page.getByRole("button", { name: "Luyện gõ chủ đề này (1 từ)" }).click();
+  await page.getByRole("button", { name: /Luyện gõ Văn phòng/ }).click();
   await expect(page).toHaveURL(/\?mode=practice$/);
   await page.reload();
+  await expect(page.getByRole("heading", { name: "Văn phòng", exact:true })).toBeVisible();
+  await page.getByRole("region",{name:"Lọc từ"}).locator("input").first().fill("reception desk");
   // Leaving before the first answer keeps nothing. After a wrong one, the session waits.
   await page.getByRole("button", { name: /^Nhớ từ nghĩa/ }).click();
   await page.getByLabel("Câu trả lời").fill("sai");

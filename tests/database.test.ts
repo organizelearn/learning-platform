@@ -362,6 +362,7 @@ const ids = (rows: { id: string }[]) => rows.map((r) => r.id).sort();
 
 test("TC-03 · Xuất rồi khôi phục vào kho trống khớp mọi bảng, không có phiên hay mật khẩu", async () => {
   await fill();
+  await db.readingState.create({data:{ownerId:owner,key:"lesson:topic-queue",title:"Bài thử",favorite:true,section:"nghe",fraction:0.4}});
   const manifest = await exportFolder(db, owner, copy, disk(store));
   assert.equal(existsSync(copy + ".incomplete"), false);
   const everything = manifest.files.map((f) => readFileSync(path.join(copy, f.path), "utf8")).join();
@@ -376,6 +377,8 @@ test("TC-03 · Xuất rồi khôi phục vào kho trống khớp mọi bảng, k
   const newStore = path.join(work, "store-new");
   const start = Date.now();
   await restoreAll(target, "owner-new", source, manifest, rows, disk(newStore));
+  const reading = await target.readingState.findFirstOrThrow({where:{ownerId:"owner-new"}});
+  assert.deepEqual([reading.favorite,reading.section,reading.fraction],[true,"nghe",0.4]);
   console.log(`Khôi phục ${manifest.files.length} tệp trong ${Date.now() - start} ms`);
   const [from, to] = [await readTables(db, owner), await readTables(target, "owner-new")];
   const plain = (v: unknown) => JSON.parse(JSON.stringify(v).replaceAll('"owner-new"', '"owner-test"'));
@@ -425,10 +428,13 @@ test("TC-03 · Bản thiếu tệp hoặc đổi một byte bị chặn trước
   let source = await openBackup(single);
   let good = await verifyBackup(source);
   await assert.rejects(restoreAll(target, owner, source, good.manifest, good.rows, disk(store)), /kho thử/);
+  // Older study exports have no ReadingState table.
+  delete study.ReadingState;
   save(false, study);
   source = await openBackup(single);
   good = await verifyBackup(source);
   await restoreAll(target, owner, source, good.manifest, good.rows, disk(store));
+  assert.equal(await target.readingState.count(), 0);
   assert.deepEqual(ids(await target.studyEvent.findMany()), ids(await db.studyEvent.findMany()));
 });
 

@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "sonner";
 import "./globals.css";
+import "./reader.css";
 
 export const metadata: Metadata = {
   title: "Study Hub",

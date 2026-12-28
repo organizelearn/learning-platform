@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { compile, listScopes, scan } from "../lib/study/content";
+import { groupName, sourceIds, typingGroups } from "../lib/study/typing-groups";
+import { cardIdsOf } from "../lib/study/types";
 import { packEntries } from "../lib/study/packs";
 import { filterWords, noFilter, pickWords, topicProgress, wordsFor, wordStates } from "../lib/study/topics";
 import { cardsOf, type Dashboard, type Receipt } from "../lib/study/types";
@@ -54,4 +57,28 @@ test("Chủ đề · Phiên ngắn đi hết các từ rồi mới lặp lại, 
   const { cefr, partOfSpeech } = cards[0];
   for (const c of filterWords(cards, stateOf, { ...noFilter, cefr: cefr!, pos: partOfSpeech! }))
     assert.deepEqual([c.cefr, c.partOfSpeech], [cefr, partOfSpeech]);
+});
+
+test("Luyện gõ · gom đúng thẻ giáo trình, giữ bài nguồn và tách gói riêng", () => {
+  const root=process.env.STUDY_CONTENT_ROOT || "../kowledge-base";
+  const aliases=scan(root,listScopes(root,true)).sources.flatMap(({metadata:m})=>m.kind==="topic" ? Object.values(m["x-materials"] ?? {}):[]);
+  assert.equal(new Set(aliases).size,720);
+  const items=compile(root,true).entries.map(e=>e.lesson.item);
+  const courses=items.filter(i=>["IELTS","HSK","TOEIC"].includes(i.track));
+  const grouped=typingGroups(items);
+  const ids=grouped.flatMap(cardIdsOf);
+  assert.equal(ids.length,276);
+  assert.equal(new Set(ids).size,ids.length);
+  assert.deepEqual(ids.toSorted(),courses.flatMap(cardIdsOf).toSorted());
+  for(const group of grouped) {
+    assert.ok(!items.some(i=>i.id===group.id));
+    cardIdsOf(group).forEach((id,index)=>{
+      const origin=courses.find(s=>s.id===sourceIds(group)[index]);
+      assert.ok(origin && cardIdsOf(origin).includes(id));
+      assert.deepEqual([origin.track,origin.level,groupName(id)],[group.track,group.level,group.title]);
+    });
+  }
+  assert.equal(typingGroups([item])[0],item);
+  assert.equal(groupName("vocab-en-toeic-225-01"),"Văn phòng");
+  assert.equal(groupName("vocab-en-toeic-225-04"),"Văn phòng");
 });

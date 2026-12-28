@@ -24,7 +24,7 @@ test("TC-02 · Không phiên hoặc sai chủ thì không đọc, ghi được g
   baseURL,
 }) => {
   const headers = { Origin: baseURL! };
-  const paths = ["", "?topic=topic-queue", "?review=1", "?plan", "?notebook=1", "?copy=1", "?sheet=topic-queue", "?decks", "?deck=x"];
+  const paths = ["", "/reading", "/knowledge", "?topic=topic-queue", "?review=1", "?plan", "?notebook=1", "?copy=1", "?sheet=topic-queue", "?decks", "?deck=x"];
   const moves = ["", "?file=x", "?check=x"];
   const denied = async (r: typeof request) => {
     for (const p of paths) {
@@ -33,7 +33,7 @@ test("TC-02 · Không phiên hoặc sai chủ thì không đọc, ghi được g
       expect(res.headers()["cache-control"]).toContain("no-store");
     }
     for (const p of moves) expect((await r.get("/api/library-move" + p)).status(), p).toBe(401);
-    for (const p of ["/api/library-move", "/api/study", "/api/study?plan", "/api/study?exam", "/api/study?my", "/api/study?draft=1", "/api/study?suggest", "/api/upload/presign"])
+    for (const p of ["/api/library-move", "/api/study/reading", "/api/study", "/api/study?plan", "/api/study?exam", "/api/study?my", "/api/study?draft=1", "/api/study?suggest", "/api/upload/presign"])
       expect((await r.post(p, { headers, data: {} })).status(), p).toBe(401);
   };
   await denied(request);
@@ -1079,6 +1079,71 @@ test("Web · Hướng dẫn mở cho khách, tài liệu gốc theo thư mục c
   expect((await page.request.get("/tai-lieu/khong-co")).status()).toBe(404);
   await page.goto("/tai-lieu/khong-co");
   await expect(page.getByText("Không có mục này trong thư viện")).toBeVisible();
+});
+
+test("Kho kiến thức · đường dẫn gốc, yêu thích, đọc tiếp và xung đột", async ({ page, baseURL, browser }) => {
+  await signIn(page);
+  await ready(page);
+  await page.goto("/hoc/tai-lieu?file=english%2Ftoeic%2F225%2Ftopics%2F01.md");
+  await expect(page.locator(".sh-reading h1")).toHaveText("Quầy lễ tân");
+  await expect(page.locator(".kb-path")).toContainText("TOEIC");
+  const star = page.locator(".kb-reading").getByRole("button",{name:"Yêu thích"});
+  await star.click();
+  await expect(page.locator(".kb-reading [aria-pressed=true]")).toContainText("Đã yêu thích");
+  const key = "lesson:topic-en-toeic-225-01";
+  const state = async () => (await (await page.request.get("/api/study/reading?key="+key)).json()).state;
+  await page.locator(".sh-reading").getByRole("heading",{name:"Nghe",exact:true}).evaluate(el=>el.scrollIntoView());
+  await expect.poll(async()=> (await state())?.section).toBe("nghe");
+  const result = await page.request.post("/api/study/reading",{headers:{Origin:baseURL!},data:{key,version:0,change:{favorite:false}}});
+  expect(result.status()).toBe(409);
+  expect((await state()).favorite).toBe(true);
+  for(const width of [1440,768,360]){
+    await page.setViewportSize({width,height:820});
+    await page.goto("/hoc#library");
+    await page.getByRole("button",{name:"Yêu thích",exact:true}).click();
+    await page.locator(".reading-shelf li a").filter({hasText:"Quầy lễ tân"}).click();
+    await expect(page.locator(".sh-reading").getByRole("heading",{name:"Nghe",exact:true})).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path:"test-results/kho-"+width+".png"});
+  }
+  const mobile = await browser.newContext({baseURL,storageState:await page.context().storageState(),viewport:{width:375,height:790},hasTouch:true});
+  try {
+    const phone = await mobile.newPage();
+    await page.context().setOffline(true);
+    await page.locator(".sh-reading").getByRole("heading",{name:"Đọc",exact:true}).evaluate(el=>el.scrollIntoView());
+    await expect(page.locator(".kb-reading")).toContainText("Chưa lưu");
+    await page.close();
+    await phone.goto("/hoc#library");
+    await phone.locator(".reading-shelf a").filter({hasText:"Đọc tiếp · Quầy lễ tân"}).tap();
+    const article=phone.locator(".sh-reading");
+    await expect(article.getByRole("heading",{name:"Nghe",exact:true})).toBeInViewport();
+    await article.getByRole("heading",{name:"Đọc",exact:true}).evaluate(el=>el.scrollIntoView());
+    await expect.poll(async()=> (await (await mobile.request.get("/api/study/reading?key="+key)).json()).state.section).toBe("đọc");
+    await phone.reload();
+    await expect(article.getByRole("heading",{name:"Đọc",exact:true})).toBeInViewport();
+    await expect(article.getByRole("navigation",{name:"Tài liệu cùng thư mục"})).toBeAttached();
+  } finally {
+    await mobile.close();
+  }
+});
+
+test("Kho kiến thức · tìm không dấu, liên kết đến đề mục, lời giải và nhánh IELTS", async ({page}) => {
+  await signIn(page);
+  await ready(page);
+  await page.goto("/hoc/tai-lieu?q=quay+le+tan");
+  const result = page.locator(".doc-list a").filter({hasText:"Quầy lễ tân"});
+  await expect(result).toHaveCount(1);
+  await result.click();
+  await expect(page.locator(".sh-reading h1")).toHaveText("Quầy lễ tân");
+  await page.goto("/hoc/tai-lieu?file=english%2Ftoeic%2F225%2Ftopics%2F01.md#vi%E1%BA%BFt");
+  await expect(page.locator(".sh-reading").getByRole("heading",{name:"Viết",exact:true})).toBeInViewport();
+  await page.goto("/hoc/tai-lieu?file=english%2Ftoeic%2F225%2Fanswers%2F12.md");
+  await expect(page.locator("#kb-answers")).toContainText("Xác nhận đã học");
+  await expect(page.locator(".sh-reading details")).toHaveCount(0);
+  for (const [folder, label] of [["general-training","General Training"],["academic","Academic"]]) {
+    await page.goto("/hoc/tai-lieu?file=" + encodeURIComponent("english/ielts/4.0-4.5/"+folder+"/01.md"));
+    await expect(page.locator(".sh-reading").getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
+  }
 });
 
 test("Thử mật khẩu liên tục bị chặn", async ({ page }) => {

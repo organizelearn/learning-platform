@@ -25,6 +25,8 @@ test("Máy chưa tin cậy không lưu gì, gói tin cậy chỉ chứa dữ li�
   await page.locator(".sh-list .sh-row").first().click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
+  await expect(page.locator(".kb-reading")).toBeVisible();
+  await expect(page.locator(".kb-reading")).not.toContainText("Yêu thích");
   const before = await stored();
   expect(before.caches).toEqual([]);
   expect(before.workers).toBe(0);

@@ -1,3 +1,4 @@
+import { DocText } from "@/components/doc-text";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -5,7 +6,7 @@ import { targetOf } from "@/lib/study/knowledge";
 
 export default function Markdown({ path, text }: { path: string; text: string }) {
   return (
-    <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={{
+    <DocText path={path}><ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={{
       img: ({ alt }) => (alt ? <span>{alt}</span> : null),
       a: ({ href, children }) => {
         const url = targetOf(path, href);
@@ -14,6 +15,6 @@ export default function Markdown({ path, text }: { path: string; text: string })
           ? <Link href={url} prefetch={false}>{children}</Link>
           : <a href={url} rel="noreferrer noopener">{children}</a>;
       },
-    }}>{text}</ReactMarkdown>
+    }}>{text}</ReactMarkdown></DocText>
   );
 }

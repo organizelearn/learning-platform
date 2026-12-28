@@ -7,6 +7,6 @@ export const documents = [
   doc("english/README.md", "Tiếng Anh", "Xem [Ngữ pháp](reference/grammar.md#thì-hiện-tại)."),
   doc("english/reference/grammar.md", "Ngữ pháp tiếng Anh", part("Câu đơn") + part("Thì hiện tại") + part("Câu hỏi") + part("Đảo ngữ")),
   doc("english/toeic/README.md", "Lộ trình TOEIC", "Bắt đầu từ mốc 225."),
-  ...Array.from({ length: 35 }, (_, i) => doc(`english/toeic/225/topics/${i + 1}.md`, `Chủ đề công sở ${i + 1}`, "Nội dung ngắn.")),
+  ...Array.from({ length: 35 }, (_, i) => doc(`english/toeic/225/topics/sample-${i + 1}.md`, `Chủ đề công sở ${i + 1}`, "Nội dung ngắn.")),
   doc("chinese/hsk/README.md", "Lộ trình HSK", "Chín cấp."),
 ];

@@ -11,15 +11,11 @@ export default async function SignInPage() {
   if (await getSession()) redirect("/");
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-5 py-12">
+    <main className="kb-login flex min-h-dvh items-center justify-center px-5 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8">
           {/* The signature rail, standing in for a logo. */}
-          <div className="mb-5 flex items-end gap-1.5" aria-hidden="true">
-            <span className="h-8 w-[3px] rounded-full bg-progress" />
-            <span className="h-5 w-[3px] rounded-full bg-progress/45" />
-            <span className="h-3 w-[3px] rounded-full bg-progress/25" />
-          </div>
+          <div className="kb-mark mb-5" aria-hidden="true" />
           <h1 className="text-page font-display font-bold">Study Hub</h1>
           <p className="mt-2 text-ui text-muted-foreground">
             Mọi thứ bạn đang học, ở một nơi.
