@@ -1,6 +1,6 @@
 # Hành trình web và Windows
 
-> Đề xuất · Rà soát 26/12/2026 · Điều hướng và phản hồi trên hai thiết bị
+> Đề xuất · Rà soát 28/12/2026 · Điều hướng và phản hồi trên hai thiết bị
 > Căn cứ từ [danh mục](features.md), [NAV](../../lib/nav.ts) và [hiện trạng](../current-state.md). Cập nhật khi thay màn hình, hành động hoặc trạng thái đồng bộ.
 
 ## Bản đồ màn hình đích
@@ -29,7 +29,31 @@ flowchart TD
   Topic --> Exam["Lab và thi thử M3"]
 ```
 
-Giữ thanh dưới cho điện thoại, sidebar và phím Tab trên Windows. Đặt Kho, Hôm nay và Học tiếp ở cấp đầu, giữ các mục thư viện cũ trong menu. Các nhãn trên là đích UX. Hiện mới có đăng nhập và khung điều hướng.
+Giữ thanh dưới cho điện thoại, sidebar và phím Tab trên Windows. Đặt Kho, Hôm nay và Học tiếp ở cấp đầu, giữ các mục thư viện cũ trong menu. Các nhãn trên là đích UX. Phần đang chạy trên web nằm ở mục dưới.
+
+## Luồng học đang chạy trên web
+
+```mermaid
+flowchart LR
+  Today["Hôm nay"] -->|"Bắt đầu hoặc Tiếp tục phiên"| Run["Ôn thẻ → Sửa lỗi → Bài mới"]
+  Run -->|"Rời trang, F5, Back"| Today
+  Run --> Done["Tổng kết"]
+  Done --> Again["Luyện lại mục sai"]
+  Done --> More["Học thêm"]
+  Done --> Typing["Luyện gõ theo chủ đề"]
+  Library["Kho bài học"] --> Read["Đọc → Luyện → Bài tiếp"]
+  Read -->|"Quay lại"| Library
+```
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Rời phiên hôm nay giữa chừng | Hôm nay hiện **Tiếp tục phiên** cùng số bước. Thẻ và câu đã trả lời không hỏi lại |
+| F5 khi đang gõ theo chủ đề | Mở lại chủ đề, có nút **Làm tiếp phiên dở** |
+| Back khi đang luyện | Về màn hình đã mở phiên, không thoát khỏi mục đang đứng |
+| F5 hoặc Back ở Kho bài học | Giữ bộ lọc và số trang. Từ khóa không nằm trong địa chỉ |
+| Đăng xuất, khóa máy hoặc sang ngày khác | Phiên đang giữ bị bỏ |
+
+## Hành trình đích
 
 1. **Lần đầu trên web.** Chọn máy lạ mặc định, đăng nhập, đặt múi giờ. Khi chưa có bài, vào Kho → Nhập → xem trước, mở lỗi theo tệp hoặc xác nhận. Chọn topic, đọc, đánh dấu xong. Trả lời quiz và đợi biên nhận. Mở lịch sử từ kết quả.
 2. **Tiếp tục trên Windows.** Cài trên máy riêng, đăng nhập cùng chủ. Khi mở, hiện lần thành công gần nhất, nạp lại từ cloud, chọn đúng lượt và lật thẻ. Để đi xa, chọn gói offline, kiểm dung lượng và thử mở trước khi rời mạng.

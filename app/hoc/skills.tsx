@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Flame, RotateCcw, Target } from "lucide-react";
+import { ArrowRight, Keyboard, RotateCcw } from "lucide-react";
 import { fits, modeNames, startSession, weakCards, type SessionState } from "@/lib/study/practice";
 import { buildDeck } from "@/lib/study/review";
-import { mistakes, motivation, nextFor, weakLessons } from "@/lib/study/skills";
+import { mistakes, nextFor, weakLessons } from "@/lib/study/skills";
 import {
   cardIdsOf, cardItems, cardsOf, completedTopics, kindOfQuestion, langOf, questionsIn, questionsOf, shuffle,
   type Dashboard, type Lang, type Lesson, type PracticeMode, type Question, type QuestionKind, type Receipt, type Summary, type WordList,
 } from "@/lib/study/types";
 import Text from "./markdown";
+import Game from "./game";
 import { langNames, Session, useVoice, type Deck } from "./practice";
 import { QuestionView, questionNames } from "./question";
 import { request } from "./request";
-import type { RouteState } from "./route-state";
+import type { RouteState, Runs } from "./route-state";
 import Speed from "./speed";
+import { useRun } from "./use-run";
 import { useSubmit } from "./use-submit";
 
 type Save = (r: Receipt) => void;
@@ -34,7 +36,7 @@ function useCards() {
 }
 const SKILLS = "Về các kỹ năng";
 const Waiting = ({ error, back, backName }: { error: string; back: () => void; backName: string }) => (
-  <section className="sh-box sh-card">
+  <section className="sh-box sh-card" data-focus>
     {error ? <p role="alert">{error}</p> : <p role="status">Đang mở…</p>}
     <button className="sh-search" onClick={back}>{backName}</button>
   </section>
@@ -195,7 +197,7 @@ function Questions({ asked, save, open, exit, backName, inFlow }: { asked: Asked
   const kind = kindOfQuestion(question);
   const skip = () => { reset(); setValue(""); setIndex(index + 1); };
   return (
-    <section className="sh-box sh-card" key={question.id}>
+    <section className="sh-box sh-card" key={question.id} data-focus>
       <div className="sh-kicker">
         {questionNames[kind]} · Câu {index + 1}/{list.length}
         {!inFlow && <button className="sh-link" onClick={exit}>Dừng</button>}
@@ -204,7 +206,7 @@ function Questions({ asked, save, open, exit, backName, inFlow }: { asked: Asked
         <details className="sh-gap" open={kind === "reading" || undefined}>
           <summary>Đoạn gốc · {lesson.item.title}</summary>
           <Lookup lesson={lesson} />
-          <Text>{lesson.reading}</Text>
+          <div className="sh-passage" tabIndex={0} role="region" aria-label="Đoạn gốc"><Text>{lesson.reading}</Text></div>
         </details>
       )}
       <QuestionView question={question} lang={langOf(lesson.item.track)} value={value} change={setValue} locked={!!pending || !!receipt} answered={!!receipt}
@@ -265,25 +267,25 @@ function Rows({ rows, open }: { rows: Row[]; open: (i: Summary) => void }) {
     </ul>
   );
 }
-function Group({ title, rows, open, children }: { title: string; rows: Row[]; open: (i: Summary) => void; children?: React.ReactNode }) {
+function Group({ title, rows, open }: { title: string; rows: Row[]; open: (i: Summary) => void }) {
   const ready = rows.filter(canStart);
-  if (!ready.length && !children) return null;
+  if (!ready.length) return null;
   return (
     <section className="sh-box sh-gap" aria-label={title}>
       <h2>{title}</h2>
-      {children}
-      {ready.length > 0 && <Rows rows={ready} open={open} />}
+      <Rows rows={ready} open={open} />
     </section>
   );
 }
 
-export default function Skills({ data, save, refresh, open, go }: {
+export default function Skills({ data, save, refresh, open, go, runs }: {
   data: Dashboard;
   save: Save;
   refresh: () => void;
   // With `order`, straight to putting its sentences together.
   open: (item: Summary, order?: boolean) => void;
   go: (to: RouteState) => void;
+  runs: Runs;
 }) {
   const { items, events } = data;
   const done = completedTopics(items, events);
@@ -293,16 +295,16 @@ export default function Skills({ data, save, refresh, open, go }: {
   const [chosen, setLang] = useState<Lang>();
   const lang = chosen ?? (last ? langOf(last.track) : langs[0]) ?? "en";
   const speak = useVoice(lang);
-  const [run, setRun] = useState<{ cards: Run } | { quiz: Quiz } | { speed: "en" | "zh" }>();
+  const [run, setRun, close] = useRun<{ cards: Run } | { quiz: Quiz } | { speed: "en" | "zh" } | { pairs: true }>(runs);
   const leave = () => {
-    setRun(undefined);
+    close();
     refresh();
-    window.scrollTo(0, 0);
   };
-  const start = (next: typeof run) => {
+  const start = (next: NonNullable<typeof run>) => {
     setRun(next);
     window.scrollTo(0, 0);
   };
+  if (run && "pairs" in run) return <div data-focus><Game data={data} refresh={refresh} back={leave} /></div>;
   if (run && "cards" in run) return <CardRun run={run.cards} data={data} save={save} exit={leave} />;
   if (run && "quiz" in run) return <QuizRun quiz={run.quiz} data={data} save={save} open={open} exit={leave} />;
   if (run && "speed" in run)
@@ -342,60 +344,55 @@ export default function Skills({ data, save, refresh, open, go }: {
   };
   const game = (row: Row): Row => (data.settings.games ? row : { name: row.name, needs: "Trò chơi đang tắt", off: true, start: () => go({ view: "settings", tab: "learning" }), action: "Bật trong Cài đặt" });
   const typed = lang !== "vi";
-  const dueHere = due.filter((d) => langOf(d.item.track) === lang).length;
-  const { streak, best, done: today, goal, week } = motivation(data);
   const kinds = [...new Set(wrong.questions.map((q) => q.kind))];
   const weak = weakLessons(data, lang);
-  const words: Row[] = [
-    { name: "Lật thẻ", ...(cards ? { ready: `${cards} thẻ, ${dueHere} đến hạn`, start: () => go({ view: "practice", tab: "due" }) } : { lesson: toCards }) },
-    game({ name: "Ghép cặp", ...(cards > 1 ? { ready: `${data.game.xp} điểm chơi`, start: () => go({ view: "practice", tab: "more" }) } : { lesson: toCards }) }),
-    byCard("meaning"), byList("wordFamily"), byList("synonyms"), byList("collocations"),
+  const again: Row[] = [
+    ...(wrong.cards.length ? [{ name: "Từ hay sai", ready: `${wrong.cards.length} thẻ sai ở lần gần nhất`, start: () => start({ cards: { mode: "recall" as const, lang, ids: wrong.cards } }) }] : []),
+    ...kinds.map((kind): Row => {
+      const list = wrong.questions.filter((q) => q.kind === kind);
+      return {
+        name: "Câu sai · " + questionNames[kind], ready: `${list.length} câu sai ở lần gần nhất`,
+        start: () => start({ quiz: { items: items.filter((i) => list.some((q) => q.topicId === i.id)), only: list.map((q) => q.id) } }),
+      };
+    }),
+    ...wrong.lines.slice(0, 3).flatMap((id): Row[] => {
+      const item = items.find((i) => i.id === id);
+      return item ? [{ name: "Câu chép hoặc xếp sai · " + item.title, ready: "Làm lại trong bài", start: () => open(item, true) }] : [];
+    }),
+    ...weak.map(({ item, wrong, total }): Row => ({ name: "Điểm yếu · " + item.title, ready: `Sai ${wrong}/${total} lượt trong 30 ngày`, start: () => open(item), action: "Xem lại" })),
   ];
-  const typing: Row[] = [
-    { name: "Gõ theo mẫu rồi gõ nhớ", ...(cards || toCards ? { ready: cards ? `${cards} thẻ` : "Theo chủ đề", start: () => go({ view: "practice", tab: "typing" }) } : { lesson: toCards }) },
-    ...(lang === "zh" ? [byCard("pinyin")] : []),
+  const words: Row[] = [
+    byCard("meaning"), ...(lang === "zh" ? [byCard("pinyin")] : []), byList("wordFamily"), byList("synonyms"), byList("collocations"),
+  ];
+  const games: Row[] = [
+    game({ name: "Ghép cặp", ...(cards > 1 ? { ready: `${data.game.xp} điểm chơi`, start: () => start({ pairs: true }) } : { lesson: toCards }) }),
     ...(typed ? [game({ name: "Thử thách tốc độ", ...(cards ? { ready: data.game.best?.[lang] ? `Nhanh nhất ${data.game.best[lang].speed} ${lang === "zh" ? "chữ/phút" : "WPM"}` : "60 giây chép từ", start: () => start({ speed: lang }) } : { lesson: toCards }) })] : []),
-    { name: "Từ hay sai", ...(wrong.cards.length ? { ready: `${wrong.cards.length} thẻ sai ở lần gần nhất`, start: () => start({ cards: { mode: "recall", lang, ids: wrong.cards } }) } : { needs: "Chưa có từ nào sai" }) },
   ];
   const hearing = [heard(byCard("listen")), heard(withLines("Nghe chép câu", false)), heard(byQuestion("listening"))];
   const reading = [byQuestion("reading"), byQuestion("fill"), withLines("Xếp câu", true), byQuestion("error"), byQuestion("grammar")];
-  const missing = [...words, ...typing, ...hearing, ...reading].filter((row) => !canStart(row));
-  const nothing = missing.length === words.length + typing.length + hearing.length + reading.length;
+  const missing = [...words, ...hearing, ...reading, ...games].filter((row) => !canStart(row));
+  const nothing = !again.length && missing.length === words.length + hearing.length + reading.length + games.length;
   return (
     <>
       <div className="sh-heading">
-        <h1>Luyện theo kỹ năng</h1>
+        <h1>Kỹ năng & Trò chơi</h1>
         <div className="sh-choicebar" role="group" aria-label="Ngôn ngữ luyện">
           {langs.map((l) => <button key={l} aria-pressed={l === lang} onClick={() => setLang(l)}>{l === "vi" ? "Kiến thức" : langNames[l]}</button>)}
         </div>
       </div>
-      <p>Bạn có thể luyện gõ theo chủ đề trước khi đọc bài. Kết quả được lưu cùng bài gốc.</p>
+      {nothing && (
+        <section className="sh-box">
+          <p>Học xong một bài hoặc luyện gõ vài từ thì phần này sẽ có bài.</p>
+          <button className="sh-primary" onClick={() => go({ view: "practice", tab: "typing" })}>
+            <Keyboard size={16} /> Luyện gõ theo chủ đề
+          </button>
+        </section>
+      )}
+      <Group title="Cần luyện lại" open={open} rows={again} />
       <Group title="Từ vựng" open={open} rows={words} />
-      <Group title="Gõ" open={open} rows={typing} />
       <Group title="Nghe" open={open} rows={hearing} />
       <Group title="Đọc và ngữ pháp" open={open} rows={reading} />
-      <Group title="Ôn tập và động lực" open={open} rows={[
-        ...kinds.map((kind): Row => {
-          const list = wrong.questions.filter((q) => q.kind === kind);
-          return {
-            name: "Câu sai · " + questionNames[kind], ready: `${list.length} câu sai ở lần gần nhất`,
-            start: () => start({ quiz: { items: items.filter((i) => list.some((q) => q.topicId === i.id)), only: list.map((q) => q.id) } }),
-          };
-        }),
-        ...wrong.lines.slice(0, 3).flatMap((id): Row[] => {
-          const item = items.find((i) => i.id === id);
-          return item ? [{ name: "Câu chép hoặc xếp sai · " + item.title, ready: "Làm lại trong bài", start: () => open(item, true) }] : [];
-        }),
-        ...weak.map(({ item, wrong, total }): Row => ({ name: "Điểm yếu · " + item.title, ready: `Sai ${wrong}/${total} lượt trong 30 ngày`, start: () => open(item), action: "Xem lại" })),
-        ...(dueHere ? [{ name: "Thẻ đến hạn", ready: `${dueHere} thẻ`, start: () => go({ view: "practice", tab: "due" }) }] : []),
-        ...(goal ? [] : [{ name: "Mục tiêu mỗi ngày", needs: "Chưa đặt", start: () => go({ view: "settings", tab: "learning" }), action: "Đặt trong Cài đặt" }]),
-      ]}>
-        <dl className="sh-facts">
-          <div><dt><Flame size={14} /> Chuỗi ngày</dt><dd>{streak} ngày</dd><small>Dài nhất {best}</small></div>
-          <div><dt><Target size={14} /> Hôm nay</dt><dd>{goal ? `${today}/${goal} mục` : `${today} mục`}</dd><small>Làm lại cùng mục chỉ tính một lần</small></div>
-          {goal && <div><dt>Thử thách tuần</dt><dd>{Math.min(week, 5)}/5 ngày</dd><small>{week >= 5 ? "Đã xong thử thách" : "Đạt mục tiêu 5 trong 7 ngày gần nhất"}</small></div>}
-        </dl>
-      </Group>
+      <Group title="Trò chơi" open={open} rows={games} />
       {missing.length > 0 && (
         <details key={lang} className="sh-box sh-gap" open={nothing || undefined}>
           <summary>Chưa sẵn sàng ({missing.length} dạng bài)</summary>

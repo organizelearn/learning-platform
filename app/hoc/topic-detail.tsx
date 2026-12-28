@@ -1,18 +1,20 @@
 import { Pager, useListPage } from "@/components/pager";
 import { useMemo, useState } from "react";
 import {
-  ArrowLeft, BookOpen, Brain, CalendarClock, GraduationCap, Headphones, Keyboard, Languages, Link2, ListChecks, Network, PencilLine, Replace, Volume2,
+  ArrowLeft, ArrowRight, BookOpen, Brain, CalendarClock, GraduationCap, Headphones, History, Keyboard, Languages, Link2, ListChecks, Network, PencilLine, Replace, Volume2,
   type LucideIcon,
 } from "lucide-react";
 import { DECK_LIMIT } from "@/lib/study/deck";
 import { shortDay } from "@/lib/study/plan";
-import { modeNames, startSession, type SessionState } from "@/lib/study/practice";
+import { isDone, modeNames, sessions, startSession, type SessionState } from "@/lib/study/practice";
 import {
   filterWords, isFiltering, noFilter, pickWords, topicProgress, wordsFor, wordStates,
   type TopicMode, type WordFilter, type WordState, type WordStatus,
 } from "@/lib/study/topics";
 import { langOf, type Card, type Dashboard, type PracticeMode, type Receipt, type Summary } from "@/lib/study/types";
 import { langNames, Session, useVoice, type Deck } from "./practice";
+import type { Runs } from "./route-state";
+import { useRun } from "./use-run";
 import { WordImage } from "./word-image";
 
 type Way = {
@@ -49,7 +51,7 @@ const statusOf = (s: WordState) => (s.due ? "Cần ôn" : s.mastered ? "Đã thu
 const valuesOf = (cards: Card[], key: "cefr" | "partOfSpeech") => [...new Set(cards.flatMap((c) => c[key] || []))].sort();
 
 /** One topic: how far its words are, every way to practise them, and the words themselves. */
-export default function TopicDetail({ item, deck, data, save, refresh, back, backName, read }: {
+export default function TopicDetail({ item, deck, data, save, refresh, back, backName, read, runs }: {
   item: Summary;
   // Every card of this topic, seen before or not.
   deck: Deck;
@@ -60,12 +62,13 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
   backName: string;
   // Opens the text. Left out when this was opened from there.
   read?: () => void;
+  runs: Runs;
 }) {
   const [size, setSize] = useState(10);
   const [textOnly, setTextOnly] = useState(false);
   const [exact, setExact] = useState(false);
   const [filter, setFilter] = useState<WordFilter>(noFilter);
-  const [active, setActive] = useState<SessionState>();
+  const [active, setActive, close] = useRun<SessionState>(runs);
   const stateOf = useMemo(() => wordStates(data), [data]);
   const lang = langOf(item.track);
   const speak = useVoice(lang);
@@ -91,9 +94,8 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
         data={data}
         save={save}
         exit={() => {
-          setActive(undefined);
+          close();
           refresh();
-          window.scrollTo(0, 0);
         }}
         again={(again) => begin(active.mode, again.map((c) => c.card))}
       />
@@ -121,13 +123,22 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
   const lead = all.filter((w) => !w.missing && suggested(w.mode));
   const more = all.filter((w) => !w.missing && !suggested(w.mode));
   const waiting = all.filter((w) => w.missing);
-  const wayButton = ({ mode, icon: Icon, name, about, chosen, missing }: (typeof all)[number]) => {
+  // Words that are due come before new ones, as everywhere else.
+  const first = lead.find((w) => w.mode === "due") ?? lead[0] ?? more[0];
+  const others = [...lead, ...more].filter((w) => w !== first);
+  const wayName = ({ mode, name }: Way) => name ?? modeNames[mode as PracticeMode];
+  const beginWay = ({ mode, chosen }: (typeof all)[number]) => begin(mode === "due" ? "recall" : mode, chosen);
+  // The latest session, when it stopped half way and asked only for words of this topic.
+  const latest = sessions(data.events).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1);
+  const half = latest && !isDone(latest) && latest.cards?.length && latest.cards.every((id) => owners.has(id)) ? latest : undefined;
+  const wayButton = ({ chosen, missing, ...way }: (typeof all)[number]) => {
+    const { mode, icon: Icon, about } = way;
     const fresh = chosen.filter((c) => !stateOf(c.id).learned).length;
     return (
-      <button key={mode} disabled={!!missing} onClick={() => begin(mode === "due" ? "recall" : mode, chosen)}>
+      <button key={mode} disabled={!!missing} onClick={() => beginWay({ ...way, chosen, missing })}>
         <Icon size={22} aria-hidden />
         <span>
-          <strong>{name ?? modeNames[mode as PracticeMode]}</strong>
+          <strong>{wayName(way)}</strong>
           <small>{about}</small>
           <b>{missing || `${chosen.length} từ` + (mode === "topic" ? (fresh ? ` · ${fresh} từ mới` : " · ôn lại từ yếu") : "")}</b>
         </span>
@@ -150,87 +161,66 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
           </button>
         )}
       </div>
-      <section className="sh-box" aria-label="Tiến độ chủ đề">
-        <dl className="sh-facts sh-topic-facts">
-          <div><dt>Tổng số từ</dt><dd>{progress.total}</dd></div>
-          <div><dt>Đã học</dt><dd>{progress.learned}</dd></div>
-          <div><dt>Đã thuộc</dt><dd>{progress.mastered}</dd></div>
-          <div><dt>Cần ôn</dt><dd>{progress.due}</dd></div>
-        </dl>
-        <small>Đã học là từng trả lời đúng hoặc đã ôn thẻ. Đã thuộc là lịch ôn đã giãn tới 14 ngày trở lên.</small>
+      <section className="sh-topic-progress" aria-label="Tiến độ chủ đề">
+        <progress max={progress.total || 1} value={progress.learned} data-done={(progress.total > 0 && progress.learned === progress.total) || undefined} aria-label="Đã học" />
+        <p title="Đã học là từng trả lời đúng hoặc đã ôn thẻ. Đã thuộc là lịch ôn đã giãn tới 14 ngày trở lên.">
+          <b>{progress.learned}/{progress.total}</b> từ đã học · {progress.mastered} đã thuộc · {progress.due} cần ôn
+        </p>
       </section>
 
-      {cards.length > 1 && (
-        <section className="sh-gap" aria-label="Lọc từ">
-          <h2>
-            Chọn từ để luyện <small>{shown.length}/{cards.length} từ</small>
-          </h2>
-          <div className="sh-filters" role="group" aria-label="Trạng thái từ">
-            {statuses.map(([id, name]) => (
-              <button key={id} aria-pressed={filter.status === id} onClick={() => change({ status: id })}>{name}</button>
-            ))}
-          </div>
-          <div className="sh-fields">
-            <label>
-              Tìm từ trong chủ đề
-              <input className="sh-input" type="search" value={filter.query} placeholder="Từ hoặc nghĩa" onChange={(e) => change({ query: e.target.value })} />
-            </label>
-            {levels.length > 0 && (
-              <label>
-                Cấp độ CEFR
-                <select className="sh-input" value={filter.cefr} onChange={(e) => change({ cefr: e.target.value })}>
-                  <option value="">Tất cả</option>
-                  {levels.map((l) => <option key={l}>{l}</option>)}
-                </select>
-              </label>
-            )}
-            {types.length > 0 && (
-              <label>
-                Từ loại
-                <select className="sh-input" value={filter.pos} onChange={(e) => change({ pos: e.target.value })}>
-                  <option value="">Tất cả</option>
-                  {types.map((t) => <option key={t} value={t}>{typeName(t)}</option>)}
-                </select>
-              </label>
-            )}
-          </div>
-        </section>
-      )}
-
       <section className="sh-gap" aria-label="Chế độ luyện gõ">
-        <h2>
-          Chọn chế độ luyện gõ
-          {filtering && <small role="status">theo bộ lọc ({shown.length}/{cards.length} từ)</small>}
-        </h2>
-        <div className="sh-topic-options">
-          <div className="sh-choicebar" role="group" aria-label="Số từ mỗi phiên">
-            {sizes.map((n) => (
-              <button key={n} aria-pressed={size === n} onClick={() => setSize(n)}>{n === Infinity ? "Tất cả" : `${n} từ`}</button>
-            ))}
-          </div>
-          <label>
-            <input type="checkbox" checked={textOnly} onChange={(e) => setTextOnly(e.target.checked)} /> Gõ chỉ chữ (ẩn hình)
-          </label>
-          {lang === "en" && (
-            <label>
-              <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} /> Phân biệt chữ hoa
-            </label>
+        <div className="sh-box sh-topic-lead">
+          {half && (
+            <button className="sh-due" onClick={() => { setActive(half); window.scrollTo(0, 0); }}>
+              <History size={19} aria-hidden />
+              <span>
+                <strong>Làm tiếp phiên dở</strong>
+                <small>{modeNames[half.mode]} · đã làm {half.answered.length} lượt</small>
+              </span>
+              <ArrowRight size={18} aria-hidden />
+            </button>
           )}
+          {first ? (
+            <>
+              <button className="sh-primary" onClick={() => beginWay(first)}>
+                {wayName(first)} · {first.chosen.length} từ <ArrowRight size={17} aria-hidden />
+              </button>
+              <p>{first.about}</p>
+            </>
+          ) : <p>Chưa có chế độ nào dùng được với các từ đang chọn.</p>}
+          {filtering && (
+            <p role="status">
+              Chỉ luyện từ theo bộ lọc ({shown.length}/{cards.length} từ).{" "}
+              <button className="sh-link" onClick={() => setFilter(noFilter)}>Bỏ lọc</button>
+            </p>
+          )}
+          <div className="sh-topic-options">
+            <div className="sh-choicebar" role="group" aria-label="Số từ mỗi phiên">
+              {sizes.map((n) => (
+                <button key={n} aria-pressed={size === n} onClick={() => setSize(n)}>{n === Infinity ? "Tất cả" : `${n} từ`}</button>
+              ))}
+            </div>
+            <details className="sh-options">
+              <summary>Tùy chọn{(textOnly || (exact && lang === "en")) && " (đang dùng)"}</summary>
+              <label>
+                <input type="checkbox" checked={textOnly} onChange={(e) => setTextOnly(e.target.checked)} /> Gõ chỉ chữ (ẩn hình)
+              </label>
+              {lang === "en" && (
+                <label>
+                  <input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} /> Phân biệt chữ hoa
+                </label>
+              )}
+            </details>
+          </div>
         </div>
-        {lead.length > 0 && (
+        {others.length > 0 && (
           <>
-            <h3>Gợi ý</h3>
-            <div className="sh-modes" data-lead>{lead.map(wayButton)}</div>
-          </>
-        )}
-        {more.length > 0 && (
-          <>
-            <h3>Luyện thêm</h3>
-            <div className="sh-modes">{more.map(wayButton)}</div>
+            <h2>Chế độ khác</h2>
+            <div className="sh-modes">{others.map(wayButton)}</div>
           </>
         )}
         {waiting.length > 0 && (
-          <details className="sh-gap" open={!lead.length && !more.length ? true : undefined}>
+          <details className="sh-gap" open={!first || undefined}>
             <summary>Chưa sẵn sàng ({waiting.length} chế độ)</summary>
             <div className="sh-modes">{waiting.map(wayButton)}</div>
           </details>
@@ -244,6 +234,39 @@ export default function TopicDetail({ item, deck, data, save, refresh, back, bac
         <h2>
           Danh sách từ <small role="status">{shown.length}/{cards.length} từ</small>
         </h2>
+        {cards.length > 1 && (
+          <div role="region" aria-label="Lọc từ">
+            <div className="sh-filters" role="group" aria-label="Trạng thái từ">
+              {statuses.map(([id, name]) => (
+                <button key={id} aria-pressed={filter.status === id} onClick={() => change({ status: id })}>{name}</button>
+              ))}
+            </div>
+            <div className="sh-fields">
+              <label>
+                Tìm từ trong chủ đề
+                <input className="sh-input" type="search" value={filter.query} placeholder="Từ hoặc nghĩa" onChange={(e) => change({ query: e.target.value })} />
+              </label>
+              {levels.length > 0 && (
+                <label>
+                  Cấp độ CEFR
+                  <select className="sh-input" value={filter.cefr} onChange={(e) => change({ cefr: e.target.value })}>
+                    <option value="">Tất cả</option>
+                    {levels.map((l) => <option key={l}>{l}</option>)}
+                  </select>
+                </label>
+              )}
+              {types.length > 0 && (
+                <label>
+                  Từ loại
+                  <select className="sh-input" value={filter.pos} onChange={(e) => change({ pos: e.target.value })}>
+                    <option value="">Tất cả</option>
+                    {types.map((t) => <option key={t} value={t}>{typeName(t)}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          </div>
+        )}
         {shown.length > 0 ? (
           <><ul className="sh-list sh-words">
             {listing.at.rows.map((card) => {

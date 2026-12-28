@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpenCheck, FileText, Keyboard, RotateCcw, Shuffle } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { ArrowRight, BookOpen, BookOpenCheck, Check, FileText, Info, Keyboard, RotateCcw, Shuffle } from "lucide-react";
 import { cardsOf, langOf, placeOf, questionsOf, termPattern, type Dashboard, type Lesson, type Receipt, type Summary } from "@/lib/study/types";
 import type { Seed } from "@/lib/study/select";
 import type { Link } from "@/lib/study/words";
@@ -375,6 +375,54 @@ function Practice({
   );
 }
 
+/** Read, practise, go on. Says where the learner is in this lesson, wherever the page is scrolled to. */
+function LessonPath({ area, done, next, open }: {
+  area: RefObject<HTMLElement | null>;
+  done: boolean;
+  next?: Summary;
+  open?: (item: Summary) => void;
+}) {
+  const [practising, setPractising] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const look = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = area.current?.querySelector(".sh-practice")?.getBoundingClientRect();
+        // A short box at the end of the page never gets far up the screen.
+        setPractising(!!box && scrollY > 0 && (box.top < innerHeight * 0.6 || box.bottom <= innerHeight));
+      });
+    };
+    look();
+    addEventListener("scroll", look, { passive: true });
+    addEventListener("resize", look);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("scroll", look);
+      removeEventListener("resize", look);
+    };
+  }, [area]);
+  const show = (selector: string) =>
+    area.current?.querySelector(selector)?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  return (
+    <nav className="sh-path" aria-label="Các bước của bài">
+      <button aria-current={!practising ? "step" : undefined} onClick={() => show(".sh-reading")}>
+        {done ? <Check size={15} aria-hidden /> : <BookOpen size={15} aria-hidden />} Đọc
+      </button>
+      <button aria-current={practising ? "step" : undefined} aria-label="Tới phần luyện tập" onClick={() => show(".sh-practice")}>
+        <Keyboard size={15} aria-hidden /> Luyện
+      </button>
+      {next && open && (
+        <button title={next.title} onClick={() => open(next)}>
+          Bài tiếp <ArrowRight size={15} aria-hidden />
+        </button>
+      )}
+    </nav>
+  );
+}
+
 export default function LessonView(props: Props) {
   const { lesson, note } = props;
   const [destination] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : location.hash.split("?")[1]));
@@ -392,7 +440,6 @@ export default function LessonView(props: Props) {
   const article = useRef<HTMLElement>(null);
   const [locationInfo,setLocationInfo]=useState<Branch>();
   const render = (body: string, part="lesson") => <Text path={locationInfo?.sources?.[part]}>{body}</Text>;
-  const inside = contents(lesson);
   return (
     <>
     <ReadingTools
@@ -400,13 +447,8 @@ export default function LessonView(props: Props) {
       readingKey={props.inKnowledgeBase ? "lesson:"+lesson.item.id : undefined}
       onBranch={setGeneral}
       reader={props.reader}
-      practice={inside.length > 0 ? {
-        description: inside.join(" · "),
-        jump: () => body.current?.querySelector(".sh-practice")?.scrollIntoView({
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        }),
-      } : undefined}
     />
+    <LessonPath area={body} done={props.done} next={props.nextLesson} open={props.onNextLesson} />
     <div className="sh-columns kb-columns" ref={body}>
       {props.inKnowledgeBase && <KnowledgeNav onLoad={setLocationInfo} id={lesson.item.id} title={lesson.item.title}/>}
 
@@ -426,6 +468,15 @@ export default function LessonView(props: Props) {
             {{ beginner: "Cơ bản", intermediate: "Trung cấp", advanced: "Nâng cao" }[lesson.item.difficulty]}
             {" · "}{lesson.item.minutes} phút · {lesson.item.tags?.map((tag) => "#" + tag).join(" ")}
           </small>
+        )}
+        {!props.done && props.missing.length > 0 && (
+          <aside className="sh-before" aria-label="Bài nên học trước">
+            <Info size={16} aria-hidden />
+            <span>Cần học trước:</span>
+            {props.missing.map((m) => (
+              <button className="sh-link" key={m.id} onClick={() => props.open(m)}>{m.title}</button>
+            ))}
+          </aside>
         )}
         {render(lesson.reading)}
         {lesson.academic && lesson.general && (

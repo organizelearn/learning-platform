@@ -25,7 +25,7 @@ Study Hub gom bài học, từ vựng, ghi chú và lịch ôn vào một nơi. 
 | Màn hình | Dùng để |
 | --- | --- |
 | **Hôm nay** | Xem phiên học được xếp sẵn, chuỗi ngày và lịch lộ trình |
-| **Luyện tập** | Ôn thẻ đến hạn, luyện gõ, luyện theo kỹ năng, xếp câu và trò chơi |
+| **Luyện tập** | Ôn thẻ đến hạn, luyện gõ, luyện từng kỹ năng và chơi trò chơi |
 | **Bài học** | Tìm bài, bật gói từ, soạn bộ bài, quản lý từ và ghi chú |
 | **Lộ trình** | Đặt mục tiêu, xếp thứ tự bài và số phút học mỗi ngày |
 | **Tiến độ** | Xem báo cáo, thi thử và lịch sử |
@@ -58,11 +58,19 @@ Phiên gồm tối đa ba chặng, theo thứ tự này:
 
 Chặng nào không có việc thì được bỏ qua. Số phút bên cạnh là ước tính. Bấm **Bắt đầu phiên hôm nay** để đi hết các chặng, hoặc chọn **Chỉ mở bài** và **Chỉ ôn thẻ** ở ngay bên dưới. Kết quả được lưu sau từng câu nên dừng giữa chừng không mất gì.
 
+Phiên đang dở được giữ trong ngày, trên thẻ trình duyệt đang mở. Tải lại trang hoặc xem màn hình khác rồi quay về, bấm **Tiếp tục phiên** để học tiếp từ đúng bước. Thẻ và câu đã trả lời không hỏi lại. Muốn xếp phiên mới thì bấm **Bắt đầu lại từ đầu**.
+
+Hết phiên, màn hình tổng kết gợi ý việc tiếp theo: luyện lại mục còn sai, học thêm một phiên ngắn hoặc **Luyện gõ**.
+
 Không học hôm nay cũng được: nếu lộ trình đặt 0 phút cho ngày đó thì không có phiên nào được xếp.
 
 ## Chuỗi ngày và mục tiêu
 
 Chuỗi ngày đếm số ngày liên tiếp có học. Nếu đã đặt **Mục tiêu mỗi ngày**, bạn thấy thêm số mục đã làm trong ngày. Làm lại cùng một mục chỉ tính một lần.
+
+## Học tiếp
+
+Dưới phiên học là các chương trình đang học dở và ba bài gần nhất. Bấm để mở lại ngay.
 
 ## Lịch lộ trình hôm nay
 
@@ -80,10 +88,13 @@ Phần này chỉ hiện khi bạn có [lộ trình](/huong-dan/lo-trinh). Nó x
     body: `
 ## Tìm bài
 
-Trong **Bài học → Kho bài học**, gõ tên bài, từ khóa hoặc nhãn. Không cần gõ dấu. Kết hợp thêm chương trình, trạng thái học và thời lượng tối đa. Danh sách chia thành trang và số trang nằm trong địa chỉ, nên nút Quay lại của trình duyệt đưa bạn về đúng chỗ.
+Trong **Bài học → Kho bài học**, gõ tên bài, từ khóa hoặc nhãn. Không cần gõ dấu. Kết hợp thêm chương trình, trạng thái học và thời lượng tối đa. Trên điện thoại, bấm **Bộ lọc** để mở các lựa chọn này. Điều kiện đang dùng hiện ngay trên danh sách, bấm vào để bỏ từng cái.
+
+Bộ lọc và số trang nằm trong địa chỉ, nên nút Quay lại của trình duyệt đưa bạn về đúng chỗ. Từ khóa đã gõ không nằm trong địa chỉ.
 
 ## Đọc bài
 
+- Thanh **Đọc**, **Luyện**, **Bài tiếp** cho biết bạn đang ở đâu và đưa bạn tới phần đó. Trên điện thoại, thanh nằm ngay trên menu dưới.
 - **Mục lục** nằm bên trái trên màn hình rộng. Trên màn hình nhỏ, bấm **Mục lục** ở đầu bài để mở.
 - Nút **−** và **+** đổi cỡ chữ. Máy nhớ cỡ bạn chọn.
 - **Đọc tập trung** dồn chỗ cho nội dung, phần thực hành chuyển xuống cuối bài.
@@ -124,7 +135,7 @@ Bấm **Xác nhận đã học** khi đọc xong. Bài có trắc nghiệm, th�
 
 Bấm **Xem trước & Tra từ**, sửa những ô chưa đúng rồi mới lưu. Muốn thêm từng từ, chọn **Thêm → Thêm từ**.
 
-Mở một từ rồi bấm **Sửa** để điền thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu nào thì dạng luyện tương ứng mở ra ở **Theo kỹ năng**.
+Mở một từ rồi bấm **Sửa** để điền thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu nào thì dạng luyện tương ứng mở ra ở **Kỹ năng & Trò chơi**.
 
 ## Ghi chú
 
@@ -151,9 +162,9 @@ Một bộ bài gồm đoạn đọc, thẻ và câu hỏi do bạn soạn.
   {
     slug: "luyen-tap",
     title: "Luyện tập",
-    about: "Ôn thẻ, luyện gõ, luyện theo kỹ năng, xếp câu",
+    about: "Ôn thẻ, luyện gõ, luyện kỹ năng và trò chơi",
     body: `
-## Ôn đến hạn
+## Ôn thẻ
 
 Lật thẻ, tự nhớ lại rồi chấm **Nhớ** hoặc **Quên**. Thẻ nhớ được hẹn xa dần, thẻ quên quay lại vào ngày hôm sau. Hãy chấm thật: chấm dễ tay làm lịch ôn thưa hơn mức bạn cần.
 
@@ -161,21 +172,23 @@ Thẻ xuất hiện ở đây khi bạn xác nhận đã học một bài, luy�
 
 ## Luyện gõ
 
-Chọn một chủ đề để xem danh sách từ và tiến độ, rồi chọn cách luyện:
+Chọn một chủ đề để xem danh sách từ và tiến độ, rồi bấm nút bắt đầu. Nút ghi sẵn cách luyện phù hợp và số từ. Các cách khác nằm ở **Chế độ khác**:
 
 - **Học bài mới**: chép từng từ, sau đó nhìn nghĩa và tự gõ lại.
 - Chép từ, gõ từ nghĩa, nghe rồi gõ, điền vào câu.
 - Chọn nghĩa, họ từ, đồng nghĩa, cụm từ, khi từ có dữ liệu.
 
-**Đã học** là từng trả lời đúng hoặc đã ôn thẻ. **Đã thuộc** là lịch ôn đã giãn tới 14 ngày trở lên. Bấm **Chọn nhiều chủ đề** để gộp các chủ đề cùng ngôn ngữ vào một phiên.
+**Đã học** là từng trả lời đúng hoặc đã ôn thẻ. **Đã thuộc** là lịch ôn đã giãn tới 14 ngày trở lên. Bấm **Chọn nhiều chủ đề** để gộp các chủ đề cùng ngôn ngữ vào một phiên, hoặc **Tự chọn thẻ** để lấy từng thẻ.
 
-## Theo kỹ năng
+Đang gõ mà bấm Quay lại thì về chủ đề, phần đã nộp vẫn còn. Bấm **Làm tiếp phiên dở** để gõ nốt.
 
-Mỗi dạng cho biết đang có bao nhiêu mục để luyện. Dạng chưa có dữ liệu sẽ nói cần bổ sung gì. Cuối trang là câu sai và điểm yếu, bấm vào để luyện lại đúng phần đó.
+## Kỹ năng & Trò chơi
 
-## Xếp câu và trò chơi
+Trên cùng là **Cần luyện lại**: từ hay sai, câu sai và điểm yếu. Bấm vào để luyện lại đúng phần đó. Tiếp theo là các dạng theo nhóm từ vựng, nghe, đọc và ngữ pháp. Mỗi dạng cho biết đang có bao nhiêu mục, dạng chưa có dữ liệu sẽ nói cần bổ sung gì.
 
 **Xếp câu** dùng câu của những bài bạn đã học. **Ghép cặp** và **Thử thách tốc độ** mặc định tắt, bật trong **Cài đặt**. Điểm chơi tách khỏi kết quả học.
+
+Khi đang luyện, menu tự ẩn để bạn tập trung. Luôn có nút dừng hoặc thoát trên màn hình.
 
 ## Cách tính lịch ôn
 
@@ -198,7 +211,7 @@ Lộ trình trả lời “học gì tiếp theo” khi bạn có đích đến,
 
 ## Chỉnh thứ tự
 
-Đưa bài lên hoặc xuống, đổi ngày học và số phút, thêm bài ở mục **Thêm bài**. Khóa một bài để lịch tự động không dời nó đi.
+Đưa bài lên hoặc xuống, đổi ngày học và số phút, thêm bài ở mục **Thêm bài**. Khi đã có lộ trình, bài kế tiếp nằm trên cùng, còn **Thêm bài** và **Phút học mỗi ngày** thu gọn ở cuối. Khóa một bài để lịch tự động không dời nó đi.
 
 Phần **Cần để ý** cảnh báo khi số phút không đủ trước ngày thi, hoặc một bài đứng trước bài mà nó cần.
 
@@ -214,7 +227,7 @@ Nếu hai máy cùng sửa, ứng dụng cho xem chỗ khác nhau để bạn ch
     title: "Tiến độ và kỳ thi",
     about: "Đọc báo cáo, thi thử và xem lịch sử",
     body: `
-## Báo cáo
+## Tổng quan
 
 Chọn **Phạm vi** (một mục tiêu, một chương trình hoặc một kỳ thi) và khoảng ngày. Báo cáo tách riêng từng trục như độ phủ, ghi nhớ, trắc nghiệm lần đầu, gõ đúng lần đầu, thực hành và thi thử.
 

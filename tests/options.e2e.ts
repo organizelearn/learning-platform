@@ -133,9 +133,11 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   });
   await home(page);
   await page.evaluate(() => navigator.clipboard.writeText("bí mật"));
-  await practise(page, "Xếp câu & Trò chơi");
-  await expect(page.getByRole("button", { name: "Bật trò chơi trong Cài đặt" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Chơi ghép cặp" })).toHaveCount(0);
+  await practise(page, "Kỹ năng & Trò chơi");
+  const waiting = page.locator("details").filter({ hasText: "Chưa sẵn sàng" });
+  if (!(await waiting.evaluate((node: HTMLDetailsElement) => node.open))) await waiting.locator("summary").click();
+  await expect(waiting.getByRole("button", { name: "Bật trong Cài đặt Ghép cặp" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bắt đầu Ghép cặp" })).toHaveCount(0);
   // Looking a word up starts from what was typed, never from the clipboard.
   await nav(page, "Bài học");
   await page.getByRole("button", { name: "Từ của tôi" }).click();
@@ -154,8 +156,8 @@ test("TC-24 · Trò chơi không đọc clipboard, không chạy nền, không �
   await settings(page, { games: true });
   await home(page);
   const before = await data(page);
-  await practise(page, "Xếp câu & Trò chơi");
-  await page.getByRole("button", { name: "Chơi ghép cặp" }).click();
+  await practise(page, "Kỹ năng & Trò chơi");
+  await page.getByRole("button", { name: "Bắt đầu Ghép cặp" }).click();
   await page.getByRole("button", { name: "bank" }).click();
   await page.getByRole("button", { name: "con sông" }).click();
   await expect(page.getByText("Chọn sai 1 lần.")).toBeVisible();

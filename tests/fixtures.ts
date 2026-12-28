@@ -52,7 +52,7 @@ export const phone = {
 // The main navigation. "Luyện tập" also carries the number of cards that are due.
 export const nav = (page: Page, name: "Hôm nay" | "Luyện tập" | "Bài học" | "Lộ trình" | "Tiến độ") =>
   page.getByRole("navigation").getByRole("button", { name: new RegExp("^" + name) }).click();
-export async function practise(page: Page, tab: "Ôn đến hạn" | "Luyện gõ" | "Theo kỹ năng" | "Xếp câu & Trò chơi") {
+export async function practise(page: Page, tab: "Ôn thẻ" | "Luyện gõ" | "Kỹ năng & Trò chơi") {
   await nav(page, "Luyện tập");
   await page.getByRole("group", { name: "Phần luyện tập" }).getByRole("button", { name: tab }).click();
 }

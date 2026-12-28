@@ -6,14 +6,10 @@ import {
   ArrowRight,
   BookOpen,
   ChartColumn,
-  Check,
   ChevronRight,
-  Clock3,
   CircleHelp,
   Download,
   FileText,
-  GraduationCap,
-  Languages,
   Layers,
   LayoutGrid,
   LoaderCircle,
@@ -22,7 +18,6 @@ import {
   Monitor,
   RotateCcw,
   Route,
-  Search,
   Settings,
   Sparkles,
   X,
@@ -34,7 +29,6 @@ import {
   cardItems,
   cardsOf,
   completedTopics,
-  placeOf,
   type Dashboard,
   type Lesson,
   type Receipt,
@@ -43,9 +37,8 @@ import {
 } from "@/lib/study/types";
 import { buildDeck, dayFormatter } from "@/lib/study/review";
 import { buildSmartFlow, lessonAfter, nextLesson, type SmartFlow } from "@/lib/study/session-flow";
-import { motivation } from "@/lib/study/skills";
 import { branchNames } from "@/lib/study/passage";
-import { missingBefore, PAGE, searchLessons } from "@/lib/study/search";
+import { missingBefore, PAGE } from "@/lib/study/search";
 import type { Seed } from "@/lib/study/select";
 import type { Link as NoteLink } from "@/lib/study/words";
 import {
@@ -61,27 +54,24 @@ import { paged } from "@/lib/paging";
 import { request } from "./request";
 import LessonView from "./lesson";
 import PlanView, { type Draft } from "./plan";
-import Agenda from "./agenda";
-import Activity from "./activity";
 import Drafts from "./draft";
 import { useConfirm } from "./confirm";
 import { Empty } from "./empty";
 import Exams from "./exam";
-import FirstSteps from "./first-steps";
 import Shortcuts from "./shortcuts";
 import { Notes, Words } from "./notebook";
 import PacksView from "./packs";
 import Palette from "./palette";
 import ReportView from "./report";
-import { WeeklySummary } from "./weekly-summary";
-import { startOfWeek, weeklyReport } from "@/lib/study/analytics/series";
 import PracticeHub from "./practice-hub";
-import { parseHash, toHash, type Paging, type RouteState } from "./route-state";
+import { parseHash, toHash, type LessonFilter, type Paging, type RouteState, type Runs } from "./route-state";
 import SentenceOrder from "./order";
 import SettingsHub from "./settings-hub";
 import SmartSession from "./smart-session";
-import { KnowledgeNav } from "@/components/knowledge-nav";
-import { ReadingShelf } from "@/components/reading";
+import { canResume, readSitting, startSitting, writeSitting, type Sitting } from "./session-store";
+import Today from "./today";
+import LessonLibrary from "./lesson-library";
+import { Badge } from "./lesson-list";
 import LessonGroup from "./lesson-group";
 import { groupFor } from "@/lib/study/typing-groups";
 import QuickPanel, { type PanelMode } from "./quick-panel";
@@ -112,17 +102,6 @@ const navigation = [
   { id: "plan", label: "Lộ trình", icon: Route },
   { id: "report", label: "Tiến độ", icon: ChartColumn },
 ] as const;
-const names: Partial<Record<Track, string>> = {
-  TOEIC: "Tiếng Anh công sở",
-  IELTS: "Tiếng Anh học thuật",
-  HSK: "Tiếng Trung",
-  "Tiếng Anh": "Tiếng Anh bổ sung & gói có sẵn",
-  "Tiếng Trung": "Tiếng Trung bổ sung",
-  "Kiến thức": "Các lĩnh vực của tôi",
-  FIFO: "Ví dụ kỹ thuật",
-};
-// The level that every deck of the owner has, whatever its language.
-const OWN = "Bộ của tôi";
 const LESSONS: RouteState = { view: "library", tab: "lessons" };
 // What the button that leaves a lesson says.
 const backNames: Record<RouteState["view"], string> = {
@@ -134,6 +113,12 @@ const backNames: Record<RouteState["view"], string> = {
   settings: "Cài đặt",
   lesson: "Bài học",
 };
+const backName = (to: RouteState) => (to.view === "today" && to.session ? "Phiên hôm nay" : backNames[to.view]);
+// Kept with each place in the history of this tab: where it was opened from, how far down it was, and what was typed to search.
+type Entry = { prev?: string; from?: string; q?: string; y?: number; filtered?: boolean };
+const entry = () => (window.history.state ?? {}) as Entry;
+// The same list on another page is still the same place.
+const place = (state: RouteState) => toHash("page" in state ? { ...state, page: undefined } : state);
 // What a click on the main navigation opens.
 const home = {
   today: { view: "today" },
@@ -145,6 +130,7 @@ const home = {
 
 // The encrypted pack survives signing out, everything readable does not.
 async function leave() {
+  writeSitting();
   await expire();
   if (getDevice().status === "none") await dropShell();
   await signOutAction();
@@ -170,22 +156,6 @@ function outcome(e: Receipt, corrected: Set<string | undefined>) {
   if (e.practice?.phase === "correction") return "Gõ sửa";
   if (e.correct === undefined) return e.kind === "quiz" ? "Chờ chấm" : "Đã học";
   return e.correct ? "Đúng" : "Chưa đúng";
-}
-
-function Badge({ track }: { track: Track }) {
-  const Icon =
-    track === "TOEIC"
-      ? Layers
-      : track === "IELTS"
-        ? GraduationCap
-        : track === "HSK"
-          ? Languages
-          : BookOpen;
-  return (
-    <span className={"sh-icon " + (track === "Kiến thức" ? "knowledge" : track)}>
-      <Icon size={22} />
-    </span>
-  );
 }
 
 function Install() {
@@ -275,15 +245,9 @@ export default function Study({
     lesson: Lesson;
     digest: string;
   }>();
-  const track = (route.view === "library" && tracks.find((t) => t === route.track)) || "";
-  const own = route.view === "library" && route.track === OWN;
-  const [level, setLevel] = useState("");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [tag, setTag] = useState("");
-  const [progress, setProgress] = useState("");
-  const [duration, setDuration] = useState("");
   const [focused, setFocused] = useState(false);
   const [fontSize, resize] = useState(() => {
     try {
@@ -302,17 +266,12 @@ export default function Study({
       // Ignore restricted storage
     }
   };
-  const libraryPosition = useRef(0);
-  // Today's sitting while it runs, as it was put together at the start.
-  const [sitting, setSitting] = useState<SmartFlow>();
-  const [weeklySeen, setWeeklySeen] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      return window.localStorage.getItem("studyhub:weekly-seen") ?? "";
-    } catch {
-      return "";
-    }
-  });
+  // Today's sitting, as it was put together at the start and how far it has come.
+  const [sitting, setSitting] = useState(readSitting);
+  function keep(next?: Sitting) {
+    setSitting(next);
+    writeSitting(next);
+  }
   const [draft, setDraft] = useState<Draft>();
   const [deckDraft, setDeckDraft] = useState<DeckDraft>();
   // Writing something down next to the open lesson.
@@ -324,8 +283,6 @@ export default function Study({
   const [question, ask] = useConfirm();
   const shortcuts = useRef<HTMLDialogElement>(null);
   const [loadedAt, setLoadedAt] = useState("");
-  const [importing, setImporting] = useState(false);
-  const [importMessage, setImportMessage] = useState("");
   const device = useDevice();
   const generation = useRef(0);
   const activity = useRef(0);
@@ -346,19 +303,6 @@ export default function Study({
         setError(e instanceof Error ? e.message : "Lỗi tải dữ liệu");
     }
   }, []);
-  async function reloadKnowledge() {
-    setImporting(true);
-    setImportMessage("");
-    try {
-      const { knowledge } = await request<{ knowledge: number }>("?refresh", {});
-      await refresh();
-      setImportMessage(`Đã nạp ${knowledge} bài kiến thức từ kho trên máy, gồm cả bản nháp.`);
-    } catch (e) {
-      setImportMessage(e instanceof Error ? e.message : "Chưa nạp được kho.");
-    } finally {
-      setImporting(false);
-    }
-  }
   useEffect(() => {
     const reload = () => {
       void refresh();
@@ -406,15 +350,26 @@ export default function Study({
     if (await ask(message, { ok: "Đăng xuất", cancel: "Ở lại" })) void leave();
   }
   const trusted = device.status === "open";
+  // A step back was asked for and has not arrived yet.
+  const leaving = useRef(false);
   // Back, Forward, F5 and a link from outside all arrive here.
   useEffect(() => {
     const read = () => {
       const { hash } = location;
+      leaving.current = false;
       if (hash === address.current) return;
+      // An address opened by hand or by a plain link carries no state. Next reloads the whole page
+      // on the way back to such an entry once anything is written there, so it takes the entry over first.
+      if (!history.state) history.replaceState(null, "", location.href);
       // F5 forgets the filter, so page 3 of the filtered list is not page 3 of this one.
       const stale = address.current === undefined && history.state?.filtered;
       address.current = hash;
       const next = parseHash(hash);
+      const { from, q = "", y } = entry();
+      if (from) setOrigin(parseHash(from));
+      setQuery(q);
+      // A lesson finds its own place again.
+      if (y !== undefined && next.view !== "lesson") requestAnimationFrame(() => window.scrollTo(0, y));
       if (stale && "page" in next) {
         delete next.page;
         address.current = toHash(next);
@@ -428,7 +383,6 @@ export default function Study({
       }
       ++activity.current;
       setLoading(false);
-      setSitting(undefined);
       setPanel(undefined);
       setRoute(next);
     };
@@ -463,55 +417,84 @@ export default function Study({
   const locked =
     device.status === "locked" && (!data || data.owner === device.owner);
   // Shows a screen and writes it into the address. Everything else on the page stays.
-  function navigate(next: RouteState, replace = false) {
+  function navigate(next: RouteState, replace = false, from = origin) {
     const hash = toHash(next);
     if (hash !== address.current) {
-      history[replace ? "replaceState" : "pushState"](null, "", hash);
+      const source = next.view === "lesson" ? { from: toHash(from) } : {};
+      if (replace) history.replaceState({ ...entry(), ...source }, "", hash);
+      else {
+        history.replaceState({ ...entry(), y: window.scrollY }, "");
+        history.pushState({ prev: toHash(route), ...source } satisfies Entry, "", hash);
+        setQuery("");
+      }
       address.current = hash;
     }
-    setSitting(undefined);
+    leaving.current = false;
     setPanel(undefined);
     setNotePicked("");
     setRoute(next);
   }
+  // Leaves for the place this one was opened from. When that is what Back would show, it is a step back,
+  // so the two never send each other round in a circle.
+  function back(to: RouteState, replace = false) {
+    if (leaving.current) return;
+    const { prev } = entry();
+    if (prev === undefined || place(parseHash(prev)) !== place(to)) {
+      navigate(to, replace);
+      window.scrollTo(0, 0);
+      return;
+    }
+    leaving.current = true;
+    history.back();
+  }
+  const runs: Runs = {
+    on: "run" in route && !!route.run,
+    start: () => {
+      if (route.view === "practice" || route.view === "report" || route.view === "lesson") navigate({ ...route, run: true });
+      window.scrollTo(0, 0);
+    },
+    stop: () => {
+      if ("run" in route) back({ ...route, run: undefined }, true);
+    },
+  };
   // Another page of the same list. Unlike a new screen, whatever is open or typed stays.
   const page = ("page" in route && route.page) || 1;
   const turn: Paging["turn"] = (to, { replace = false, filtered = false } = {}) => {
     if (route.view !== "library" && route.view !== "practice" && route.view !== "report") return;
     const next: RouteState = { ...route, page: to > 1 ? to : undefined };
     const hash = toHash(next);
-    if (hash !== address.current) history[replace ? "replaceState" : "pushState"](filtered ? { filtered } : null, "", hash);
+    if (hash !== address.current) {
+      const { prev, q } = entry();
+      history[replace ? "replaceState" : "pushState"]({ prev, q, ...(filtered ? { filtered } : {}) } satisfies Entry, "", hash);
+    }
     address.current = hash;
     setRoute(next);
   };
   const paging = { page, turn };
-  const refilter = () => { if (page > 1) turn(1, { replace: true }); };
   function begin(next: SmartFlow) {
+    if (!data) return;
     ++activity.current;
     setLoading(false);
-    setSitting(next);
+    keep(startSitting(next, data));
+    navigate({ view: "today", session: true });
     window.scrollTo(0, 0);
   }
-  function clearFilters() {
-    setQuery("");
-    setLevel("");
-    setProgress("");
-    setDuration("");
-    setTag("");
+  // Stays with this place in the history and out of the address.
+  function search(q: string) {
+    setQuery(q);
+    history.replaceState({ ...entry(), q }, "");
   }
   // A new screen from its beginning.
   function go(next: RouteState) {
     ++activity.current;
     setLoading(false);
     setSelected(undefined);
-    clearFilters();
+    if (toHash(next) === address.current) search("");
     navigate(next);
     window.scrollTo(0, 0);
   }
-  function filter(t: Track | typeof OWN | "") {
-    navigate({ view: "library", tab: "lessons", ...(t ? { track: t } : {}) }, true);
-    setTag("");
-    setLevel("");
+  function filter(next: LessonFilter) {
+    navigate({ view: "library", tab: "lessons", ...next }, true);
   }
   async function open(item: Summary, order = false) {
     const version = ++activity.current;
@@ -523,16 +506,16 @@ export default function Study({
       );
       if (version === activity.current) {
         setSelected(next);
+        const from = view === "lesson" ? origin : route;
         if (view !== "lesson") {
-          setOrigin(route);
-          libraryPosition.current = view === "library" ? window.scrollY : 0;
+          setOrigin(from);
           setFocused(false);
         }
         navigate({
           view: "lesson",
           topicId: item.id,
           ...(order && next.lesson.item.revision === item.revision ? { mode: "order" as const } : {}),
-        });
+        }, false, from);
         window.scrollTo(0, 0);
       }
     } catch (e) {
@@ -642,9 +625,22 @@ export default function Study({
   const byTrack = tracks.filter((t) => (demo || t !== "FIFO") && items.some((i) => i.track === t));
   const courses = byTrack.filter((t) => t !== "FIFO");
   const flow = data && buildSmartFlow(data);
-  const drive = data && motivation(data);
-  const withQuiz = items.filter((i) => i.quiz && i.track !== "FIFO");
-  const recent = items.find((i) => i.id === events[0]?.topicId);
+  // The owner may have signed in again as someone else.
+  const running = data && sitting?.owner === data.owner && sitting.steps.length > 0 ? sitting : undefined;
+  const inSession = route.view === "today" && !!route.session;
+  // An address of a sitting that is no longer there shows today instead.
+  useEffect(() => {
+    if (!data || !inSession || running) return;
+    address.current = toHash({ view: "today" });
+    history.replaceState({ ...entry() }, "", address.current);
+    const later = setTimeout(() => setRoute({ view: "today" }), 0);
+    return () => clearTimeout(later);
+  }, [data, inSession, running]);
+  // A locked pack leaves nothing readable behind.
+  const packed = device.status === "locked";
+  useEffect(() => {
+    if (packed) writeSitting();
+  }, [packed]);
   const hero = (data && nextLesson(data)?.item) ?? items[0];
   // A tab that is switched off falls back to the lessons.
   const shelf = route.view !== "library" ? undefined
@@ -664,17 +660,6 @@ export default function Study({
         data.rules,
       ).due
     : [];
-  const filtered = searchLessons(items, { query, track, level: own ? OWN : level, tag }).filter(
-    (i) => (!progress || completed.has(i.id) === (progress === "done")) &&
-      (!duration || i.minutes <= Number(duration)),
-  );
-  const tags = [
-    ...new Set(
-      items
-        .filter((i) => (!track || i.track === track) && (!own || i.level === OWN))
-        .flatMap((i) => i.tags ?? []),
-    ),
-  ].sort();
   const openId = (id: string) => {
     const item = items.find((i) => i.id === id);
     if (item) void open(item);
@@ -687,38 +672,8 @@ export default function Study({
     if (known) await open(known);
     else setError("Chưa mở được bộ bài. Tải lại rồi thử lần nữa.");
   };
-  const today = data && new Date(data.today + "T00:00:00Z").toLocaleDateString("vi-VN", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const [lessonSize, setLessonSize] = useState(PAGE);
   const currentGroup = data && selected && groupFor(data.items, selected.lesson.item);
-  const lessonPage = paged(filtered, page, lessonSize), eventPage = paged(events, page, PAGE);
-  const listing = (list: Summary[]) =>
-    list.map((i) => (
-      <button key={i.id} className="sh-row" onClick={() => open(i)}>
-        <Badge track={i.track} />
-        <span>
-          <strong>{i.title}</strong>
-          <small>
-            {i.color && <i className="sh-subject-color" style={{ backgroundColor: i.color }} />}
-            {placeOf(i)}
-            {i.keyword && i.keyword !== i.title && " · " + i.keyword}
-            {i.draft && " · Bản nháp"}
-          </small>
-        </span>
-        {completed.has(i.id) ? (
-          <span className="sh-finished">
-            <Check size={16} /> Đã học
-          </span>
-        ) : (
-          <small className="sh-time">{i.minutes} phút</small>
-        )}
-        <ChevronRight size={18} />
-      </button>
-    ));
+  const eventPage = paged(events, page, PAGE);
   return (
     <div className="sh">
       <header className="sh-bar">
@@ -753,15 +708,14 @@ export default function Study({
                 data={data}
                 commands={[
                   ...(flow?.steps.length
-                    ? [{ name: "Bắt đầu phiên hôm nay", icon: Sparkles, about: `~${flow.totalMinutes} phút`, run: () => { go(home.today); begin(flow); } }]
+                    ? [{ name: "Bắt đầu phiên hôm nay", icon: Sparkles, about: `~${flow.totalMinutes} phút`, run: () => begin(flow) }]
                     : []),
                   ...(due.length ? [{ name: "Ôn thẻ đến hạn", icon: Layers, about: due.length + " thẻ", run: () => go(home.practice) }] : []),
                   { name: "Luyện gõ theo chủ đề", icon: Keyboard, run: () => go({ view: "practice", tab: "typing" }) },
                 ]}
                 screens={[
                   ...navigation.map(({ id, label, icon }) => ({ name: label, icon, run: () => go(home[id]) })),
-                  { name: "Theo kỹ năng", about: "Luyện tập", icon: Layers, run: () => go({ view: "practice", tab: "skills" }) },
-                  { name: "Xếp câu & Trò chơi", about: "Luyện tập", icon: Layers, run: () => go({ view: "practice", tab: "more" }) },
+                  { name: "Kỹ năng & Trò chơi", about: "Luyện tập", icon: Layers, run: () => go({ view: "practice", tab: "skills" }) },
                   { name: "Gói có sẵn", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "packs" }) },
                   { name: "Bộ bài của tôi", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "decks" }) },
                   { name: "Từ của tôi", about: "Bài học", icon: BookOpen, run: () => go({ view: "library", tab: "words" }) },
@@ -779,8 +733,11 @@ export default function Study({
                 ]}
                 lesson={(item) => void open(item)}
                 practise={(item) => {
-                  if (view !== "lesson") setOrigin(route);
-                  go({ view: "lesson", topicId: item.id, mode: "practice" });
+                  const from = view === "lesson" ? origin : route;
+                  setOrigin(from);
+                  setSelected(undefined);
+                  navigate({ view: "lesson", topicId: item.id, mode: "practice" }, false, from);
+                  window.scrollTo(0, 0);
                 }}
                 word={(term) => go({ view: "library", tab: "words", lookup: term })}
                 note={(key) => {
@@ -867,171 +824,44 @@ export default function Study({
             Duyệt và nhập một mốc học từ kho Markdown, hoặc tự tạo bộ bài đầu tiên.
           </Empty>
         )}
-        {view === "today" && data && sitting && (
+        {inSession && data && running && (
           <SmartSession
-            flow={sitting}
+            key={running.id}
+            sitting={running}
+            keep={keep}
             data={data}
             save={save}
             refresh={refresh}
             openLesson={open}
-            exit={() => go(home.today)}
+            begin={begin}
+            go={go}
+            exit={() => {
+              // Nothing is left of a finished sitting but the fact that there was one today.
+              if (running.at >= running.steps.length) keep({ ...running, steps: [], at: 0, skipped: [] });
+              else if (!canResume(running, data)) keep();
+              back(home.today);
+            }}
           />
         )}
-        {view === "today" && data && flow && drive && !sitting && items.length > 0 && (
-          <>
-            <div className="sh-heading">
-              <div>
-                <p className="sh-date">{today}</p>
-                <h1>Hôm nay</h1>
-              </div>
-              <button className="sh-search" onClick={() => go(LESSONS)}>
-                <Search size={18} /> Tìm bài học
-              </button>
-            </div>
-            {(() => {
-              const weekKey = startOfWeek(data.today);
-              if (weeklySeen === weekKey) return null;
-              const prev = weeklyReport(data, -1);
-              if (!prev.week.practiced) return null;
-              return (
-                <WeeklySummary
-                  report={prev}
-                  title="Tổng kết tuần trước"
-                  onDismiss={() => {
-                    setWeeklySeen(weekKey);
-                    try {
-                      window.localStorage.setItem("studyhub:weekly-seen", weekKey);
-                    } catch {
-                      // Ignore restricted storage
-                    }
-                  }}
-                />
-              );
-            })()}
-            <div className="sh-overview">
-            <section className="sh-hero">
-              <div className="sh-kicker">
-                <Sparkles size={16} /> Chuỗi {drive.streak} ngày
-                {drive.goal ? ` · Hôm nay ${drive.done}/${drive.goal} mục` : ""}
-              </div>
-              <h2>Phiên học hôm nay</h2>
-              <p>
-                {flow.summary}
-                {flow.steps.length > 0 && (
-                  <>
-                    {" "}
-                    <span className="sh-flow-time"><Clock3 size={15} /> ~{flow.totalMinutes} phút</span>
-                  </>
-                )}
-              </p>
-              {flow.steps.length > 0 ? (
-                <>
-                  <ol className="sh-flow-preview" aria-label="Các chặng của phiên">
-                    {flow.steps.map((step) => (
-                      <li key={step.kind}>
-                        <strong>{step.title}</strong>
-                        <small>
-                          {step.kind === "review"
-                            ? `${step.cardIds.length}${step.totalDue > step.cardIds.length ? "/" + step.totalDue : ""} thẻ`
-                            : step.kind === "mistakes"
-                              ? `${step.questions.length + step.cardIds.length} mục sai ở lần gần nhất`
-                              : step.fromPlan
-                                ? "Bài tiếp theo trong lộ trình"
-                                : placeOf(step.item)}{" "}
-                          · {step.minutes} phút
-                        </small>
-                      </li>
-                    ))}
-                  </ol>
-                  <button
-                    className="sh-primary"
-                    onClick={() => begin(flow)}
-                  >
-                    Bắt đầu phiên hôm nay <ArrowRight size={18} />
-                  </button>
-                </>
-              ) : (
-                <button className="sh-primary" onClick={() => go(LESSONS)}>
-                  Chọn bài để học thêm <ArrowRight size={18} />
-                </button>
-              )}
-              <div className="sh-hero-links">
-                {hero && !completed.has(hero.id) && (
-                  <button onClick={() => open(hero)}>Chỉ mở bài: {hero.title}</button>
-                )}
-                {due.length > 0 && <button onClick={() => go(home.practice)}>Chỉ ôn thẻ</button>}
-              </div>
-            </section>
-            <Activity data={data} report={() => go(home.report)} />
-            </div>
-            <FirstSteps data={data} go={{
-              path: () => go(home.plan),
-              lesson: () => (hero ? void open(hero) : go(LESSONS)),
-              word: () => go({ view: "library", tab: "words" }),
-              goal: () => go({ view: "settings", tab: "learning" }),
-            }} />
-            {data.plan && (
-              <Agenda
-                key={data.today}
-                data={data}
-                quiet={flow.steps.length > 0}
-                save={savePlan}
-                refresh={refresh}
-                open={open}
-                review={() => go(home.practice)}
-                edit={() => go(home.plan)}
-              />
-            )}
-            <div className="sh-section">
-              <h2>Chương trình học</h2>
-              <button onClick={() => go(LESSONS)}>
-                Xem tất cả <ArrowRight size={16} />
-              </button>
-            </div>
-            <div className="sh-courses">
-              {courses.map((t) => {
-                const set = items.filter((i) => i.track === t),
-                  n = set.filter((i) => completed.has(i.id)).length;
-                return (
-                  <button
-                    className="sh-course"
-                    data-track={t}
-                    key={t}
-                    onClick={() => go({ view: "library", tab: "lessons", track: t })}
-                  >
-                    <div>
-                      <Badge track={t} />
-                      <span>
-                        <strong>{t}</strong>
-                        <small>{names[t]}</small>
-                      </span>
-                      <ChevronRight size={18} />
-                    </div>
-                    <progress max={set.length} value={n} data-done={n === set.length || undefined} aria-label={t} />
-                    <div>
-                      <small>
-                        {n}/{set.length} bài
-                      </small>
-                      <small>{Math.round((100 * n) / set.length)}%</small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="sh-section">
-              <h2>{recent ? "Học gần đây" : withQuiz.length ? "Bài có trắc nghiệm" : "Bài gợi ý"}</h2>
-            </div>
-            <div className="sh-list">
-              {listing(
-                recent
-                  ? [...new Set(events.map((e) => e.topicId))]
-                      .map((id) => items.find((i) => i.id === id))
-                      .filter((i): i is Summary => !!i)
-                      .slice(0, 3)
-                  : (withQuiz.length ? withQuiz : items).slice(0, 3),
-              )}
-            </div>
-          </>
+        {view === "today" && data && flow && !(inSession && running) && items.length > 0 && (
+          <Today
+            data={data}
+            courses={courses}
+            completed={completed}
+            flow={flow}
+            sitting={sitting}
+            hero={hero}
+            due={due.length}
+            begin={begin}
+            resume={() => {
+              navigate({ view: "today", session: true });
+              window.scrollTo(0, 0);
+            }}
+            go={go}
+            open={open}
+            savePlan={savePlan}
+            refresh={refresh}
+          />
         )}
         {route.view === "library" && (
           <div className="sh-choicebar" role="group" aria-label="Phần kho">
@@ -1078,124 +908,22 @@ export default function Study({
         {shelf === "notes" && data && (
           <Notes key={notePicked} start={notePicked} data={data} open={openId} paging={paging} />
         )}
-        {shelf === "lessons" && (
-          <>
-            <div className="sh-heading">
-              <h1>Kho kiến thức</h1>
-              <small role="status">{filtered.length} bài</small>
-            </div>
-            {!demo && !device.offline && <ReadingShelf />}
-            <div className="kb-library">
-            {!demo && !device.offline && <KnowledgeNav />}
-            <div className="kb-catalog">
-            <div className="sh-find">
-            <label className="sh-query">
-            <Search size={19} aria-hidden />
-            <input
-              className="sh-input"
-              type="search"
-              aria-label="Tìm bài học"
-              value={query}
-              placeholder="Tìm bài, từ khóa, nhãn…"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                refilter();
-              }}
-            />
-            </label>
-            <div className="sh-filters sh-tracks">
-              <button aria-pressed={!track && !own} onClick={() => filter("")}>
-                Tất cả
-              </button>
-              {byTrack.map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={track === t}
-                  onClick={() => filter(t)}
-                >
-                  {t}
-                </button>
-              ))}
-              {items.some((i) => i.level === OWN) && (
-                <button aria-pressed={own} onClick={() => filter(OWN)}>{OWN}</button>
-              )}
-            </div>
-            <div className="sh-filters sh-selectors">
-              <select aria-label="Trạng thái học" value={progress}
-                onChange={(e) => { setProgress(e.target.value); refilter(); }}>
-                <option value="">Mọi trạng thái</option>
-                <option value="new">Chưa học</option>
-                <option value="done">Đã học</option>
-              </select>
-              <select aria-label="Thời lượng tối đa" value={duration}
-                onChange={(e) => { setDuration(e.target.value); refilter(); }}>
-                <option value="">Mọi thời lượng</option>
-                {[10, 15, 30, 45, 60].map((n) => <option key={n} value={n}>Tối đa {n} phút</option>)}
-              </select>
-              {track && (
-                <select
-                  aria-label={track === "Kiến thức" ? "Lĩnh vực" : "Mốc học"}
-                  value={level}
-                  onChange={(e) => {
-                    setLevel(e.target.value);
-                    refilter();
-                  }}
-                >
-                  <option value="">{track === "Kiến thức" ? "Mọi lĩnh vực" : "Tất cả mốc"}</option>
-                  {[
-                    ...new Set(
-                      items
-                        .filter((i) => i.track === track)
-                        .map((i) => i.level),
-                    ),
-                  ].map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
-              )}
-              {tags.length > 1 && (
-                <select
-                  aria-label="Nhãn"
-                  value={tag}
-                  onChange={(e) => {
-                    setTag(e.target.value);
-                    refilter();
-                  }}
-                >
-                  <option value="">Mọi nhãn</option>
-                  {tags.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              )}
-            {Boolean(filtered.length && (duration || progress || tag || track || own || query)) &&
-              <button className="sh-link" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>}
-            </div>
-            </div>
-            {!demo && !device.offline && (
-              <div className="sh-import">
-                <a className="sh-link" href="/hoc/tai-lieu"><LibraryBig size={16} /> Duyệt và tìm trong toàn kho</a>
-              </div>
-            )}
-            {demo && !device.offline && (track === "Kiến thức" || !track) && (
-              <div className="sh-import">
-                <button className="sh-link" disabled={importing} onClick={reloadKnowledge}>
-                  <RotateCcw size={15} /> {importing ? "Đang đọc kho…" : "Nạp lại từ kho Markdown"}
-                </button>
-                <small role="status">{importMessage || "Chỉ cập nhật bản thử trên máy."}</small>
-              </div>
-            )}
-            <div className="sh-list">{listing(lessonPage.rows)}</div>
-            <Pager size={lessonSize} resize={n => {setLessonSize(n); refilter();}} at={lessonPage} onPage={(n) => turn(n, { filtered: !!(query || level || progress || duration || tag) })} />
-            {!filtered.length && (
-              <Empty icon={Search} title="Không có bài phù hợp" action={
-                <button className="sh-search" onClick={() => go(LESSONS)}><X size={14} /> Xóa bộ lọc</button>
-              }>
-                Thử từ khóa khác hoặc bỏ bớt điều kiện lọc.
-              </Empty>
-            )}
-            </div></div>
-          </>
+        {route.view === "library" && shelf === "lessons" && (
+          <LessonLibrary
+            items={items}
+            tracks={byTrack}
+            completed={completed}
+            demo={demo}
+            offline={device.offline}
+            filter={{ track: route.track, level: route.level, status: route.status, max: route.max, tag: route.tag }}
+            change={filter}
+            clear={() => go(LESSONS)}
+            query={query}
+            search={search}
+            paging={paging}
+            open={open}
+            refresh={refresh}
+          />
         )}
         {view === "plan" && data && items.length > 0 && (
           <PlanView
@@ -1216,14 +944,20 @@ export default function Study({
             save={save}
             refresh={refresh}
             open={open}
-            sentences={sentenceLessons}
+            runs={runs}
+            topic={route.topic}
+            pick={(topic) => {
+              navigate({ view: "practice", tab: "typing", topic });
+              window.scrollTo(0, 0);
+            }}
+            leave={() => back({ view: "practice", tab: "typing" })}
           />
         )}
         {route.view === "report" && data && (
             <div className="sh-choicebar" role="group" aria-label="Phần tiến độ">
               {(
                 [
-                  ["overview", "Báo cáo"],
+                  ["overview", "Tổng quan"],
                   ["exams", "Kỳ thi"],
                   ["history", "Lịch sử"],
                 ] as const
@@ -1243,11 +977,11 @@ export default function Study({
             <div className="sh-heading">
               <h1>Tiến độ</h1>
             </div>
-            <ReportView data={data} open={open} commit={commit} save={save} refresh={refresh} />
+            <ReportView data={data} open={open} commit={commit} save={save} refresh={refresh} runs={runs} />
           </>
         )}
         {route.view === "report" && route.tab === "exams" && data && (
-          <Exams data={data} refresh={refresh} open={open} />
+          <Exams data={data} refresh={refresh} open={open} runs={runs} />
         )}
         {route.view === "report" && route.tab === "history" && (
           <>
@@ -1313,7 +1047,7 @@ export default function Study({
         )}
         {ordering && selected && (
           <>
-            <button className="sh-back" onClick={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}>
+            <button className="sh-back" onClick={() => back({ view: "lesson", topicId: selected.lesson.item.id })}>
               <ArrowLeft size={16} /> Về bài học
             </button>
             <SentenceOrder
@@ -1324,7 +1058,7 @@ export default function Study({
               events={events}
               save={save}
               change={(item) => open(item, true)}
-              exit={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}
+              exit={() => back({ view: "lesson", topicId: selected.lesson.item.id })}
             />
           </>
         )}
@@ -1335,7 +1069,8 @@ export default function Study({
             data={data}
             save={save}
             refresh={refresh}
-            back={() => navigate({ view: "lesson", topicId: selected.lesson.item.id })}
+            runs={runs}
+            back={() => back({ view: "lesson", topicId: selected.lesson.item.id })}
           />
         )}
         {view === "lesson" && absent && data && (
@@ -1371,14 +1106,10 @@ export default function Study({
                 size: fontSize, resize: setFontSize, focused, toggleFocus: () => setFocused(!focused),
                 back: (
                   <button
-                    className="sh-back" aria-label={backNames[origin.view]} title={backNames[origin.view]}
-                    onClick={() => {
-                      navigate(origin);
-                      setSelected(undefined);
-                      requestAnimationFrame(() => window.scrollTo(0, origin.view === "library" ? libraryPosition.current : 0));
-                    }}
+                    className="sh-back" aria-label={backName(origin)} title={backName(origin)}
+                    onClick={() => back(origin)}
                   >
-                    <ArrowLeft size={16} /> <span>{backNames[origin.view]}</span>
+                    <ArrowLeft size={16} /> <span>{backName(origin)}</span>
                   </button>
                 ),
                 quick: (

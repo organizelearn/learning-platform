@@ -66,7 +66,7 @@ test("Tìm nhanh · Ctrl+K mở bài, từ riêng, ghi chú, màn hình và phi�
   await find("bat dau phien");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toHaveCount(0);
-  await expect(page).toHaveURL(/#today$/);
+  await expect(page).toHaveURL(/#today\/session$/);
 });
 
 test("Chọn chữ trong bài · Lưu từ kèm câu, trích vào ghi chú đang viết, tra nhanh không gọi mạng", async ({ page }) => {
@@ -102,7 +102,7 @@ test("Chọn chữ trong bài · Lưu từ kèm câu, trích vào ghi chú đang
   expect(outside).toEqual([]);
 });
 
-test("Từ của tôi · Điền họ từ rồi luyện ở Theo kỹ năng, xuất tệp Anki", async ({ page, baseURL }) => {
+test("Từ của tôi · Điền họ từ rồi luyện ở Kỹ năng & Trò chơi, xuất tệp Anki", async ({ page, baseURL }) => {
   await home(page);
   await addWords(page, baseURL!, [
     { lang: "en", term: "decide", meaning: "quyết định" },
@@ -125,7 +125,7 @@ test("Từ của tôi · Điền họ từ rồi luyện ở Theo kỹ năng, xu
   const text = await readFile(await file.path(), "utf8");
   expect(text).toContain("#guid column:1");
   expect(text).toContain("\tdecide\tquyết định<br>Họ từ: decision, decisive\t");
-  await practise(page, "Theo kỹ năng");
+  await practise(page, "Kỹ năng & Trò chơi");
   await page.getByRole("button", { name: "Tiếng Anh", exact: true }).click();
   const row = page.getByRole("listitem").filter({ hasText: "Từ cùng họ" });
   await expect(row).toContainText("2 thẻ có dữ liệu");

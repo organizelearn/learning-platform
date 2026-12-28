@@ -571,4 +571,13 @@ Hai khu dùng chung token trong `app/globals.css`, kể cả chế độ tối. 
 - `desktop/page.css` giữ bản sao token màu của `app/globals.css` vì trang này mở không cần build. Sửa token thì sửa cả hai
 - Màu cam vẫn chỉ dành cho việc đang dở
 
-*Cập nhật 26/12/2026.*
+**Luồng và vị trí**
+
+- Mỗi màn hình có một nút `.sh-primary` cho việc nên làm tiếp. Việc khác dùng nút viền, `.sh-link` hoặc `<details>`
+- Chỗ đang đứng nằm trong địa chỉ (`app/hoc/route-state.ts`): màn hình, chủ đề, bộ lọc, trang, `run=1` khi đang luyện. Từ khóa tìm kiếm chỉ nằm trong `history.state`, không đưa vào địa chỉ
+- Phiên hôm nay nằm trong `sessionStorage` (`app/hoc/session-store.ts`), chỉ gồm mã, không có nội dung bài. Đăng xuất hoặc khóa máy phải xóa
+- Nút quay lại dùng `back()` trong `study.tsx`. Không tự gọi `navigate()` để quay lại vì sẽ tạo vòng lặp với Back của trình duyệt
+- Phiên luyện gắn `data-focus` để ẩn menu, hàng tab và chân trang. Đã gắn thì phải có nút thoát nhìn thấy được. Màn tổng kết không gắn, vì lúc đó phiên đã xong
+- Tên gọi: **Kho bài học** là danh sách bài để học, **Kho kiến thức** là cây tài liệu gốc
+
+*Cập nhật 28/12/2026.*

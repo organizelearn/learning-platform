@@ -18,7 +18,9 @@ import { AnalyticsCharts } from "./charts";
 import { CoverageTable } from "./coverage";
 import { Heatmap16 } from "./heatmap";
 import { MistakeAnalysis } from "./mistake-analysis";
+import type { Runs } from "./route-state";
 import { CardRun } from "./skills";
+import { useRun } from "./use-run";
 import { WeeklySummary } from "./weekly-summary";
 
 const periods = [
@@ -75,6 +77,7 @@ export default function ReportView({
   commit,
   save,
   refresh,
+  runs: exercise,
 }: {
   data: Dashboard;
   open: (item: Summary) => void;
@@ -82,8 +85,9 @@ export default function ReportView({
   commit: (topics: string[]) => void;
   save?: (r: Receipt) => void;
   refresh?: () => void;
+  runs: Runs;
 }) {
-  const [mistakeIds, setMistakeIds] = useState<string[]>();
+  const [mistakeIds, setMistakeIds, close] = useRun<string[]>(exercise);
   const thisWeek = useMemo(() => weeklyReport(data, 0), [data]);
   const goals = data.plan?.plan.goals ?? [];
   const exams = data.exams.filter((e) => !e.value.archived);
@@ -158,9 +162,9 @@ export default function ReportView({
           run={{ mode: "recall", lang: run?.lang ?? "en", ids: run?.ids ?? mistakeIds }}
           data={data}
           save={save}
-          backName="Về Báo cáo"
+          backName="Về Tiến độ"
           exit={() => {
-            setMistakeIds(undefined);
+            close();
             refresh?.();
           }}
         />
@@ -278,12 +282,12 @@ export default function ReportView({
       {data.events.length > 0 && (
         <>
           <WeeklySummary report={thisWeek} />
-          <Heatmap16 data={data} />
-          <AnalyticsCharts data={data} />
           <MistakeAnalysis
             data={data}
             onPracticeCards={save ? (ids) => setMistakeIds(ids) : undefined}
           />
+          <Heatmap16 data={data} />
+          <AnalyticsCharts data={data} />
         </>
       )}
       <CoverageTable items={data.items.filter((i) => topics.includes(i.id))} />

@@ -62,6 +62,8 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   await expect(mobile.getByText(/Nhớ · Ôn lại/)).toBeVisible();
   const { events } = await (await page.request.get("/api/study")).json();
   expect(events.some((e: { kind: string }) => e.kind === "complete")).toBe(false);
+  // The navigation waits outside the exercise.
+  await mobile.getByRole("button", { name: "Dừng ôn" }).click();
   await nav(mobile, "Hôm nay");
   await practise(mobile, "Luyện gõ");
   const firstTopic = mobile.locator(".sh-topic-grid button").first();
@@ -101,7 +103,7 @@ test("TC-20 · Gõ 你好 bằng IME: Enter chọn chữ không nộp, gửi l�
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
   await practise(page, "Luyện gõ");
-  await page.getByRole("button", { name: "Thẻ đã mở" }).click();
+  await page.getByRole("button", { name: "Tự chọn thẻ" }).click();
   await page.getByRole("button", { name: "Bắt đầu 1 thẻ" }).click();
   const field = page.getByLabel("Câu trả lời");
   await expect(page.getByRole("heading", { name: "你好" })).toBeVisible();
@@ -267,4 +269,35 @@ test("Luyện gõ từ bài chưa xác nhận, thoát giữa chừng rồi làm 
   }
   await page.getByRole("button", { name: "Tiếp", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tổng kết phiên gõ" })).toBeVisible();
+});
+
+test("Luyện gõ · Back từ phiên về chủ đề rồi về danh sách, F5 giữ chủ đề và cho làm tiếp", async ({ page }) => {
+  await home(page);
+  await practise(page, "Luyện gõ");
+  const search = page.getByRole("searchbox").first();
+  await search.fill("a");
+  const topic = page.getByRole("group", { name: "Chủ đề" }).getByRole("button").first();
+  await topic.click();
+  await expect(page).toHaveURL(/#practice\/typing\?topic=/);
+  const title = (await page.getByRole("heading", { level: 1 }).textContent())!;
+  const modes = page.getByRole("region", { name: "Chế độ luyện gõ" });
+  await modes.getByRole("button", { name: /^Học bài mới · / }).click();
+  await expect(page).toHaveURL(/&run=1$/);
+  await expect(page.getByRole("button", { name: "Thoát phiên" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Phần luyện tập" })).toBeHidden();
+  const word = (await page.locator(".sh-session h2").first().textContent())!;
+  await page.getByLabel("Câu trả lời").fill(word);
+  await page.getByLabel("Câu trả lời").press("Enter");
+  await expect(page.getByLabel("Câu trả lời")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(page).not.toHaveURL(/run=1/);
+  await modes.getByRole("button", { name: /Làm tiếp phiên dở/ }).click();
+  await expect(page).toHaveURL(/&run=1$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await page.getByRole("button", { name: "Tất cả chủ đề" }).click();
+  await expect(page).toHaveURL(/#practice\/typing$/);
+  await expect(page.getByRole("group", { name: "Chủ đề" })).toBeVisible();
 });

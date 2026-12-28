@@ -322,6 +322,7 @@ test("Thẻ quá hạn hiện ở Hôm nay, ôn xong thì hết, lịch sử tá
   await page.getByRole("button", { name: "Lật thẻ" }).click();
   await page.getByRole("button", { name: "Nhớ" }).click();
   await expect(page.getByText("Nhớ 2 ngày ôn liên tiếp, cách 3 ngày")).toBeVisible();
+  await page.getByRole("button", { name: "Dừng ôn" }).click();
   await nav(page, "Hôm nay");
   await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
   await expect(tile).toHaveCount(0);

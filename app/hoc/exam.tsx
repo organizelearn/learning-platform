@@ -18,6 +18,8 @@ import { paged } from "@/lib/paging";
 import { stamp } from "./device";
 import { Empty } from "./empty";
 import { request } from "./request";
+import type { Runs } from "./route-state";
+import { useRun } from "./use-run";
 import { useSubmit } from "./use-submit";
 
 type Saved = Dashboard["exams"][number];
@@ -529,7 +531,7 @@ function Run({
   const answered = Object.keys(answers).length;
   if (!result)
     return (
-      <>
+      <div data-focus>
         <div className="sh-heading">
           <h1>{run.name}</h1>
           <Countdown deadline={run.deadline} over={() => void finish()} />
@@ -585,7 +587,7 @@ function Run({
             Rời trang, giờ vẫn chạy
           </button>
         </div>
-      </>
+      </div>
     );
   const wrong = run.questions.filter(
     (q) => run.answers[q.id] !== result.key[q.id].answer,
@@ -684,14 +686,16 @@ export default function Exams({
   data,
   refresh,
   open,
+  runs: exercise,
 }: {
   data: Dashboard;
   refresh: () => void;
   open: (item: Summary) => void;
+  runs: Runs;
 }) {
   const [editing, setEditing] = useState<Saved | "new">();
   const outlines = useListPage(data.exams.filter(e => !e.value.archived));
-  const [run, setRun] = useState<OpenRun>();
+  const [run, setRun, close] = useRun<OpenRun>(exercise);
   const [failed, setFailed] = useState("");
   const [page, setPage] = useState(1);
   const { pending, busy, error, send } = useSubmit<ExamInput, OpenRun>(
@@ -714,7 +718,7 @@ export default function Exams({
         data={data}
         open={open}
         exit={() => {
-          setRun(undefined);
+          close();
           refresh();
         }}
       />

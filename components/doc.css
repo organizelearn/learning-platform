@@ -154,3 +154,11 @@
   .doc-tree .kb-file span {-webkit-line-clamp:2;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical}
   .doc-tree:has(.kb-root) .fold-title {display:none}
 }
+/* The way back to the five screens of the study area. */
+.doc-nav { display: flex; flex-wrap: wrap; gap: 2px; margin-right: auto; }
+.doc-nav a { display: flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+.doc-nav a:hover { background: var(--accent); color: var(--primary); }
+@media (max-width: 767px) {
+  .doc .doc-nav { order: 4; flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; margin: 0; }
+  .doc .doc-nav a { padding: 0 6px; font-size: 13px; white-space: nowrap; }
+}

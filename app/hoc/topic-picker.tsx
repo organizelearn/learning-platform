@@ -51,6 +51,10 @@ export function PackHint({ data, refresh, more }: { data: Dashboard; refresh: ()
   );
 }
 
+// What narrows the list, and the topics ticked for one session together.
+export type Choice = { query: string; group: string; spoken: Lang | ""; several: boolean; selected: string[] };
+export const noChoice: Choice = { query: "", group: "", spoken: "", several: false, selected: [] };
+
 export default function TopicPicker({
   topics,
   progressOf,
@@ -58,6 +62,8 @@ export default function TopicPicker({
   open,
   start,
   paging,
+  choice: { query, group, spoken, several, selected },
+  choose,
 }: {
   topics: Summary[];
   progressOf: (item: Summary) => ReturnType<typeof topicProgress>;
@@ -65,13 +71,11 @@ export default function TopicPicker({
   open: (item: Summary) => void;
   start: (topics: Summary[]) => void;
   paging: Paging;
+  choice: Choice;
+  choose: (change: (now: Choice) => Choice) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("");
-  const [spoken, setSpoken] = useState<Lang | "">("");
-  // Ticking several topics for one session, instead of opening one.
-  const [several, setSeveral] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const change = (more: Partial<Choice>) => choose((now) => ({ ...now, ...more }));
+  const setSelected = (ids: string[]) => change({ selected: ids });
   const chosen = topics.filter((item) => selected.includes(item.id));
   const count = chosen.reduce((sum, item) => sum + cardIdsOf(item).length, 0);
   // One session has one language.
@@ -88,14 +92,14 @@ export default function TopicPicker({
     <section className="sh-topics" aria-label="Luyện gõ theo chủ đề">
       <div className="sh-topic-tools">
         <button className="sh-search" aria-label="Chọn nhiều chủ đề" title="Chọn nhiều chủ đề" aria-pressed={several} disabled={loading}
-          onClick={() => { setSeveral(!several); setSelected([]); }}>
+          onClick={() => change({ several: !several, selected: [] })}>
           <ListChecks size={16} /> <span>Chọn nhiều</span>
         </button>
         {present.length > 1 && (
           <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
             {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
               <button key={id} aria-pressed={lang === id} disabled={chosen.length > 0}
-                onClick={() => { setSpoken(id); setGroup(""); refilter(); }}>
+                onClick={() => { change({ spoken: id, group: "" }); refilter(); }}>
                 {name}
               </button>
             ))}
@@ -103,8 +107,8 @@ export default function TopicPicker({
         )}
         <input aria-label="Tìm chủ đề" className="sh-input" type="search" value={query}
           placeholder="Tìm chủ đề hoặc từ vựng"
-          onChange={(e) => { setQuery(e.target.value); refilter(); }} />
-        <select aria-label="Chương trình" className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); refilter(); }}>
+          onChange={(e) => { change({ query: e.target.value }); refilter(); }} />
+        <select aria-label="Chương trình" className="sh-input" value={group} onChange={(e) => { change({ group: e.target.value }); refilter(); }}>
           <option value="">Mọi chương trình</option>
           {groups.map((name) => <option key={name}>{name}</option>)}
         </select>

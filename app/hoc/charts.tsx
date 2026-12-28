@@ -29,7 +29,6 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(30);
   const series = useMemo(() => dailySeries(data, range), [data, range]);
   const boxes = useMemo(() => srsBoxDistribution(data), [data]);
-  const xInterval = range <= 14 ? 0 : range <= 30 ? 3 : 9;
   const totalNew = series.reduce((a, d) => a + d.newItems, 0);
   const totalPracticed = series.reduce((a, d) => a + d.practiced, 0);
 
@@ -56,7 +55,7 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" minTickGap={16} tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
                 <Tooltip {...tooltip} formatter={(v) => [`${v ?? 0} mục mới`, "Mới"]} />
                 <Bar dataKey="newItems" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={20} />
@@ -74,7 +73,7 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series} margin={{ top: 6, right: 8, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" minTickGap={16} tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
                 <Tooltip {...tooltip} formatter={(v) => [`${v ?? 0} lượt`, "Luyện"]} />
                 <Bar dataKey="practiced" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={20} />
@@ -92,7 +91,7 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series} margin={{ top: 6, right: 12, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" minTickGap={16} tickLine={false} axisLine={false} />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
                 <Tooltip {...tooltip} formatter={(v) => [v == null ? "Chưa có" : `${v}%`, "Chính xác"]} />
                 <Line
@@ -117,7 +116,7 @@ export function AnalyticsCharts({ data }: { data: Dashboard }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={series} margin={{ top: 6, right: 12, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval={xInterval} tickLine={false} axisLine={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" minTickGap={16} tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
                 <Tooltip {...tooltip} formatter={(v) => [v == null ? "Chưa có" : `${v} WPM`, "Tốc độ"]} />
                 <Line

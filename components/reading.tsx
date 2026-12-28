@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { BookOpen, BookOpenCheck, Check, Clock3, Minus, Plus, Heart, ListRestart, Maximize2, Minimize2, MoveVertical } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Clock3, Minus, Plus, Heart, ListRestart, Maximize2, Minimize2, MoveVertical } from "lucide-react";
 import type { Paged } from "@/lib/paging";
 import { to } from "@/lib/study/knowledge";
 import { ThemeToggle } from "./shell/theme-toggle";
@@ -47,13 +47,17 @@ export function ReadingShelf() {
   const recent = list === "recent" && page === 1 && data?.rows[0];
   return (
     <section className="reading-shelf" aria-label="Lối tắt đọc bài">
+      {recent && !error && (
+        <a className="reading-next" href={href(recent)}>
+          <BookOpen size={20} aria-hidden />
+          <span>
+            <small>Đọc tiếp · </small>
+            <strong>{recent.title}</strong>
+          </span>
+          <ArrowRight size={18} aria-hidden />
+        </a>
+      )}
       <div className="kb-actions">
-        {recent && !error && (
-          <a href={href(recent)}>
-            <BookOpen size={16} />
-            Đọc tiếp · {recent.title}
-          </a>
-        )}
         {(["recent", "favorites"] as const).map((tab) => (
           <button
             key={tab}
@@ -207,13 +211,12 @@ function Appearance({ area, reader, documentMode }: Pick<Tools, "area" | "reader
 
 type Tools = {
   reader?: LessonReader;
-  practice?: { description: string; jump: () => void };
   area: RefObject<HTMLElement | null>;
   readingKey?: string;
   onBranch?: (general: boolean) => void;
   documentMode?: boolean;
 };
-export function ReadingTools({ area, readingKey, onBranch, documentMode, reader, practice }: Tools) {
+export function ReadingTools({ area, readingKey, onBranch, documentMode, reader }: Tools) {
   const [favorite, setFavorite] = useState(false);
   const [problem, setProblem] = useState("");
   const [focus, setFocus] = useState(false);
@@ -349,11 +352,6 @@ export function ReadingTools({ area, readingKey, onBranch, documentMode, reader,
     <div className="kb-reading" data-focus={focus} data-document={!!documentMode}>
       <div className="kb-actions" role="group" aria-label="Công cụ đọc">
         {reader?.back}
-        {practice && (
-          <button className="kb-practice" aria-label="Tới phần luyện tập" title={"Luyện tập · " + practice.description} onClick={practice.jump}>
-            <BookOpenCheck size={17}/><span>Luyện tập</span>
-          </button>
-        )}
         {reader?.quick}
         {readingKey && (
           <button className="kb-star" aria-pressed={favorite} title={favorite ? "Bỏ yêu thích" : "Yêu thích"}

@@ -7,6 +7,7 @@ import {
   submitThroughQueue,
   usesQueue,
 } from "@/lib/study/device";
+import { writeSitting } from "./session-store";
 
 export class RequestError extends Error {
   constructor(
@@ -36,6 +37,7 @@ async function call<T>(path: string, input?: unknown): Promise<T> {
 
 // Locks the pack before anything else is read, then asks to sign in again.
 async function signedOut() {
+  writeSitting();
   await expire();
   location.replace("/dang-nhap");
 }

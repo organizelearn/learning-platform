@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import { ArrowUpRight, Check, BookOpenCheck, Layers } from "lucide-react";
 import { recentActivity } from "@/lib/study/activity";
+import { motivation } from "@/lib/study/skills";
 import type { Dashboard } from "@/lib/study/types";
 
-export default function Activity({ data, report }: { data: Dashboard; report: () => void }) {
+export default function Activity({ data, report, setGoal }: { data: Dashboard; report: () => void; setGoal: () => void }) {
+  const { best, goal, week } = useMemo(() => motivation(data), [data]);
   const { calendar, active, lessons, reviews } = useMemo(() => recentActivity(data), [data]);
   return (
     <section className="sh-weekly" aria-label="Hoạt động 7 ngày qua">
@@ -28,6 +30,10 @@ export default function Activity({ data, report }: { data: Dashboard; report: ()
         <span><BookOpenCheck size={16} /> {lessons} bài đã học</span>
         <span><Layers size={16} /> {reviews} lượt ôn</span>
       </div>
+      <p className="sh-week-goal">
+        {goal ? (week >= 5 ? "Đã xong thử thách tuần" : `Đạt mục tiêu ${week}/5 ngày`) : <button className="sh-link" onClick={setGoal}>Đặt mục tiêu ngày</button>}
+        {best > 0 && <span>Chuỗi dài nhất {best} ngày</span>}
+      </p>
     </section>
   );
 }

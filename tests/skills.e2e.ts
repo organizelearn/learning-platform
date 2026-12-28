@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, home, phone, test, practise } from "./fixtures";
+import { nav, expect, home, phone, test, practise } from "./fixtures";
 
 const key = "11111111-2222-4333-8444-555555555555", topic = "topic-deck-" + key;
 const id = (kind: string, n: number) => `${kind}-00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -43,8 +43,10 @@ async function prepare(page: Page, baseURL: string, learn = true) {
     expect(done.status(), await done.text()).toBe(200);
   }
   await page.reload();
-  await practise(page, "Theo kỹ năng");
-  await expect(page.getByRole("heading", { name: "Luyện theo kỹ năng" })).toBeVisible();
+  // As in home(): a click before React is ready is lost.
+  await page.getByText("Kho thử trên máy").waitFor();
+  await practise(page, "Kỹ năng & Trò chơi");
+  await expect(page.getByRole("heading", { name: "Kỹ năng & Trò chơi" })).toBeVisible();
   await page.getByRole("button", { name: "Tiếng Anh", exact: true }).click();
 }
 const start = (page: Page, name: string) => page.getByRole("button", { name: "Bắt đầu " + name, exact: true });
@@ -56,13 +58,14 @@ test("Kỹ năng · Chưa học thì chỉ ra bài cần học, thiếu dữ li�
   // Nothing that is missing stands between the exercises that can start.
   await expect(page.getByRole("region", { name: "Từ vựng" })).toHaveCount(0);
   const waiting = page.locator("details").filter({ hasText: "Chưa sẵn sàng" });
-  await waiting.locator("summary").click();
+  // With nothing to start, what is missing is open already.
+  await expect(waiting).toHaveAttribute("open", "");
   await expect(waiting.getByRole("listitem").filter({ hasText: "Từ cùng họ" })).toContainText("Học trước bài “Bộ kỹ năng thử”");
   await expect(waiting.getByRole("listitem").filter({ hasText: "Ngữ pháp" })).toContainText("Chưa bài nào có dữ liệu cho dạng này");
   await waiting.getByRole("button", { name: "Mở bài Bộ kỹ năng thử cho Từ cùng họ" }).click();
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
-  await practise(page, "Theo kỹ năng");
+  await practise(page, "Kỹ năng & Trò chơi");
   await expect(start(page, "Từ cùng họ")).toBeVisible();
   await expect(page.getByRole("region", { name: "Nghe" })).toHaveCount(0);
   await waiting.locator("summary").click();
@@ -147,7 +150,7 @@ test("Kỹ năng · Đoán nghĩa, từ cùng họ, nghe, đọc, tìm lỗi r�
   await expect(page.getByRole("heading", { name: "Bộ kỹ năng thử" })).toBeVisible();
 
   // The mistake waits in its own group until it is done right.
-  await practise(page, "Theo kỹ năng");
+  await practise(page, "Kỹ năng & Trò chơi");
   await expect(page.getByRole("listitem").filter({ hasText: "Điểm yếu · Bộ kỹ năng thử" })).toBeVisible();
   await page.screenshot({ path: "test-results/skills.png", fullPage: true });
   await start(page, "Câu sai · Đọc hiểu").click();
@@ -168,15 +171,18 @@ test("Kỹ năng · Đặt mục tiêu, thử thách tốc độ và luyện l�
   const page = await device(phone);
   await voices(page, true);
   await prepare(page, baseURL!);
-  await expect(page.getByText("1 ngày", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Đặt trong Cài đặt Mục tiêu mỗi ngày" }).click();
+  await nav(page, "Hôm nay");
+  await expect(page.getByText("Chuỗi dài nhất 1 ngày")).toBeVisible();
+  await page.getByRole("button", { name: "Đặt mục tiêu ngày" }).click();
   await page.getByLabel("Mục tiêu mỗi ngày").selectOption("5");
   await page.getByLabel(/Trò chơi ghép cặp/).check();
   await page.getByRole("button", { name: "Lưu cài đặt" }).click();
   await expect(page.getByText("Đã lưu.")).toBeVisible();
-  await practise(page, "Theo kỹ năng");
+  await nav(page, "Hôm nay");
   await expect(page.getByText("1/5 mục")).toBeVisible();
   await expect(page.getByText("0/5 ngày")).toBeVisible();
+  await practise(page, "Kỹ năng & Trò chơi");
+  await page.getByRole("button", { name: "Tiếng Anh", exact: true }).click();
   const before = (await events(page)).length;
   await start(page, "Thử thách tốc độ").click();
   await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
