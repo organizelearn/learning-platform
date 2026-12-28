@@ -13,8 +13,17 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   await page.screenshot({ path: "test-results/topic-picker.png", fullPage: true });
   await page.getByRole("button", { name: "Bắt đầu 4 từ" }).click();
   await expect(page.getByRole("heading", { name: "sleep" })).toBeVisible();
-  await page.getByLabel("Câu trả lời").fill("sleep");
-  await page.getByLabel("Câu trả lời").press("Enter");
+  const direct=page.getByLabel("Câu trả lời");
+  await expect(direct).toBeFocused();
+  await page.keyboard.type("sl");
+  await page.getByRole("heading",{name:"sleep"}).click();
+  await page.keyboard.type("ex");
+  await expect(direct).toHaveValue("slex");
+  await expect(page.locator('.sh-letters [data-status="wrong"]')).toHaveText("x");
+  await page.keyboard.press("Backspace");
+  await page.screenshot({path:"test-results/direct-typing.png"});
+  await page.keyboard.type("ep");
+  await page.keyboard.press("Enter");
   await expect(page.getByText("Chính xác")).toBeVisible();
   const review = async () => (await (await page.request.get("/api/study?review=1")).json()).cards;
   expect(await review()).toHaveLength(1);
@@ -55,6 +64,10 @@ test("Học theo chủ đề trước khi đọc, tiếp tục trên điện tho
   expect(events.some((e: { kind: string }) => e.kind === "complete")).toBe(false);
   await nav(mobile, "Hôm nay");
   await practise(mobile, "Luyện gõ");
+  const firstTopic = mobile.locator(".sh-topic-grid button").first();
+  await expect(firstTopic).toBeInViewport();
+  expect((await firstTopic.boundingBox())!.y).toBeLessThan(450);
+  await mobile.screenshot({path:"test-results/topics-compact.png"});
   await mobile.getByRole("button", { name: "Chọn nhiều chủ đề" }).click();
   // The start button follows a long list, above the navigation at the bottom.
   const list = mobile.getByRole("group", { name: "Chủ đề", exact: true }).getByRole("button");

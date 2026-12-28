@@ -4,6 +4,8 @@ import { gameXp, typingSpeed } from "@/lib/study/settings";
 import { normalizeTyping, shuffle, type Card, type Dashboard } from "@/lib/study/types";
 import { useSubmit } from "./use-submit";
 
+import { TypingField } from "./typing-slots";
+
 const SECONDS = 60;
 /** Copy as many words as possible in one minute. Only the result is kept, never as a sign of memory. */
 export default function Speed({ cards, lang, data, refresh, again, back, backName }: {
@@ -53,6 +55,7 @@ export default function Speed({ cards, lang, data, refresh, again, back, backNam
 
   function next() {
     if (composing.current || !until || !text.trim()) return;
+    if (Date.now() >= until) {finish.current();return;}
     setTries([...tries, { card, ok: normalizeTyping(card.term) === normalizeTyping(text) }]);
     setText("");
     setIndex(index + 1);
@@ -87,7 +90,7 @@ export default function Speed({ cards, lang, data, refresh, again, back, backNam
         <>
           <p role="timer">Còn {left} giây · đúng {right.length}/{tries.length}</p>
           <h2 lang={lang}>{card.term}</h2>
-          <input className="sh-input" lang={lang} aria-label="Chép lại từ" autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          <TypingField variant="live" target={lang==="en"?card.term:undefined} lang={lang} aria-label="Chép lại từ" autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)}
             onCompositionStart={() => { composing.current = true; }}
             onCompositionEnd={() => { composing.current = false; }}

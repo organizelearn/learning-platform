@@ -22,10 +22,16 @@ test("Bài học · đọc tập trung, lọc tiến độ, quay lại kết qu�
   const y = await page.evaluate(() => scrollY);
   const title = await rows.nth(12).locator("strong").innerText();
   await rows.nth(12).click();
+  const appearance = page.getByLabel("Tùy chọn đọc");
+  await expect(page.getByRole("button", { name: "Giãn dòng" })).toBeHidden();
+  await appearance.tap();
   await page.getByRole("button", { name: "Giãn dòng" }).tap();
   await expect(page.getByRole("button", { name: "Giãn dòng" })).toHaveAttribute("aria-pressed","true");
   await page.getByLabel("Tăng cỡ chữ").click();
   await expect(page.locator(".sh-reading")).toHaveCSS("font-size", "19px");
+  await page.keyboard.press("Escape");
+  await expect(appearance).toBeFocused();
+  await expect(page.getByLabel("Tăng cỡ chữ")).toBeHidden();
   await page.getByLabel("Đọc tập trung").click();
   await expect(page.getByLabel("Đọc tập trung")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".sh-reading h1")).toHaveText(title);

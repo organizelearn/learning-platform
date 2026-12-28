@@ -57,7 +57,7 @@
 .doc-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 30px; align-items: start; }
 .doc-text { min-width: 0; padding: clamp(18px, 3.4vw, 46px); border: 1px solid var(--border); border-radius: 18px; background: var(--card); font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; }
 /* Words keep to a length that is easy to read. Tables and code take the whole width. */
-.doc-text > :not(table, pre, iframe) { max-width: 78ch; }
+.doc-text > :not(table, pre, iframe, .kb-diagram) { max-width: 78ch; }
 .doc-text :is(h1, h2, h3, h4) { margin: 1.7em 0 .6em; font-weight: 700; line-height: 1.35; scroll-margin-top: 20px; text-wrap: balance; }
 .doc-text h1 { font-size: clamp(1.65rem, 3.2vw, 2.2rem); }
 .doc-text h2 { padding-top: .9em; border-top: 1px solid var(--border); font-size: 1.42rem; color: var(--accent-foreground); }
@@ -89,14 +89,14 @@
 .doc-beside [data-next] small { justify-content: flex-end; }
 
 @media (min-width: 960px) {
-  .doc-layout { grid-template-columns: clamp(240px, 20vw, 310px) minmax(0, 1fr); gap: 30px; }
+  .doc-layout { grid-template-columns: var(--tree-width, clamp(240px, 20vw, 310px)) minmax(0, 1fr); gap: 30px; }
   .doc-tree { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; }
   .doc-tree .fold-head { display: none; }
   .doc-tree .fold-title { display: block; }
   .doc-tree .fold-body, .doc-tree[data-open] .fold-body { display: block; margin: 0; padding: 4px 4px 4px 0; border: 0; background: none; }
 }
 @media (min-width: 1280px) {
-  .doc-page:has(> .toc) { grid-template-columns: minmax(0, 1fr) clamp(200px, 17vw, 250px); }
+  .doc-page:has(> .toc) { grid-template-columns: minmax(0, 1fr) var(--toc-width, clamp(190px, 15vw, 244px)); }
   .doc-page > .toc { grid-column: 2; grid-row: 1; }
   .doc-page > .doc-text { grid-row: 1; }
 }
@@ -105,4 +105,52 @@
   .doc-text { font-size: 16px; }
   .doc-beside { grid-template-columns: minmax(0, 1fr); }
   .doc-beside [data-next] { grid-column: 1; }
+}
+
+
+
+/* Branch disclosure and document navigation have separate hit targets. */
+.doc-tree .kb-folder,.doc-tree .kb-tree-pages {display:flex;gap:2px;align-items:center}
+.doc-tree .kb-folder {border-radius:8px}
+.doc-tree .kb-folder[data-active=true] > a {color:var(--primary);font-weight:600}
+.doc-tree .kb-folder > a {min-width:0;flex:1;padding-inline:3px 6px}
+.doc-tree :is(.kb-folder a,.kb-file) {align-items:center;min-height:35px;gap:6px;font-size:13px}
+.doc-tree :is(.kb-folder a,.kb-file) svg {margin:0}
+.doc-tree .kb-folder:hover {background:var(--accent)}
+.doc-tree :is(.kb-folder a,.kb-file) span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-tree .kb-file {padding-left:15px}
+.doc-tree .kb-folder small {font-size:11px;font-weight:500}
+.doc-tree .kb-folder button,.doc-tree .kb-tree-pages button,.doc-tree .kb-retry {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:28px;min-height:32px;
+  border-radius:7px;color:var(--kb-muted);cursor:pointer
+}
+.doc-tree .kb-folder button[aria-expanded=true] svg {transform:rotate(90deg)}
+.doc-tree .kb-folder button:hover,.doc-tree .kb-tree-pages button:enabled:hover,.doc-tree .kb-retry:hover {
+  background:var(--accent);color:var(--primary)
+}
+.doc-tree .kb-tree-pages {justify-content:space-between;margin:3px 0 8px 10px;border-block:1px solid var(--border)}
+.doc-tree .kb-tree-pages button:disabled {opacity:.35;cursor:default}
+.doc-tree .kb-retry {gap:6px;width:100%;font-size:13px}
+.doc-tree:has(.kb-root) ul ul {margin-left:12px;padding-left:4px}
+.doc-tree:has(.kb-root) ul ul ul ul {margin-left:4px;padding-left:2px}
+.doc-tree .kb-root {align-items:center;font-weight:600;gap:8px;border-bottom:1px solid var(--border);padding-block:10px;margin-bottom:6px}
+.doc-tree .kb-root svg {margin:0}
+.doc .doc-bar:has(.kb-scope) form {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.doc .doc-bar:has(.kb-scope) .kb-scope {grid-row:2;grid-column:1/-1}
+.doc .doc-bar:has(.kb-scope) form svg {top:13px}
+.doc .doc-bar [role=radiogroup] button, .kb-reading .kb-actions [role=radiogroup] button {
+  padding:0;display:grid;place-items:center;min-height:32px;width:32px;height:32px;flex:none
+}
+.doc .doc-bar [role=radiogroup] button svg,.kb-reading [role=radiogroup] svg {width:16px;height:16px}
+@media(min-width:960px){
+  .doc .doc-layout:not(:has(.kb-reading[data-focus=true])):has(.kb-root) {grid-template-columns:var(--tree-width,clamp(248px,20vw,316px)) minmax(0,1fr);gap:24px}
+  .doc-tree:has(.kb-root) {scrollbar-width:thin;overscroll-behavior:contain}
+  .doc-tree:has(.kb-root) > .fold-toggle {position:sticky;top:-10px;z-index:1;background:var(--sidebar)}
+}
+@media(max-width:959px) {
+  .doc-tree:has(.kb-root) .fold-body {max-height:min(62dvh,510px);overflow:auto;overscroll-behavior:contain}
+  .doc-tree .kb-folder button,.doc-tree .kb-tree-pages button {min-width:38px;min-height:42px}
+  .doc-tree :is(.kb-folder a,.kb-file) {min-height:42px;font-size:14px}
+  .doc-tree .kb-file span {-webkit-line-clamp:2;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical}
+  .doc-tree:has(.kb-root) .fold-title {display:none}
 }

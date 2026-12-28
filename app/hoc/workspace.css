@@ -39,7 +39,7 @@
   box-shadow: var(--panel-shadow);
 }
 .sh-weekly { display: grid; align-content: space-between; gap: 10px; padding: 21px 24px; }
-.sh-weekly > div, .sh-weekly ol, .sh-week-total span, .sh-theme, .sh-reader-tools, .sh-reader-tools > div {
+.sh-weekly > div, .sh-weekly ol, .sh-week-total span, .sh-theme {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,15 +111,6 @@
 .sh-find .sh-selectors select { margin: 0; max-width: min(250px, 100%); padding: 9px 12px; font-size: 13px; }
 .sh-find .sh-link { margin-left: auto; }
 .sh main > .sh-import { margin: 16px 2px; }
-.sh .sh-reader-tools { margin-bottom: 16px; gap: 10px; }
-.sh-reader-tools > div { margin-left: auto; gap: 0; }
-.sh-reader-tools > div + div { margin-left: 0; }
-.sh .sh-reader-tools [aria-pressed=true] { background: var(--accent); color: var(--accent-foreground); }
-.sh-lesson-steps { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13px; color: var(--muted-foreground); }
-.sh-lesson-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-bottom: 5px; border-bottom: 2px solid transparent; }
-.sh-lesson-steps li[aria-current] { color: var(--foreground); font-weight: 600; border-color: var(--primary); }
-.sh-lesson-steps li[data-done=true] { color: var(--primary); }
-.sh-lesson-steps small { font-weight: 400; }
 .sh .sh-quick { padding: 18px 20px; }
 .sh-quick .sh-choicebar { margin: 0; }
 .sh-quick .sh-form { margin-top: 6px; }
@@ -127,10 +118,10 @@
 .sh-detail .sh-quick { margin-top: 14px; }
 @media (min-width: 901px) {
   /* The panel takes the right column, and what was there goes below the lesson. */
-  .sh-reader.has-panel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto auto 1fr; column-gap: 22px; align-items: start; }
+  .sh-reader.has-panel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; column-gap: 22px; align-items: start; }
   .sh .sh-reader.has-panel.is-focused { max-width: none; }
   .sh-reader.has-panel > * { grid-column: 1; min-width: 0; }
-  .sh .sh-reader.has-panel > .sh-quick { position: sticky; top: 20px; grid-column: 2; grid-row: 1 / span 3; max-height: calc(100dvh - 40px); margin: 0; overflow-y: auto; box-shadow: var(--panel-shadow); }
+  .sh .sh-reader.has-panel > .sh-quick { position: sticky; top: 20px; grid-column: 2; grid-row: 1 / span 2; max-height: calc(100dvh - 40px); margin: 0; overflow-y: auto; box-shadow: var(--panel-shadow); }
   .sh .sh-reader.has-panel .sh-columns { grid-template-columns: minmax(0, 1fr); }
   .sh .sh-reader.has-panel .sh-practice { position: static; }
 }
@@ -144,8 +135,6 @@
   .sh-columns > .toc { grid-column: auto; }
 }
 .sh-practice { scroll-margin-top: 12px; }
-.sh .sh-lesson-steps button { padding: 0; font-weight: inherit; text-align: left; flex-wrap: wrap; gap: 5px; }
-.sh .sh-lesson-steps button:hover { color: var(--primary); }
 /* Cards next to each other. Without this they touch. */
 .sh-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 14px; }
 .sh .sh-cards > .sh-due, .sh .sh-cards > .sh-box { margin: 0; min-width: 0; }
@@ -196,10 +185,6 @@
 .sh-deck-choices legend { margin: 12px 0 6px; font-weight: 500; }
 .sh-deck-choices > div { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .sh .sh-deck-choices .sh-input { flex: 1; min-width: 0; margin: 0; }
-.sh-reader-tools > div, .sh-reader-tools > button:last-child { background: var(--card); border: 1px solid var(--border); border-radius: 10px; }
-.sh .sh-reader-tools button { justify-content: center; min-height: 38px; padding: 8px 10px; font-size: 13px; border-radius: 9px; }
-.sh-reader-tools button:hover { background: var(--accent); }
-.sh-reader-tools .sh-back { padding-left: 0; }
 .sh .sh-reader .sh-reading { font-size: var(--reader-size); line-height: 1.83; }
 .sh-reader .sh-reading table, .sh-reader .sh-reading pre { font-size: .88em; }
 .sh-reader .sh-reading h2 { font-size: 1.35em; color: var(--accent-foreground); }
@@ -216,7 +201,6 @@
   .sh .sh-reader.has-panel .sh-columns:has(> .toc) > .sh-practice { grid-column: 2; }
 }
 .sh-reader.is-focused .sh-practice { position: static; }
-.sh-reader.is-focused .sh-reader-tools { position: sticky; top: 0; padding: 10px; border-radius: 14px; background: var(--background); z-index: 2; }
 .sh-theme { justify-content: flex-end; margin-bottom: 14px; gap: 14px; }
 .sh-heading .sh-theme { margin: 0; }
 .sh .sh-theme button { justify-content: center; width: 36px; height: 36px; }
@@ -255,9 +239,6 @@
   .sh-query svg { left: 10px; }
   .sh-find .sh-tracks { gap: 4px; }
   .sh .sh-find .sh-tracks button { padding: 8px 10px; }
-  .sh .sh-reader-tools { gap: 4px; }
-  .sh-reader-tools > button:last-child span, .sh-reader-tools > div span { display: none; }
-  .sh .sh-reader-tools button { padding: 7px; }
   .sh .sh-course > div:first-child > span:nth-child(2) { padding-right: 48px; }
   .sh-weekly li span { width: 29px; height: 29px; }
   .sh-row .sh-time { display: block; white-space: nowrap; }

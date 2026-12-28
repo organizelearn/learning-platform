@@ -1,4 +1,5 @@
 import Markdown from "react-markdown";
+import { MarkdownPre } from "@/components/markdown-pre";
 import remarkGfm from "remark-gfm";
 
 import { targetOf } from "@/lib/study/knowledge";
@@ -10,6 +11,7 @@ export default function Text({ children, path }: { children: string; path?: stri
       remarkPlugins={[remarkGfm]}
       skipHtml
       components={{
+          pre: MarkdownPre,
         a: ({ href, children }) => {
           const url = path && targetOf(path, href);
           if (url?.startsWith("/hoc/")) return <a href={url}>{children}</a>;

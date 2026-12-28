@@ -85,41 +85,31 @@ export default function TopicPicker({
   const present = langs.filter(([id]) => topics.some((item) => langOf(item.track) === id));
 
   return (
-    <section className="sh-box sh-form" aria-label="Luyện gõ theo chủ đề">
-      <div className="sh-heading sh-pick-head">
-        <p>{several
-          ? "Chọn các chủ đề cùng ngôn ngữ để luyện chung một phiên. Gõ theo mẫu trước, sau đó nhìn nghĩa và tự gõ lại."
-          : "Bấm một chủ đề để xem từ và chọn cách luyện. Không cần đọc bài trước."}</p>
-        <button className="sh-search" aria-pressed={several} disabled={loading}
+    <section className="sh-topics" aria-label="Luyện gõ theo chủ đề">
+      <div className="sh-topic-tools">
+        <button className="sh-search" aria-label="Chọn nhiều chủ đề" title="Chọn nhiều chủ đề" aria-pressed={several} disabled={loading}
           onClick={() => { setSeveral(!several); setSelected([]); }}>
-          <ListChecks size={16} /> Chọn nhiều chủ đề
+          <ListChecks size={16} /> <span>Chọn nhiều</span>
         </button>
+        {present.length > 1 && (
+          <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
+            {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
+              <button key={id} aria-pressed={lang === id} disabled={chosen.length > 0}
+                onClick={() => { setSpoken(id); setGroup(""); refilter(); }}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <input aria-label="Tìm chủ đề" className="sh-input" type="search" value={query}
+          placeholder="Tìm chủ đề hoặc từ vựng"
+          onChange={(e) => { setQuery(e.target.value); refilter(); }} />
+        <select aria-label="Chương trình" className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); refilter(); }}>
+          <option value="">Mọi chương trình</option>
+          {groups.map((name) => <option key={name}>{name}</option>)}
+        </select>
       </div>
-      {present.length > 1 && (
-        <div className="sh-filters" role="group" aria-label="Ngôn ngữ">
-          {([["", "Tất cả"], ...present] as [Lang | "", string][]).map(([id, name]) => (
-            <button key={id} aria-pressed={lang === id} disabled={chosen.length > 0}
-              onClick={() => { setSpoken(id); setGroup(""); refilter(); }}>
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="sh-fields">
-        <label>
-          Tìm chủ đề
-          <input className="sh-input" type="search" value={query}
-            placeholder="Tên chủ đề hoặc từ vựng"
-            onChange={(e) => { setQuery(e.target.value); refilter(); }} />
-        </label>
-        <label>
-          Chương trình
-          <select className="sh-input" value={group} onChange={(e) => { setGroup(e.target.value); refilter(); }}>
-            <option value="">Tất cả</option>
-            {groups.map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
-      </div>
+      {several && <small>Chọn các chủ đề cùng ngôn ngữ để luyện chung.</small>}
       <div className="sh-topic-grid" role="group" aria-label="Chủ đề">
         {at.rows.map((item) => {
           const checked = selected.includes(item.id);
@@ -132,15 +122,14 @@ export default function TopicPicker({
                 : [...selected, item.id]))}>
               <span>
                 <strong>{item.title}</strong>
-                <small>{course(item)} · {total} từ</small>
+                <small>{course(item)} · {learned}/{total} đã học</small>
               </span>
-              {several ? checked && <Check size={18} aria-hidden /> : <ArrowRight size={16} aria-hidden />}
-              <progress max={total} value={learned} data-done={(total > 0 && learned === total) || undefined} aria-hidden />
-              <small>
-                {learned}/{total} đã học
+              {several && checked && <Check size={18} aria-hidden />}
+              {learned > 0 && <progress max={total} value={learned} data-done={learned === total || undefined} aria-hidden />}
+              {(due > 0 || mastered === total) && <small>
                 {due > 0 ? <span className="sh-tag" data-state="due">{due} cần ôn</span>
                   : mastered === total && <span className="sh-tag" data-state="mastered">Đã thuộc</span>}
-              </small>
+              </small>}
             </button>
           );
         })}
