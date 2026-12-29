@@ -6,6 +6,7 @@ import {
   Lightbulb,
   Pause,
   Volume2,
+  X,
 } from "lucide-react";
 import { buildDeck, type DeckItem, type ReviewCard } from "@/lib/study/review";
 import { titles } from "@/lib/study/plan";
@@ -51,10 +52,11 @@ import { isWordTopic } from "@/lib/study/words";
 import { request } from "./request";
 import { sfx } from "./sfx";
 import { sourceIds, typingGroups, type TypingGroup } from "@/lib/study/typing-groups";
-import TopicDetail from "./topic-detail";
-import type { Paging } from "./route-state";
-import TopicPicker, { PackHint } from "./topic-picker";
+import { TopicScreen } from "./lesson-group";
+import type { Paging, Runs } from "./route-state";
+import TopicPicker, { noChoice, PackHint } from "./topic-picker";
 import { useLocalPrefs } from "./typing-prefs";
+import { useRun } from "./use-run";
 import { TypingField } from "./typing-slots";
 import { useSubmit } from "./use-submit";
 import { WordImage } from "./word-image";
@@ -418,6 +420,7 @@ export function Session({
   return (
     <section
       ref={session}
+      data-focus
       className="sh-box sh-card sh-session"
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing || e.nativeEvent.keyCode===229 || composing.current) return;
@@ -437,6 +440,11 @@ export function Session({
         <button className="sh-link" disabled={paused || busy} onClick={pause}>
           <Pause size={14} /> Tạm dừng
         </button>
+        {!next && !paused && (
+          <button className="sh-link" disabled={busy} onClick={exit} aria-label="Thoát phiên" title="Thoát phiên, các lượt đã nộp vẫn được giữ">
+            <X size={16} />
+          </button>
+        )}
       </div>
       <progress max={total} value={passed} aria-label="Tiến độ phiên" />
       {paused ? (
@@ -677,6 +685,10 @@ export default function Practice({
   packs,
   read,
   paging,
+  runs,
+  topic,
+  pick,
+  leave,
 }: {
   data: Dashboard;
   save: Save;
@@ -686,6 +698,11 @@ export default function Practice({
   // Opens the text of the lesson that a topic comes from.
   read: (item: Summary) => void;
   paging: Paging;
+  runs: Runs;
+  // The topic that is open. The address holds it, so Back and F5 keep it.
+  topic?: string;
+  pick: (topic: string) => void;
+  leave: () => void;
 }) {
   const { events, today, timezone } = data;
   const { due, fresh, later } = buildDeck(
@@ -711,13 +728,15 @@ export default function Practice({
   const [copy, setCopy] = useState(true);
   const [exact, setExact] = useState(false);
   const [count, setCount] = useState(10);
-  const [active, setActive] = useState<{
+  // An open topic runs its own sessions.
+  const [active, setActive, close] = useRun<{
     state: SessionState;
     deck: Deck;
     copy: boolean;
     exact: boolean;
-  }>();
-  const [detail, setDetail] = useState<{ item: TypingGroup; deck: Deck }>();
+  }>({ ...runs, on: runs.on && !topic });
+  // Outlives a look at one topic.
+  const [choice, setChoice] = useState(noChoice);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const chinese = lang === "zh";
@@ -782,35 +801,22 @@ export default function Practice({
       setLoading(false);
     }
   }
-  async function openTopic(item: Summary) {
-    setLoading(true);
-    setError("");
-    try {
-      setDetail({ item, deck: await loadGroup(item) });
-      window.scrollTo(0, 0);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Không mở được chủ đề.");
-    } finally {
-      setLoading(false);
-    }
-  }
-  if (detail)
+  if (topic) {
+    const group = topics.find((g) => g.id === topic);
     return (
-      <TopicDetail
-        key={detail.item.id}
-        item={detail.item}
-        deck={detail.deck}
+      <TopicScreen
+        key={topic}
+        group={group}
         data={data}
         save={save}
         refresh={refresh}
-        back={() => {
-          setDetail(undefined);
-          window.scrollTo(0, 0);
-        }}
+        runs={runs}
+        back={leave}
         backName="Tất cả chủ đề"
-        read={detail.item.sources ? undefined : () => read(detail.item)}
+        read={!group || group.sources ? undefined : () => read(group)}
       />
     );
+  }
   if (active)
     return (
       <Session
@@ -822,7 +828,7 @@ export default function Practice({
         data={data}
         save={save}
         exit={() => {
-          setActive(undefined);
+          close();
           refresh();
         }}
         again={(cards) => void open(cards.map((c) => c.card.id), {
@@ -851,7 +857,7 @@ export default function Practice({
               Theo chủ đề
             </button>
             <button aria-pressed={!showTopics} disabled={loading} onClick={() => setByTopic(false)}>
-              Thẻ đã mở
+              Tự chọn thẻ
             </button>
           </div>
         )}
@@ -891,7 +897,9 @@ export default function Practice({
               progressOf={(item) => topicProgress(item, stateOf)}
               loading={loading}
               paging={paging}
-              open={(item) => void openTopic(item)}
+              choice={choice}
+              choose={setChoice}
+              open={(item) => pick(item.id)}
               start={(chosen) => void open(chosen.flatMap(cardIdsOf), { topics: chosen.flatMap(sourceIds) })}
             />
             <PackHint data={data} refresh={refresh} more={packs} />

@@ -6,11 +6,20 @@ test("Địa chỉ · Mọi màn hình ghi ra rồi đọc lại như cũ", () =
   const states: RouteState[] = [
     { view: "today" },
     { view: "plan" },
-    ...(["due", "typing", "skills", "more"] as const).map((tab) => ({ view: "practice" as const, tab })),
+    { view: "today", session: true },
+    ...(["due", "typing", "skills"] as const).map((tab) => ({ view: "practice" as const, tab })),
     ...(["lessons", "decks", "words", "notes", "drafts"] as const).map((tab) => ({ view: "library" as const, tab })),
     { view: "library", tab: "lessons", track: "TOEIC" },
     { view: "library", tab: "lessons", track: "Kiến thức" },
     { view: "library", tab: "lessons", track: "Tiếng Anh" },
+    { view: "library", tab: "lessons", track: "TOEIC", level: "550", status: "new", max: 15, tag: "a&b=c" },
+    { view: "library", tab: "lessons", track: "Kiến thức", status: "done" },
+    { view: "library", tab: "lessons", max: 60 },
+    { view: "practice", tab: "typing", topic: "topic-zh-hsk-01-02" },
+    { view: "practice", tab: "typing", topic: "a/b?c=d&e%#", run: true },
+    { view: "practice", tab: "skills", run: true },
+    { view: "report", tab: "exams", run: true },
+    { view: "lesson", topicId: "topic-queue", mode: "practice", run: true },
     ...(["overview", "exams", "history"] as const).map((tab) => ({ view: "report" as const, tab })),
     ...(["learning", "device"] as const).map((tab) => ({ view: "settings" as const, tab })),
     { view: "lesson", topicId: "topic-zh-hsk-01-02" },
@@ -63,4 +72,16 @@ test("Địa chỉ · Liên kết cũ vẫn mở đúng, từ đang tra không q
 test("Địa chỉ · Hỏng hoặc không biết thì về Hôm nay", () => {
   for (const hash of ["#tra=%E0%A4%A", "#tra=", "#lesson", "#lesson/", "#lesson/%E0%A4%A", "#lesson/a/b", "#khong-co", "#practice/khong-co", "#library/khong-co", "#settings/x", "#report/x", "#plan/x", "#/", "#?a=b"])
     assert.deepEqual(parseHash(hash), { view: "today" }, hash);
+});
+
+test("Địa chỉ · Tab cũ Xếp câu & Trò chơi mở Kỹ năng & Trò chơi", () => {
+  assert.deepEqual(parseHash("#practice/more"), { view: "practice", tab: "skills" });
+});
+
+test("Địa chỉ · Bộ lọc hỏng bị bỏ qua, từ khóa tìm không bao giờ có trong địa chỉ", () => {
+  assert.deepEqual(parseHash("#library?status=x&max=7&level=550"), { view: "library", tab: "lessons" });
+  assert.deepEqual(parseHash("#library/words?track=TOEIC&status=new"), { view: "library", tab: "words" });
+  assert.deepEqual(parseHash("#library?q=bi-mat&query=bi-mat"), { view: "library", tab: "lessons" });
+  assert.deepEqual(parseHash("#practice/due?topic=x"), { view: "practice", tab: "due" });
+  assert.deepEqual(parseHash("#today/khong-co"), { view: "today" });
 });

@@ -91,7 +91,7 @@ test("TC-23 · Dán hai nghĩa và một dòng lặp, gắn ghi chú, gõ từ r
   await nav(page, "Luyện tập");
   await expect(page.getByText("0 đến hạn · 2 thẻ mới")).toBeVisible();
   await practise(page, "Luyện gõ");
-  await page.getByRole("button", { name: "Thẻ đã mở" }).click();
+  await page.getByRole("button", { name: "Tự chọn thẻ" }).click();
   await page.getByLabel("Chép một lượt trước khi nhớ").uncheck();
   await page.getByRole("button", { name: "Bắt đầu 2 thẻ" }).click();
   await page.getByLabel("Câu trả lời").fill("bank");

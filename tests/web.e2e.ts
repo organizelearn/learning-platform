@@ -26,12 +26,13 @@ test("Phân trang · Mở bài từ trang 3 rồi Back và F5 vẫn ở trang 3,
   await expect(rows.nth(4).locator("strong")).toHaveText(title);
   await page.getByLabel("Thời lượng tối đa").selectOption("30");
   await expect(current(page)).toHaveText("1");
-  await expect(page).toHaveURL(/#library$/);
-  // A page of a filtered list means nothing once F5 has dropped the filter.
+  await expect(page).toHaveURL(/#library\?max=30$/);
+  // The filter is in the address too, so its second page is the same one after F5.
   await pager(page).getByRole("button", { name: "Trang sau" }).click();
-  await expect(page).toHaveURL(/page=2$/);
+  await expect(page).toHaveURL(/#library\?max=30&page=2$/);
   await page.reload();
-  await expect(current(page)).toHaveText("1");
+  await expect(current(page)).toHaveText("2");
+  await expect(page.getByLabel("Thời lượng tối đa")).toHaveValue("30");
   // An address from before, or one that goes too far, still opens something.
   await page.goto("/hoc#library?page=999");
   await page.reload();
@@ -175,4 +176,35 @@ test("Màn hình mới · Không tràn ngang ở điện thoại, máy tính b�
       await fits(page, path + " · " + width);
     }
   }
+});
+
+test("Bài học · Bộ lọc còn nguyên sau F5 và Back, từ khóa không vào địa chỉ, nút quay lại không tạo vòng lặp", async ({ page }) => {
+  await home(page);
+  await nav(page, "Bài học");
+  await page.getByRole("button", { name: "TOEIC", exact: true }).click();
+  await page.getByLabel("Trạng thái học").selectOption("new");
+  await page.getByLabel("Tìm bài học").fill("quay");
+  await expect(page).toHaveURL(/#library\?track=TOEIC&status=new$/);
+  const row = page.locator("button.sh-row").first();
+  const title = await row.locator("strong").innerText();
+  await row.click();
+  await expect(page.locator(".sh-reading h1")).toHaveText(title);
+  await page.reload();
+  await page.locator(".sh-reader .sh-back").click();
+  await expect(page.getByLabel("Tìm bài học")).toHaveValue("quay");
+  await expect(page.getByLabel("Trạng thái học")).toHaveValue("new");
+  await expect(row.locator("strong")).toHaveText(title);
+  await page.reload();
+  await expect(page.getByLabel("Tìm bài học")).toHaveValue("quay");
+  // One more step back leaves the list, it does not open the lesson again.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
+  await page.goForward();
+  await page.getByRole("button", { name: "Bỏ lọc Chưa học" }).click();
+  await expect(page).toHaveURL(/#library\?track=TOEIC$/);
+  await page.getByLabel("Tìm bài học").fill("khongcobainay");
+  await expect(page.getByRole("heading", { name: "Không có bài phù hợp" })).toBeVisible();
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  await expect(page).toHaveURL(/#library$/);
+  await expect(page.getByLabel("Tìm bài học")).toHaveValue("");
 });

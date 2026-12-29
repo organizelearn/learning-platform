@@ -6,7 +6,9 @@ test("Bài học · đọc tập trung, lọc tiến độ, quay lại kết qu�
   const weekly = page.getByRole("region", { name: "Hoạt động 7 ngày qua" });
   await expect(weekly.locator("li")).toHaveCount(7);
   await expect(weekly).toContainText("0 bài đã học");
-  await page.getByRole("button", { name: "Tìm bài học" }).click();
+  await nav(page, "Bài học");
+  await expect(page.getByLabel("Trạng thái học")).toBeHidden();
+  await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
   await page.getByLabel("Trạng thái học").selectOption("new");
   await page.getByLabel("Thời lượng tối đa").selectOption("30");
   const rows = page.locator("button.sh-row");
@@ -45,6 +47,7 @@ test("Bài học · đọc tập trung, lọc tiến độ, quay lại kết qu�
   await page.getByRole("button", { name: "Xác nhận đã học" }).click();
   await expect(page.getByText("Đã học bài")).toBeVisible();
   await page.locator(".sh-reader .sh-back").click();
+  await page.getByRole("button", { name: "Bộ lọc", exact: true }).click();
   await page.getByLabel("Trạng thái học").selectOption("done");
   await expect(rows).toHaveCount(1);
   await nav(page, "Hôm nay");

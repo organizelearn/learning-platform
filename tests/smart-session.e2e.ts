@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, home, phone, test } from "./fixtures";
+import { expect, home, nav, phone, test } from "./fixtures";
 
 type Item = { id: string; track: string; quiz: boolean; title: string; cardId?: string; revision: string };
 
@@ -59,18 +59,78 @@ test("Phiên hôm nay · Ôn thẻ, bỏ qua sửa lỗi, học bài mới rồi
   await page.screenshot({ path: "test-results/session-result.png", fullPage: true });
   await result.getByRole("button", { name: "Về Hôm nay" }).click();
   await expect(page.getByText("1 lỗi cần sửa · 1 bài mới")).toBeVisible();
+  await expect(page.getByText("Đã xong phiên hôm nay")).toBeVisible();
 
-  // Stopping keeps what is saved and goes back to the start.
-  await page.getByRole("button", { name: "Bắt đầu phiên hôm nay" }).click();
+  // Stopping before anything is done leaves nothing to go on with.
+  await page.getByRole("button", { name: "Học thêm một phiên" }).click();
   await page.getByRole("button", { name: "Dừng phiên" }).click();
   await expect(page.getByRole("heading", { name: "Phiên học hôm nay" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tiếp tục phiên" })).toHaveCount(0);
+});
+
+test("Phiên hôm nay · F5 hoặc rời trang giữa phiên rồi học tiếp đúng bước, không hỏi lại thẻ đã trả lời", async ({ page, request, folder }) => {
+  const { digest, items } = (await (await request.get("/api/study")).json()) as { digest: string; items: Item[] };
+  const learned = items.filter((i) => i.track === "TOEIC" && i.cardId).slice(0, 2);
+  const at = new Date(Date.now() - 8 * 86400000).toISOString();
+  for (const item of learned)
+    for (const extra of [{ kind: "complete" }, { kind: "recall", response: "remember", cardId: item.cardId }]) {
+      const id = randomUUID();
+      await writeFile(path.join(folder, id + ".json"), JSON.stringify({
+        id, topicId: item.id, digest, title: item.title, track: item.track, version: 1, revision: item.revision, at, ...extra,
+      }));
+    }
+  await home(page);
+  await page.getByRole("button", { name: "Bắt đầu phiên hôm nay" }).click();
+  await expect(page).toHaveURL(/#today\/session$/);
+  // Nothing but the exercise and the way out of it.
+  await expect(page.getByRole("button", { name: /^Luyện tập/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Dừng phiên" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tìm nhanh" })).toBeVisible();
+  await expect(page.getByText("Thẻ 1/2")).toBeVisible();
+  const first = (await page.locator(".sh-card h2").textContent())!;
+  await page.getByRole("button", { name: "Lật thẻ" }).click();
+  await page.getByRole("button", { name: "Nhớ" }).click();
+  await expect(page.getByRole("button", { name: "Thẻ tiếp theo" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("Thẻ 1/1")).toBeVisible();
+  await expect(page.locator(".sh-card h2")).not.toHaveText(first);
+  // Only ids are kept, in this tab.
+  const kept = await page.evaluate(() => sessionStorage.getItem("studyhub:sitting"));
+  expect(kept).not.toContain(learned[0].title);
+  expect(kept).not.toContain(first);
+
+  await page.goBack();
+  await expect(page.getByText("Bước 1/2")).toBeVisible();
+  await nav(page, "Tiến độ");
+  await nav(page, "Hôm nay");
+  await page.getByRole("button", { name: "Tiếp tục phiên" }).click();
+  await page.getByRole("button", { name: "Lật thẻ" }).click();
+  await page.getByRole("button", { name: "Nhớ" }).click();
+  await page.getByRole("button", { name: "Xem kết quả" }).click();
+  await page.getByRole("button", { name: "Tiếp: Bài mới" }).click();
+  await page.reload();
+  await expect(page.locator('.sh-flow-bar [aria-current="step"]')).toHaveText("2. Bài mới");
+  await page.getByRole("button", { name: "Xác nhận đã học" }).click();
+  await page.getByRole("button", { name: "Hoàn tất bước này" }).click();
+  const result = page.getByRole("region", { name: "Tổng kết phiên" });
+  await expect(result).toContainText("Thẻ đã ôn2/2");
+  await expect(result).toContainText("Bài đã học1/1");
+  // The end of one sitting offers what could come next.
+  await result.getByRole("button", { name: /^Học thêm ~/ }).click();
+  await expect(page.locator('.sh-flow-bar [aria-current="step"]')).toContainText("1.");
+  await page.getByRole("button", { name: "Dừng phiên" }).click();
+  await expect(page.getByRole("button", { name: "Tiếp tục phiên" })).toHaveCount(0);
+  await page.goto("/hoc#today/session");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
 });
 
 test("Địa chỉ · Back, Forward và F5 giữ đúng màn hình, liên kết hỏng về Hôm nay", async ({ page }) => {
   await home(page);
   const tab = (name: string) => page.getByRole("navigation").getByRole("button", { name: new RegExp("^" + name) });
   await tab("Luyện tập").click();
-  await page.getByRole("button", { name: "Theo kỹ năng" }).click();
+  await page.getByRole("button", { name: "Kỹ năng & Trò chơi" }).click();
   await expect(page).toHaveURL(/#practice\/skills$/);
   await tab("Bài học").click();
   await page.getByRole("button", { name: "TOEIC", exact: true }).click();
@@ -84,7 +144,7 @@ test("Địa chỉ · Back, Forward và F5 giữ đúng màn hình, liên kết 
   await page.goBack();
   await expect(page.getByRole("button", { name: "TOEIC", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Luyện theo kỹ năng" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kỹ năng & Trò chơi" })).toBeVisible();
   await page.goForward();
   await page.goForward();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
@@ -92,6 +152,18 @@ test("Địa chỉ · Back, Forward và F5 giữ đúng màn hình, liên kết 
   await expect(page.getByRole("button", { name: "Chọn bài khác" })).toBeVisible();
   await page.evaluate(() => { location.hash = "#khong-co"; });
   await expect(page.getByRole("heading", { name: "Phiên học hôm nay" })).toBeVisible();
+});
+
+test("Địa chỉ · Back về mục mở bằng liên kết # không tải lại trang", async ({ page }) => {
+  await home(page);
+  await page.evaluate(() => { location.hash = "#library?track=TOEIC"; });
+  await expect(page.getByRole("heading", { name: "Kho bài học" })).toBeVisible();
+  await page.evaluate(() => { (window as { stays?: boolean }).stays = true; });
+  await page.locator(".sh-list .sh-row").first().click();
+  await expect(page.locator(".sh-reading h1")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Kho bài học" })).toBeVisible();
+  expect(await page.evaluate(() => (window as { stays?: boolean }).stays)).toBe(true);
 });
 
 test("Mở bài từ đâu thì quay lại đúng nơi đó", async ({ page }) => {

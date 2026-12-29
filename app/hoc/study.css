@@ -889,9 +889,6 @@
   border-radius: 14px;
   background: var(--card);
 }
-.sh .sh-modes[data-lead] button:first-child {
-  border-color: var(--primary);
-}
 .sh-modes button:enabled:hover {
   border-color: var(--primary);
   background: var(--accent);

@@ -89,7 +89,7 @@ export default function SentenceOrder({
     if (saved) setReceipt(saved);
   }
   return (
-    <section className={expand ? "sh-order" : "sh-box sh-order"} aria-label="Xếp câu">
+    <section className={expand ? "sh-order" : "sh-box sh-order"} aria-label="Xếp câu" data-focus={expand ? undefined : true}>
       <div className={expand ? "sh-order-tools" : "sh-heading"}>
         {!expand && <h1>Xếp câu</h1>}
         <small>Đã làm {answered}/{cards.length} câu</small>

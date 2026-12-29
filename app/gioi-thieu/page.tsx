@@ -29,8 +29,8 @@ export default async function Overview() {
             <Link href="/hoc" className="inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3 font-semibold text-[#0b534b]">
               {demo ? "Thử bài học" : "Vào học"} <ArrowRight size={18} />
             </Link>
-            <Link href="/hoc#kien-thuc" className="inline-flex items-center gap-2 rounded-xl border border-white/50 bg-[#0b534b]/75 px-4 py-3 font-medium hover:bg-[#083d37]">
-              <BookOpen size={18} /> Kho kiến thức
+            <Link href="/hoc#library" className="inline-flex items-center gap-2 rounded-xl border border-white/50 bg-[#0b534b]/75 px-4 py-3 font-medium hover:bg-[#083d37]">
+              <BookOpen size={18} /> Kho bài học
             </Link>
             {!demo && <Link href="/" className="font-medium">Mở thư viện</Link>}
           </div>

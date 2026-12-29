@@ -20,7 +20,8 @@ import {
 import { Pager } from "@/components/pager";
 import { paged } from "@/lib/paging";
 import { request } from "./request";
-import type { Paging, RouteState } from "./route-state";
+import type { Paging, RouteState, Runs } from "./route-state";
+import { useRun } from "./use-run";
 import { useSubmit } from "./use-submit";
 
 type Save = (r: Receipt) => void;
@@ -156,7 +157,7 @@ export function ReviewSession({
       (d) => d.cardId === card.id,
     )?.state;
   return (
-    <section className="sh-box sh-card" key={card.id}>
+    <section className="sh-box sh-card" key={card.id} data-focus>
       <div className="sh-kicker">
         <Layers size={16} /> Thẻ {index + 1}/{deck.cards.length}
         {!next && (
@@ -328,15 +329,17 @@ export default function Review({
   refresh,
   go,
   paging,
+  runs,
 }: {
   data: Dashboard;
   save: Save;
   refresh: () => void;
   go: (to: RouteState) => void;
   paging: Paging;
+  runs: Runs;
 }) {
   const practice = () => go({ view: "practice", tab: "typing" });
-  const [deck, setDeck] = useState<Deck>();
+  const [deck, setDeck, close] = useRun<Deck>(runs);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [shown, setShown] = useState<Shown>("all");
@@ -378,7 +381,7 @@ export default function Review({
         data={data}
         save={save}
         exit={() => {
-          setDeck(undefined);
+          close();
           // An answer whose response was lost may already be saved.
           refresh();
         }}

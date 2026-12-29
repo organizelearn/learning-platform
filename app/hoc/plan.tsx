@@ -37,6 +37,7 @@ import {
   type Dashboard,
   type Summary,
 } from "@/lib/study/types";
+import { nextLesson } from "@/lib/study/session-flow";
 import { comparePlans, mergePlans, type Choice } from "@/lib/study/merge";
 import { writeKept } from "@/lib/study/device";
 import { request } from "./request";
@@ -514,6 +515,12 @@ export default function PlanView({
     if (!saved) refresh();
   }
 
+  // The saved path as it is, not the draft: what to learn next must not follow an edit half way.
+  const done = current.steps.filter((s) => completed.has(s.topicId)).length;
+  const planned = nextLesson(data);
+  const upNext = planned?.fromPlan ? planned.item : undefined;
+  // With a path in use these are looked at now and then. While a path is new they are the work itself.
+  const [settled] = useState(current.steps.length > 0);
   const inPlan = new Set(plan.steps.map((s) => s.topicId));
   const found = query.trim()
     ? items
@@ -551,6 +558,23 @@ export default function PlanView({
           </small>
         )}
       </div>
+      {current.steps.length > 0 && (
+        <section className="sh-box sh-plan-now" aria-label="Bài kế tiếp">
+          <progress max={current.steps.length} value={done} data-done={done === current.steps.length || undefined} aria-label="Tiến độ lộ trình" />
+          {upNext ? (
+            <>
+              <div>
+                <small>Bài kế tiếp</small>
+                <strong>{upNext.title}</strong>
+                <small>{upNext.track} {upNext.level} · {upNext.minutes} phút</small>
+              </div>
+              <button className="sh-primary" onClick={() => open(upNext)}>
+                Học bài này <ArrowRight size={16} />
+              </button>
+            </>
+          ) : <p>{done === current.steps.length ? "Bạn đã học xong mọi bài trong lộ trình." : "Chưa có bài nào sẵn sàng. Xem ngày học ở bên dưới."}</p>}
+        </section>
+      )}
       <fieldset className="sh-plan" disabled={frozen}>
         {!plan.goals.length && (
           <p>
@@ -823,8 +847,8 @@ export default function PlanView({
                 );
               })}
             </ol>
-            <div className="sh-section">
-              <h2>Thêm bài</h2>
+            <details className="sh-box sh-gap sh-fold" open={!settled || undefined}>
+              <summary>Thêm bài</summary>
               {plan.goals.length > 1 && (
                 <select
                   aria-label="Gắn bài mới vào mục tiêu"
@@ -838,7 +862,6 @@ export default function PlanView({
                   ))}
                 </select>
               )}
-            </div>
             <input
               type="search"
               className="sh-input"
@@ -867,9 +890,9 @@ export default function PlanView({
             {query.trim() && !found.length && (
               <p>Không có bài phù hợp hoặc bài đã ở trong lộ trình.</p>
             )}
-            <div className="sh-section">
-              <h2>Phút học mỗi ngày</h2>
-            </div>
+            </details>
+            <details className="sh-box sh-gap sh-fold" open={!settled || undefined}>
+            <summary>Phút học mỗi ngày</summary>
             <div className="sh-fields sh-week">
               {weekdays.map((name, i) => (
                 <label key={name}>
@@ -892,6 +915,7 @@ export default function PlanView({
                 </label>
               ))}
             </div>
+            </details>
           </>
         )}
       </fieldset>

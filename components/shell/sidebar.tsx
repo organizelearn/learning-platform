@@ -22,7 +22,7 @@ export function Sidebar({ tags }: { tags: TagChip[] }) {
 
       <nav aria-label="Thư viện" className="flex-1 overflow-y-auto px-2.5 pb-4">
         <div className="kb-jumps">
-          <Link href="/hoc#library">Kho kiến thức</Link>
+          <Link href="/hoc#library">Kho bài học</Link>
           <Link href="/hoc#practice/typing">Luyện gõ</Link>
         </div>
         <ul className="space-y-0.5">

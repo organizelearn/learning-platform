@@ -341,7 +341,6 @@ body .sh main { padding-top: clamp(10px, 1.35vw, 22px); }
 .sh .sh-session .sh-type-surface { background: var(--kb-paper); }
 .sh .sh-session .sh-letters { font-size: clamp(20px, 1.6vw, 26px); }
 .sh .sh-reader.has-panel > .kb-reading { grid-column: 1; }
-.sh .sh-reader .kb-columns > .sh-reading > :is(p,ul,ol,blockquote) { max-width: 86ch; }
 .sh .sh-reader .kb-columns { row-gap: 10px; }
 .sh .sh-find { padding: 12px; }
 .sh .sh-find .sh-filters { margin-top: 8px; }

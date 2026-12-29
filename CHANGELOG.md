@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Hôm nay** có một thẻ chính luôn chỉ ra việc tiếp theo: bắt đầu phiên, **Tiếp tục phiên** đang dở hoặc học thêm khi đã xong. Rời trang, F5 hay Back giữa phiên đều học tiếp đúng bước và không hỏi lại thẻ đã trả lời. Phiên dở chỉ giữ mã bài trong tab đang mở, đăng xuất hoặc khóa máy là xóa. Hết phiên có **Luyện lại mục sai**, **Học thêm** và **Luyện gõ**.
+- **Luyện tập** còn 3 tab: **Ôn thẻ**, **Luyện gõ**, **Kỹ năng & Trò chơi**. Tab cuối đưa **Cần luyện lại** lên đầu. Liên kết cũ `#practice/more` vẫn chạy.
+- Trang chủ đề gõ mở đầu bằng nút bắt đầu có ghi chế độ và số từ. Chủ đề nằm trong địa chỉ, nên Back từ phiên gõ về đúng chủ đề và F5 có nút **Làm tiếp phiên dở**.
+- Khi đang luyện, thanh menu và chân trang được ẩn. Mỗi phiên luôn có nút thoát.
+- **Kho bài học** giữ mọi bộ lọc sau F5 và Back, hiện điều kiện đang lọc để bấm bỏ từng cái. Từ khóa tìm kiếm không nằm trong địa chỉ. Không thấy bài thì tìm tiếp được trong **Kho kiến thức**.
+- Bài học có thanh **Đọc · Luyện · Bài tiếp**, thông báo **Cần học trước** nằm ở đầu bài, cột chữ nằm giữa màn hình. Nút quay lại không còn tạo vòng lặp với Back.
+- **Lộ trình** đưa bài kế tiếp và tiến độ lên đầu. Tab **Báo cáo** của Tiến độ đổi tên thành **Tổng quan**.
 - Ứng dụng Windows có **bộ cài** `StudyHub-Setup-0.1.0-x64.exe` (`npm run desktop:installer`): cài cho tài khoản hiện tại, không cần quyền quản trị, có lối tắt ở Start và Desktop, gỡ được ở **Settings → Apps**. Hồ sơ mới trỏ sẵn tới máy chủ Study Hub, địa chỉ đã lưu được giữ khi nâng cấp. Gỡ không xóa hồ sơ hay tài liệu.
 - **Tài liệu gốc** hiện theo thư mục như kho Markdown: cây thư mục bên trái, README mở đầu mỗi thư mục, đường dẫn, mục lục, bài trước và bài sau. Ô tìm không cần gõ dấu.
 - Bài học có **Mục lục** đi theo phần đang đọc. Khu học rộng hơn trên màn hình lớn, cỡ chữ đã chọn được nhớ trên máy.
@@ -17,7 +24,7 @@
 - Ứng dụng Windows báo riêng trường hợp đồng bộ học tập vẫn chạy nhưng kho tệp đang khóa.
 - **Tìm nhanh** (`Ctrl+K` hoặc nút kính lúp) tìm bài học, từ của tôi, ghi chú, màn hình và chạy lệnh như bắt đầu phiên hôm nay.
 - Chọn chữ trong bài đọc để **Lưu từ** kèm câu, trích vào **Ghi chú** hoặc **Tra nhanh**. Chỉ gửi cụm đã chọn tới dictionaryapi.dev và MyMemory khi bấm **Tra từ điển trên mạng**.
-- Từ của tôi có thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu là luyện được ngay ở **Theo kỹ năng**. Tệp CSV có thêm bốn cột này.
+- Từ của tôi có thêm họ từ, đồng nghĩa, cụm từ và câu điền khuyết. Có dữ liệu là luyện được ngay ở **Kỹ năng & Trò chơi**. Tệp CSV có thêm bốn cột này.
 - Tiến độ có bảng **Dữ liệu cho từng dạng bài**: đang có bao nhiêu, còn thiếu bao nhiêu và mẫu soạn cần dùng.
 - **Xuất Anki** (TSV) cho từ của tôi và từng bộ bài. Câu nghe bị bỏ vì tệp không kèm âm thanh.
 - Mở bài từ đâu thì nút quay lại đưa về đúng nơi đó. **Luyện lại từ sai** ở Tiến độ chạy được với thẻ tiếng Trung. Ghi chú cho một từ mở ngay tại chỗ. Lưu ghi chú trong thư viện dạng danh sách không còn đóng hộp chi tiết.

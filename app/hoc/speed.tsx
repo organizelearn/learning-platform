@@ -72,7 +72,7 @@ export default function Speed({ cards, lang, data, refresh, again, back, backNam
   const best = data.game.best?.[lang];
   const unit = lang === "zh" ? "chữ/phút" : "WPM";
   return (
-    <section className="sh-box sh-card">
+    <section className="sh-box sh-card" data-focus>
       <div className="sh-heading">
         <h1>Thử thách tốc độ</h1>
         <small>{best ? `Nhanh nhất ${best.speed} ${unit}, đúng ${best.accuracy}%` : "Chưa có kỷ lục"}</small>

@@ -78,6 +78,7 @@ test("TC-10 · Sao chép mẫu, dùng chung bài, khóa, ngày thi, hai thiết 
   await page.getByLabel("Ưu tiên của Nền tảng").selectOption("3");
   const mobile = await device(phone);
   await openPlan(mobile);
+  await mobile.getByText("Phút học mỗi ngày").click();
   await mobile.getByLabel("Thứ hai").fill("45");
   await mobile.getByRole("button", { name: /^Xem 1 thay đổi$/ }).click();
   await mobile.screenshot({ path: "test-results/plan-mobile.png" });

@@ -233,8 +233,15 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       <header className="doc-bar">
         {/* A full load: /hoc keeps its own screens and its own offline copy. */}
         <a href="/hoc#library">
-          <ChevronLeft size={17} aria-hidden /> Kho kiến thức
+          <ChevronLeft size={17} aria-hidden /> Kho bài học
         </a>
+        <nav className="doc-nav" aria-label="Khu học">
+          <a href="/hoc#today">Hôm nay</a>
+          <a href="/hoc#practice">Luyện tập</a>
+          <a href="/hoc#library">Bài học</a>
+          <a href="/hoc#plan">Lộ trình</a>
+          <a href="/hoc#report">Tiến độ</a>
+        </nav>
         <ThemeToggle />
         <form action="/hoc/tai-lieu" role="search">
           {asked.dir && (

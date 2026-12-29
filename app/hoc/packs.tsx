@@ -94,7 +94,7 @@ export default function PacksView({
         <small>{enabled.size}/{PACK_INFOS.length} gói đang bật</small>
       </div>
       <p>
-        Các bộ từ vựng, thành ngữ, câu song ngữ và đoạn văn đọc hiểu kế thừa từ LearnAndType. Bật gói để học ngay trong Bài học và mở khóa thêm dạng bài trong Luyện theo kỹ năng; tắt gói chỉ ẩn khỏi danh sách, không mất lịch sử đã học.
+        Các bộ từ vựng, thành ngữ, câu song ngữ và đoạn văn đọc hiểu kế thừa từ LearnAndType. Bật gói để học ngay trong Bài học và mở thêm dạng bài trong Kỹ năng & Trò chơi. Tắt gói chỉ ẩn khỏi danh sách, không mất lịch sử đã học.
       </p>
       {offline && <p role="status">Cần nối mạng để bật hoặc tắt gói có sẵn.</p>}
       {error && <p role="alert">{error}</p>}

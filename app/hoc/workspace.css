@@ -11,12 +11,7 @@
 .sh-bar nav button { font-weight: 500; }
 .sh button { transition: background-color .16s, color .16s, box-shadow .16s; }
 .sh-search:hover, .sh-install:hover, .sh-device:hover { background: var(--accent); }
-.sh-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 31%);
-  gap: 18px;
-}
-.sh-overview .sh-hero {
+.sh .sh-today-hero {
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -25,13 +20,13 @@
   background: #0b534b;
   box-shadow: var(--panel-shadow);
 }
-.sh-overview .sh-hero:before {
+.sh .sh-today-hero:before {
   mask-image: linear-gradient(90deg, transparent 10%, black 78%);
   background-position: right bottom;
   background-size: auto 100%;
 }
-.sh-overview .sh-hero h2 { font-size: clamp(30px, 3.1vw, 42px); max-width: 67%; overflow-wrap: anywhere; text-wrap: balance; }
-.sh-overview .sh-hero p { max-width: 75%; }
+.sh .sh-today-hero h2 { font-size: clamp(30px, 3.1vw, 42px); max-width: 67%; overflow-wrap: anywhere; text-wrap: balance; }
+.sh .sh-today-hero p { max-width: 75%; }
 .sh-weekly, .sh-find {
   border-radius: 18px;
   background: var(--card);
@@ -206,11 +201,10 @@
 .sh .sh-theme button { justify-content: center; width: 36px; height: 36px; }
 @media (min-width: 768px) and (max-width: 1060px) {
   .sh-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sh-overview .sh-hero:before { mask-image: linear-gradient(90deg, transparent 15%, black 116%); }
-  .sh-overview .sh-hero h2, .sh-overview .sh-hero p { max-width: 90%; }
+  .sh .sh-today-hero:before { mask-image: linear-gradient(90deg, transparent 15%, black 116%); }
+  .sh .sh-today-hero h2, .sh .sh-today-hero p { max-width: 90%; }
 }
 @media (max-width: 900px) {
-  .sh-overview { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .sh-weekly { gap: 6px; padding: 17px 21px; }
   .sh-weekly p { font-size: 13px; }
   .sh-weekly b { font-size: 22px; }
@@ -223,10 +217,10 @@
   .sh-bar > div { height: 60px; }
   .sh-bar nav { gap: 0; }
   .sh-bar nav button { font-size: 11px; }
-  .sh-overview .sh-hero { padding: 22px; }
-  .sh-overview .sh-hero:before { mask-image: linear-gradient(90deg, transparent 8%, #0004 63%, #0009); }
-  .sh-overview .sh-hero p, .sh-overview .sh-hero h2 { max-width: 90%; }
-  .sh-overview .sh-hero h2 { font-size: 28px; }
+  .sh .sh-today-hero { padding: 22px; }
+  .sh .sh-today-hero:before { mask-image: linear-gradient(90deg, transparent 8%, #0004 63%, #0009); }
+  .sh .sh-today-hero p, .sh .sh-today-hero h2 { max-width: 90%; }
+  .sh .sh-today-hero h2 { font-size: 28px; }
   .sh-flow-preview { max-width: none; }
   .sh .sh-agenda, .sh .sh-course { padding: 16px; }
   .sh-agendahead label { flex: none; }
@@ -322,3 +316,100 @@
   .sh-keys > div > div { columns: 2; column-gap: 34px; }
   .sh-keys section { break-inside: avoid; }
 }
+.sh .sh-week-goal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 13px; }
+
+/* Today: one thing to do on top, then what goes on, with the week beside it. */
+.sh-today { display: grid; gap: 18px; margin-top: 18px; }
+.sh-today > * { min-width: 0; }
+.sh-today > div > :first-child { margin-top: 0; }
+.sh-today > aside { display: grid; align-content: start; gap: 14px; }
+.sh-today > aside > .sh-gap { margin: 0; }
+.sh-today .sh-courses { margin-bottom: 14px; }
+/* Amber says that something is under way, here as everywhere. */
+.sh-today-hero[data-state="half"] .sh-kicker svg { color: #e9a23b; }
+@media (min-width: 1000px) {
+  .sh-today { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); gap: 22px; }
+}
+
+/* While an exercise is open only the way out and the search stay around it. */
+.sh:has([data-focus="true"]:not(.kb-reading)) :is(.sh-bar nav, footer, main > .sh-choicebar, .sh-docs, .sh-install, .sh-device:not([aria-label="Tìm nhanh"])) { display: none; }
+
+/* One topic: how far it is, the button to start, everything else after that. */
+.sh-topic-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 14px; }
+.sh-topic-progress progress { flex: 0 1 220px; height: 7px; margin: 0; }
+.sh .sh-topic-progress p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+.sh-topic-progress b { color: var(--foreground); }
+.sh-topic-lead { display: grid; justify-items: start; gap: 10px; }
+.sh .sh-topic-lead > :is(.sh-due, .sh-primary, p) { margin: 0; }
+.sh-topic-lead > p { color: var(--muted-foreground); font-size: 14px; }
+.sh .sh-topic-lead .sh-link { display: inline-flex; }
+.sh .sh-topic-lead .sh-topic-options { width: 100%; padding-top: 4px; border-top: 1px solid var(--border); }
+.sh-options > summary { padding: 8px 0; font-size: 14px; font-weight: 500; cursor: pointer; }
+.sh-options label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+
+/* The next lesson of the path. */
+.sh-plan-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 18px; }
+.sh-plan-now progress { flex: 1 0 100%; height: 7px; margin: 0; }
+.sh-plan-now > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.sh-plan-now small { color: var(--muted-foreground); }
+.sh-plan-now strong { font-size: 18px; }
+.sh .sh-plan-now :is(p, .sh-primary) { margin: 0; }
+
+/* Finding a lesson. */
+.sh .sh-more-filters { display: none; }
+.sh .kb-catalog > .sh-chips { margin: 10px 0; }
+.sh .sh-chips button { display: inline-flex; align-items: center; gap: 6px; }
+.reading-next { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--accent); color: var(--accent-foreground); }
+.reading-next:hover { border-color: var(--primary); }
+.reading-next > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reading-next small { display: block; }
+.reading-next svg { flex: none; }
+
+/* Read, practise, go on. */
+.sh-path { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; width: fit-content; max-width: 100%; margin: 0 auto 10px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.sh .sh-path button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 8px; color: var(--muted-foreground); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.sh .sh-path button:hover { background: var(--accent); }
+.sh .sh-path button[aria-current] { background: var(--accent); color: var(--accent-foreground); font-weight: 600; }
+.sh-reader.is-focused .sh-path { position: static; }
+.sh-practice { scroll-margin-top: 64px; }
+.sh-before { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 14px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); font-size: 14px; }
+.sh-before svg { flex: none; }
+/* The column of text stands in the middle. Tables, code and diagrams take the whole width. */
+.sh .sh-reader .sh-reading { --column: calc(var(--reader-size, 17px) * 42); }
+.sh .sh-reader .kb-columns > .sh-reading > :not(table, pre, .kb-diagram, .sh-columns) { max-width: var(--column); margin-inline: max(0px, calc((100% - var(--column)) / 2)); }
+@media (min-width: 901px) {
+  .sh .sh-reader.has-panel { grid-template-rows: auto auto 1fr; }
+  .sh .sh-reader.has-panel > .sh-quick { grid-row: 1 / span 3; }
+}
+@media (max-width: 767.98px) {
+  .sh .sh-more-filters { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+  .sh .sh-find .sh-selectors:not([data-open]) { display: none; }
+  .sh:has([data-focus="true"]:not(.kb-reading)) main { padding-bottom: 32px; }
+  /* Right above the main navigation, in reach of the thumb. */
+  .sh-path { position: fixed; z-index: 4; top: auto; right: 0; bottom: calc(66px + env(safe-area-inset-bottom)); left: 0; width: auto; margin: 0; border-width: 1px 0 0; border-radius: 0; }
+  .sh .sh-path button { flex: 1; padding-inline: 6px; }
+  .sh:has([data-focus="true"]:not(.kb-reading)) .sh-path { bottom: 0; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .sh main:has(.sh-path) { padding-bottom: 160px; }
+  html:has(.sh-path) { scroll-padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+  .sh-today { margin-top: 14px; }
+}
+
+/* Spacing that holds for every screen. */
+.sh .sh-box > :first-child { margin-top: 0; }
+.sh .sh-box > :last-child { margin-bottom: 0; }
+.sh .sh-box > .sh-heading:first-child h2 { margin-top: 0; }
+.sh .sh-list > .sh-row { border-radius: 0; }
+.sh .sh-box > .sh-rows { margin: 8px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.sh .sh-box > .sh-rows > li { padding-inline: 0; }
+.sh .sh-gap > h2 { margin: 26px 0 12px; }
+.sh h2 > small { display: inline; margin-left: 6px; font: 500 13px var(--font-sans); letter-spacing: 0; }
+
+/* The text a question is about. It scrolls by itself, so the question stays in sight. */
+.sh-passage { max-height: min(46dvh, 420px); margin-top: 10px; padding: 2px 16px 12px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 12px; }
+.sh .sh-passage :is(h1, h2, h3, h4) { margin: 18px 0 6px; font-size: 17px; }
+.sh-passage table { display: block; overflow-x: auto; font-size: 14px; }
+.sh-passage :is(td, th) { min-width: 7em; padding: 7px 10px; border: 1px solid var(--border); text-align: left; }
+
+/* Wide tables sit in the middle, over the column of text. */
+.sh .sh-reader .kb-columns > .sh-reading > table { width: fit-content; margin-inline: auto; }
+@media (min-width: 640px) { .sh-first ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

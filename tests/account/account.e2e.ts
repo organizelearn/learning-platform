@@ -81,11 +81,21 @@ test("TC-02 · Thu hồi phiên từ máy khác, đăng xuất rồi Back không
   expect((await other.request.get(url)).status()).toBe(401);
   await other.context().close();
   expect((await page.request.get("/api/study")).status()).toBe(200);
+  // A sitting left half way belongs to this session only.
+  const kept = () => page.evaluate(() => sessionStorage.getItem("studyhub:sitting"));
+  await nav(page, "Hôm nay");
+  await page.getByRole("button", { name: "Bắt đầu phiên hôm nay" }).click();
+  await expect(page).toHaveURL(/#today\/session$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Hôm nay", exact: true })).toBeVisible();
+  expect(await kept()).not.toBeNull();
+  await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   const ask = page.getByRole("dialog", { name: /^Đăng xuất khỏi Study Hub/ });
   await expect(ask.getByRole("button", { name: "Ở lại" })).toBeFocused();
   await ask.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/dang-nhap/);
+  expect(await kept()).toBeNull();
   await page.goBack();
   await expect(page).toHaveURL(/dang-nhap/);
   await expect(page.locator(".sh-list")).toHaveCount(0);
@@ -159,6 +169,7 @@ test("TC-12 · Bản build thật: học khi mất mạng, gửi lại một l�
   await expect(page.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
   await expect(page.getByText("2 lượt chờ gửi.")).toBeVisible();
   await page.getByRole("button", { name: "Lộ trình", exact: true }).click();
+  await page.getByText("Phút học mỗi ngày").click();
   await page.getByLabel("Thứ hai").fill("45");
   await page.screenshot({ path: "test-results/offline.png", fullPage: true });
 
@@ -304,6 +315,8 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   await expect(page.getByText("Academic · Câu 1")).toBeVisible();
   await page.screenshot({ path: "test-results/order.png" });
   await page.setViewportSize({ width: 360, height: 790 });
+  // The navigation waits outside the exercise.
+  await button("Về bài học").click();
   await openSettings(page, "Thiết bị & Dữ liệu");
   await page.getByLabel("Mã mở mới").fill(CODE);
   await page.getByLabel("Nhập lại mã mở").fill(CODE);
@@ -333,6 +346,7 @@ test("TC-21 · Xếp câu Anh–Trung, tiếp tục, luyện lỗi và gửi lư
   expect(rows).toHaveLength(3);
   expect(rows.map((e: { accuracy: number }) => e.accuracy)).toEqual([100, 0, 100]);
   expect(rows[2].passage.hinted).toBe(true);
+  await button("Về bài học").click();
   await nav(page, "Tiến độ");
   await button("Lịch sử").click();
   await expect(page.locator("summary").first()).toContainText("Xếp câu");
@@ -395,7 +409,7 @@ test("Nhiều thẻ, nhiều câu · Chọn câu cuối, ôn từng thẻ riêng
   await page.getByRole("button", { name: "Đáp án b" }).click();
   await page.getByRole("button", { name: "Nộp đáp án" }).click();
   await expect(page.getByText("Đã lưu trên máy, chờ gửi")).toBeVisible();
-  await practise(page, "Ôn đến hạn");
+  await practise(page, "Ôn thẻ");
   await page.getByRole("button", { name: /^Ôn \d+ thẻ mới/ }).click();
   // Cards from the other tests may stand between these two.
   const terms = new Set<string>();
